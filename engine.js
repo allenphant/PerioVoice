@@ -1,0 +1,242 @@
+export const sides = ["buccal", "lingual"],
+  sites = ["mesial", "mid", "distal"];
+export function init(q) {
+  return {
+    q,
+    phase: 0,
+    h: [],
+    teeth: Array.from({ length: 8 }, (_, i) => ({
+      quadrant: q,
+      tooth: 10 * q + i + 1,
+      is_missing: false,
+      mobility: 0,
+      furcation: 0,
+      measurements: Object.fromEntries(
+        sides.map((k, j) => [
+          k,
+          (j ? [...sites].reverse() : sites).map((site) => ({
+            site,
+            pd: null,
+            al: null,
+            bop: null,
+          })),
+        ]),
+      ),
+    })),
+  };
+}
+export const route = (s) => s.teeth.filter((t) => !t.is_missing);
+export function cursor(s) {
+  let r = route(s),
+    n = s.h.length;
+  if (!r.length || n >= r.length * 6) return null;
+  let j = +(s.phase >= 2),
+    i = Math.floor(n / 3);
+  return {
+    t: r[j ? 2 * r.length - 1 - i : Math.min(i, r.length - 1)],
+    j,
+    p: n % 3,
+    wait: !j && n === 3 * r.length,
+  };
+}
+export const face = (t, j) => t.measurements[sides[j]];
+export const fi = (t) => t.tooth % 10 >= 6 || [14, 24].includes(t.tooth);
+function check(ok, msg) {
+  if (!ok) throw Error(msg);
+}
+export function parse(state, raw) {
+  let s = structuredClone(state),
+    log = [],
+    warn = [],
+    last = null;
+  const wide = (n) => String.fromCharCode(0x2460 + Number(n) - 10);
+  const value = (c) =>
+    c.charCodeAt(0) >= 0x2460 ? c.charCodeAt(0) - 0x2460 + 10 : Number(c);
+  raw = raw.replace(/[０-９／]/g, (c) =>
+    String.fromCharCode(c.charCodeAt(0) - 0xfee0),
+  );
+  for (const [, a, b] of raw.matchAll(/(\d+)\s*\/\s*(\d+)/g)) {
+    check(
+      [a, b].every((v) => /^(?:1[0-9]|[0-9])$/.test(v)),
+      "PD、AL 限 0–19，斜線數值請分組，例如 3/4 10/11。",
+    );
+  }
+  let str = raw
+    .toLowerCase()
+    .replace(
+      /(1[0-9]|[0-9])\s*\/\s*(1[0-9]|[0-9])/g,
+      (_, a, b) => (a >= 10 ? wide(a) : a) + (b >= 10 ? wide(b) : b),
+    )
+    .replace(/動搖度?|动摇度?|mobility|搖|摇/g, "M")
+    .replace(/根叉|分叉|根岔|fi/g, "F")
+    .replace(/绕回|繞迴/g, "繞回")
+    .replace(/重来/g, "重來")
+    .replace(/上[一1]颗|上1顆/g, "上一顆")
+    .replace(/上一顆|重來/g, "R")
+    .replace(
+      /零|〇|一|二|兩|三|四|五|六|七|八|九|幺/g,
+      (c) => "0012234567891"["零〇一二兩三四五六七八九幺".indexOf(c)],
+    )
+    .replace(/十([0-9]?)/g, (_, d) => wide(10 + Number(d)))
+    .replace(/[嗯恩呃啊，。\s、,；;！!？?]/g, "");
+  const tooth = (n) => {
+    let t = s.teeth.find((t) => t.tooth === +n);
+    check(t, "請確認目前象限與牙位 " + n);
+    return t;
+  };
+  const present = (n) => {
+    let t = tooth(n);
+    check(!t.is_missing, n + " 已標記缺牙");
+    return t;
+  };
+  const source = str,
+    spans = [];
+  try {
+    while (str) {
+      let m;
+      if ((m = str.match(/^((?:[1-4][1-8])+)缺牙/))) {
+        check(s.phase === 0, "開始測量後無法宣告缺牙");
+        for (let n of m[1].match(/../g)) {
+          const t = tooth(n);
+          check(
+            !t.mobility &&
+              !t.furcation &&
+              ![...face(t, 0), ...face(t, 1)].some((a) => a.bop != null),
+            n + " 已有檢查資料，請先核對缺牙狀態。",
+          );
+          t.is_missing = true;
+          log.push(n + " 缺牙");
+        }
+      } else if ((m = str.match(/^([1-4][1-8])([MF])([0-9])/))) {
+        let t = present(m[1]),
+          f = m[2] === "F";
+        check(+m[3] <= 3, "分級限 0–3");
+        check(!f || fi(t), "此牙位未開放根叉紀錄");
+        t[f ? "furcation" : "mobility"] = +m[3];
+        log.push(m[1] + (f ? " FI " : " 動搖度 ") + m[3]);
+      } else if (
+        (m = str.match(/^(?:(\d\d)(外側|內側)(近心|正中|遠心))?(未)?出血/))
+      ) {
+        let a = m[1]
+          ? face(present(m[1]), +(m[2] === "內側")).find(
+              (x) => x.site === sites[["近心", "正中", "遠心"].indexOf(m[3])],
+            )
+          : last;
+        check(a, "請指定出血位點或接在數值對後方");
+        a.bop = !m[4];
+        log.push(m[0]);
+      } else if ((m = str.match(/^繞回/))) {
+        check(s.phase === 1 && s.h.length % 3 === 0, "請先完成外側三個位點");
+        check(
+          s.h.length === route(s).length * 3,
+          "尚有外側未填，請確認缺牙或補齊數值",
+        );
+        s.phase = 2;
+        log.push("繞回 " + cursor(s).t.tooth + " 內側");
+      } else if ((m = str.match(/^R/))) {
+        check(s.h.length, "沒有可回退的紀錄");
+        let a = s.h.at(-1);
+        s.phase = a.j + 1;
+        do {
+          let b = s.h.pop();
+          if (spans.length) spans.pop();
+          Object.assign(face(tooth(b.n), b.j)[b.p], {
+            pd: null,
+            al: null,
+            bop: null,
+          });
+        } while (s.h.length % 3);
+        log.push("重填 " + a.n + (a.j ? " 內側" : " 外側"));
+        last = null;
+      } else if ((m = str.match(/^([0-9①-⑩])([0-9①-⑩])/))) {
+        let c = cursor(s);
+        check(c, "本象限已完成，請切換象限或補註");
+        check(!c.wait, "外側已完成，請先說「繞回」");
+        let { t, j, p } = c,
+          n = t.tooth,
+          prev = s.h.at(-1)?.n ?? s.q * 10;
+        if (!p && Math.abs(n - prev) > 1)
+          warn.push(
+            s.teeth
+              .filter(
+                (t) =>
+                  t.tooth > Math.min(n, prev) && t.tooth < Math.max(n, prev),
+              )
+              .map((t) => t.tooth)
+              .join("、") +
+              " 缺牙，請確認本組屬於 " +
+              n,
+          );
+        last = face(t, j)[p];
+        last.pd = value(m[1]);
+        last.al = value(m[2]);
+        spans.push({ n, j, p, offset: source.length - str.length });
+        s.h.push({ n, j, p });
+        s.phase = j + 1;
+        if (!cursor(s)) s.phase = 3;
+        log.push(
+          n +
+            (j ? " 內" : " 外") +
+            ["近", "中", "遠"][j ? 2 - p : p] +
+            " " +
+            last.pd +
+            "/" +
+            last.al,
+        );
+      } else
+        throw Error(
+          "無法解析「" + str.slice(0, 10) + "」，請確認 PD／AL 成對及口令",
+        );
+      str = str.slice(m[0].length);
+    }
+    check(log.length, "請輸入口令");
+  } catch (error) {
+    error.prefix = { s, log, warn, source, spans, tail: str };
+    throw error;
+  }
+  return { s, log, warn, source, spans, tail: "" };
+}
+
+// Rebuild only the selected face. Keep commands and BOP in the original order.
+export function replaceFace(result, n, j, raw, consume) {
+  const entries = result.spans.filter((a) => a.n === n && a.j === j);
+  check(
+    entries.length && entries[0].p === 0,
+    "此面從先前批次開始，請改用表格更正",
+  );
+  const fresh = parse(init(1), raw);
+  check(
+    fresh.spans.length === 3 &&
+      fresh.log.length === 3 &&
+      /^[0-9①-⑩]{6}$/.test(fresh.source),
+    "請只報三組 PD／AL",
+  );
+  const start = entries[0].offset,
+    text = result.source;
+  let updated = text;
+  if (consume !== entries.length * 2) {
+    check(
+      /^[0-9①-⑩]+$/.test(text.slice(start, start + consume)) &&
+        start + consume <= text.length,
+      "範圍跨越指令，請直接修正口令",
+    );
+    updated = text.slice(0, start) + fresh.source + text.slice(start + consume);
+  } else {
+    for (let i = entries.length - 1; i >= 0; i--) {
+      const off = entries[i].offset;
+      updated =
+        updated.slice(0, off) +
+        fresh.source.slice(i * 2, i === entries.length - 1 ? 6 : i * 2 + 2) +
+        updated.slice(off + 2);
+    }
+  }
+  return updated
+    .replace(
+      /[①-⑩]/g,
+      (c) =>
+        " 十" + " 一二三四五六七八九"[c.charCodeAt(0) - 0x2460].trim() + " ",
+    )
+    .replaceAll("R", " 重來 ")
+    .replaceAll("M", "動搖度")
+    .replaceAll("F", "根叉");
+}

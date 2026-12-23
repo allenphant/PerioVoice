@@ -1,0 +1,76 @@
+# PerioVoice
+Node 22.12+。執行 npm ci，再用 npm run dev 於 localhost 試用。npm test 驗證狀態機。npm run build 產生 dist，node bundle.mjs 另產生上一層的單檔 HTML。check.mjs 使用 Linux Chromium 及 localhost 3000 驗證示範操作。
+
+語音依賴瀏覽器 SpeechRecognition zh-TW，需要麥克風權限及支援的環境，可能送雲端。無自訓模型。請限用模擬資料。網頁主頁的已確認資料暫存於本分頁，關閉前請匯出完整版。未填 PD/AL 為 null，BOP 未記 null、出血 true、未出血 false。FI 預設 0，僅大臼齒及 14、24 可編輯。以牙位推估的牙根數和模型形狀均須另作臨床確認。
+
+按範例演示再確認，重複五次可完成 Q1。每批數字以 PD、AL 成對解析，三對一面。可分批寫入，外側全數完成才允許繞回。中文十至十九需分隔，阿拉伯兩位數請用斜線，例如 10/11。請核對轉錄原文與位點，無法保證找出漏報的整對數字。回退清除最近一面，含 BOP。點表格可更正。
+
+參考
+- https://www.periodontalchart-online.com/
+- https://bola.ai/solutions/voice-perio/
+- https://developer.mozilla.org/en-US/docs/Web/API/SpeechRecognition
+
+## 手機與透視版
+
+使用 npm run build，dist 由 HTTPS 網站根目錄提供，或在同一台電腦執行 python -m http.server 3000 --directory dist 以 localhost 試用。Web Speech 依瀏覽器服務而定。選「離線數字」後再按麥克風才會載入 Vosk WASM 與模型。離線模式只提供單碼數字辨識，指令和十以上數值需手填，分外內側錄音。頁面與模型快取依賴瀏覽器儲存空間，可被清除。僅保存引擎選擇與程式資源，重新整理會清除紀錄。單檔 HTML 不包含 Vosk。手機瀏覽器需允許麥克風、WebAssembly 與網站儲存空間。
+
+透視模式的色帶對應目前選用的 PD 或 AL，單位為毫米，並非診斷分級。紅圈代表 BOP 陽性，灰色框與叉號代表缺牙，M 和 FI 為非零的分級。資料為已確認紀錄。點選牙位可查看詳細資料。
+
+regress.mjs 重現草稿切換問題並檢驗畫布大小。localtest.mjs 使用 Chromium 模擬麥克風與離線重載。bench/README.md 為合成測資說明。
+
+public/local/vosk.js 為 vosk-browser 0.0.8，cn022.tar.gz 由 vosk-model-small-cn-0.22 重新壓縮並將根目錄改為 model。兩者採 Apache 2.0。
+https://github.com/ccoreilly/vosk-browser
+https://alphacephei.com/vosk/models
+
+## 逐牙預覽與重錄
+
+預設為全口展開，可切換牙根透視。點選牙位可看兩個方向的單顆牙圖。牙根採用程序建模，依牙別給定橢圓截面、彎曲和分叉位置，以隱式曲面平滑連接根幹。這是常見形態示意，智齒和其他解剖變異無法從 PD／AL 推算。牙根形態與比例參照以下頁面中的圖及文字。
+
+- https://en.wikipedia.org/wiki/Maxillary_canine
+- https://en.wikipedia.org/wiki/Maxillary_first_premolar
+- https://en.wikipedia.org/wiki/Maxillary_first_molar
+- https://en.wikipedia.org/wiki/Mandibular_first_molar
+
+點「試看逐牙報數」會逐組注入模擬文字。兩種語音引擎都使用部分結果更新暫存的模型、牙面卡和表格，延遲視引擎回傳頻率而定。這些結果可能修訂，橘框提示錄音時已完整的面數值有變動，無法推斷所有漏報位置。停止後點草稿牙面，若裝置允許 MediaRecorder，會提供依回傳時間估算的片段，支援整段回放。按「重錄這一面」，再按「停止」，檢查辨識與取代的碼數，更新草稿。若漏兩碼，請核對後將取代長度從六碼改四碼，以便後續位點重新配對。跨批次、跨指令的更正請用原文字框核對。取消與確認後會清除這一批錄音。使用瀏覽器語音時音訊仍可能送往外部服務。只使用模擬資料。
+
+測試指令（Linux Chromium，localhost:3000）
+- npm test 執行狀態機與更正邏輯
+- node livecheck.mjs 執行手機尺寸的模擬 Web Speech、錄音、單面重錄和取消測試
+- node localtest.mjs 使用合成音檔、虛擬麥克風、Vosk、斷網重載及錄音測試
+- node profile.mjs 和 node views.mjs 產生比較截圖
+
+## 牙根透視、點雲與全口展開
+
+使用 npm run build 後將 dist 內容放在網站根目錄，以 HTTPS 或 localhost 提供。預設顯示全口展開，/radio.html 顯示牙根透視，/dots.html 為 3D 點雲，/pano.html 為全口展開。切換時使用畫面上的按鈕可保留草稿，開新頁面或重新整理會清除未確認的草稿和錄音。同一視圖按第二次可回正。WebGL 2 無法啟用時改顯示二維牙位圖。網頁在連線時優先向網站讀取新版 HTML，安裝快取後支援離線重開。首次離線模型載入仍需要網路。單檔 HTML 不包含離線模型。
+
+點雲以水平切面與牙冠、牙根三角網格的交點作圖。全口圖為二維示意，依 FDI 牙序排列。放大區跟隨最近報數的牙位，下一個輸入目標顯示於語音區。內側報數依然遠心到近心，放大區統一以近心、正中、遠心欄位排列，便於上下比較。切換 PD 與 AL 會更新標記的著色依據。
+
+執行 node displaytest.mjs 測試手機尺寸、無 WebGL 備用顯示和內外側配對。node navigation.mjs 測試模擬逐牙、牙根詳圖與離線入口。需先啟動 localhost:3000 及安裝 Chromium。
+
+## 患者展示
+
+報數期間維持原紀錄畫面。停止錄音、確認寫入至少一組 PD / AL 且無待確認輸入後，可按「患者展示」。每顆牙預選已測 PD 最大的位點。切換立體牙齦、透視牙根與探診剖面，按「播放探診」觀看探針移動。返回紀錄保留原游標。
+
+建置後可用 /patient.html 直接試看獨立模擬案例，不會寫入紀錄。幾何為衛教示意，齦緣位置依 AL 減 PD 估算，立體圖有顯示範圍限制。鄰牙僅供定位，未使用患者口掃或影像，不能用於推定骨缺損。
+以 localhost:3000 提供 dist 目錄後，執行 node patient-test.mjs 驗證桌機及手機尺寸。
+
+## 模擬測資與語音重測
+
+在首頁按「測資」另開 /sample.html。四象限依 SOP 產生 168 個位點，含 4 顆缺牙，匯出檔名帶 sample。與新紀錄分頁互相獨立。單檔 HTML 無此入口。
+測資頁下方提供 6 段純數字音檔，獨立於全口案例。模型在首次按辨識時才載入。音檔需連線讀取。執行 node sample-test.mjs 會測試首頁、分頁隔離和三種尺寸，並逐檔送入瀏覽器 Vosk，以 16 kHz 單聲道、每批 4000 點解碼，將逐碼比對結果存入 bench/browser-results.json。編輯距離為插入、刪除、替換的最少次數。此測試略過麥克風及口令解析。虛擬麥克風流程另見 localtest.mjs。
+
+## 全口展開與象限判讀
+
+上方全口圖保留逐牙定位和六點彩點。下方判讀表依患者右至左、與全口圖相同的 FDI 方向顯示當前象限，手機可橫滑。右側象限每牙由左至右為遠心、正中、近心，左側象限為近心、正中、遠心。放大卡依欄名固定近心到遠心。手機錄音時收起判讀表，停止後恢復。
+PD 預設 4 mm 橘、6 mm 紅，門檻僅供提示，可在當頁調整，連動全口圖的 PD 色階。BOP 紅點為出血、減號為未出血、空圈為未記。AL 折線向下遞增，超過 10 mm 改用 20 mm 上限，缺牙與未測不連線。FI 為單牙分級，沒有根叉入口資料。數值及曲線不代表實際骨高度。
+測試請執行 node clinical-test.mjs、node case-export-test.mjs。
+
+## 試用版驗收與資料生命週期
+
+首頁「紀錄管理」提供四象限核對、匯入和清空。分頁儲存空間可用時，主頁會將已確認資料及象限、繞回狀態存入 sessionStorage。每個入口分別暫存，不存原始音檔、尚未確認的文字、復原歷史或臨時門檻。相同分頁重整時提示復原。分頁複製或瀏覽器還原可能保留內容。暫存未加密，共用電腦務必清空，限用模擬資料。範例與患者示範頁、file 單檔不啟用暫存。
+
+匯出含 BOP 版本可完整保留 32 顆牙和已記數值。標準版沒有 BOP，匯入時視為未記。兩版均不含游標或繞回指令，只能依測量資料還原進度。若剛完成外側而未填任何內側數值，請再次繞回。匯入僅接受按 SOP 連續量測的資料，重複牙號、異常分級、缺牙仍有資料或中斷的位點會被拒絕，必須明確確認才會取代資料。
+
+執行 npm run build，再執行 python3 portable.py 產生電腦離線包。解壓後執行 python3 launch.py --no-browser 啟動 127.0.0.1:37641。離線包停用瀏覽器雲端語音，只提供 Vosk 數字和手動輸入。從專案執行 node portable-test.mjs，以阻擋外部網站請求的 Chromium 驗證虛擬麥克風及 Piper 重播。
+
+主站以 python3 -m http.server 3000 --directory dist 啟動後，執行 npm test 及 node acceptance.mjs 驗證四象限、重整、缺牙、BOP、JSON 及患者展示。分開執行 node livecheck.mjs、node navigation.mjs、node regress.mjs、node clinical-test.mjs、node case-export-test.mjs、node patient-test.mjs、node localtest.mjs 檢查其他流程。自動化使用 Linux Chromium 模擬視窗和虛擬音訊，未驗證真人、診間噪音及手機硬體。

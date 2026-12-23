@@ -1,0 +1,198 @@
+let model;
+export async function prepare() {
+  if (model) return;
+  if (!window.Vosk)
+    await new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = "./local/vosk.js";
+      script.onload = resolve;
+      script.onerror = reject;
+      document.head.append(script);
+    });
+  model = await Promise.race([
+    window.Vosk.createModel(
+      new URL("./local/cn022.tar.gz", location.href).href,
+      -1,
+    ),
+    new Promise((_, reject) => setTimeout(reject, 120000)),
+  ]);
+}
+export async function listen(update, done, capture) {
+  const ctx = new AudioContext();
+  let stream, source, node, recognizer, timer;
+  let stopped = false,
+    ended = false,
+    finalText = "",
+    pending = 0;
+  function disconnect() {
+    if (node) {
+      node.onaudioprocess = null;
+      node.disconnect();
+    }
+    source?.disconnect();
+    stream?.getTracks().forEach((t) => t.stop());
+    ctx.close().catch(() => {});
+  }
+  function finish(error) {
+    if (ended) return;
+    ended = true;
+    clearTimeout(timer);
+    if (ctx.state !== "closed") disconnect();
+    recognizer?.remove();
+    done(error);
+  }
+  try {
+    await ctx.resume();
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio: {
+        channelCount: 1,
+        noiseSuppression: true,
+        echoCancellation: true,
+      },
+    });
+    capture?.(stream);
+    recognizer = new model.KaldiRecognizer(
+      ctx.sampleRate,
+      JSON.stringify(Array.from("零一二三四五六七八九")),
+    );
+    function result(text, final) {
+      if (ended) return;
+      pending--;
+      const value = text.replace(/\s/g, "");
+      update(finalText + value);
+      if (final) finalText += value;
+      if (stopped && pending === 0) finish();
+    }
+    recognizer.on("partialresult", (m) => result(m.result.partial, false));
+    recognizer.on("result", (m) => result(m.result.text, true));
+    recognizer.on("error", () => finish("辨識錯誤，請核對草稿"));
+    source = ctx.createMediaStreamSource(stream);
+    // Keep capture independent of Three.js redraws and flush the last partial block.
+    if (ctx.audioWorklet) {
+      const url = URL.createObjectURL(
+        new Blob(
+          [
+            `
+      class Capture extends AudioWorkletProcessor {
+        constructor(){
+          super()
+          this.samples=new Float32Array(4096);this.i=0
+          this.port.onmessage=()=>{
+            if(this.i)this.port.postMessage(this.samples.slice(0,this.i))
+            this.port.postMessage(null);this.closed=true
+          }
+        }
+        process(inputs){
+          if(this.closed)return false
+          const input=inputs[0][0]
+          if(input)for(const sample of input){
+            this.samples[this.i++]=sample
+            if(this.i===this.samples.length){this.port.postMessage(this.samples);this.i=0}
+          }
+          return true
+        }
+      }
+      registerProcessor("perio-capture",Capture)
+      `,
+          ],
+          { type: "text/javascript" },
+        ),
+      );
+      try {
+        await ctx.audioWorklet.addModule(url);
+        node = new AudioWorkletNode(ctx, "perio-capture");
+        node.port.onmessage = ({ data }) => {
+          if (ended) return;
+          if (data === null) {
+            disconnect();
+            recognizer.retrieveFinalResult();
+            return;
+          }
+          pending++;
+          recognizer.acceptWaveformFloat(data, ctx.sampleRate);
+        };
+      } catch {
+        node = null;
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    }
+    if (!node) {
+      node = ctx.createScriptProcessor(4096, 1, 1);
+      node.onaudioprocess = (e) => {
+        if (!stopped) {
+          pending++;
+          recognizer.acceptWaveform(e.inputBuffer);
+        }
+      };
+    }
+    source.connect(node);
+    node.connect(ctx.destination);
+    return {
+      stop() {
+        if (stopped) return;
+        stopped = true;
+        pending++;
+        if (node.port) node.port.postMessage("flush");
+        else {
+          disconnect();
+          recognizer.retrieveFinalResult();
+        }
+        timer = setTimeout(() => finish("處理逾時，請核對草稿"), 20000);
+      },
+    };
+  } catch (e) {
+    disconnect();
+    recognizer?.remove();
+    throw e;
+  }
+}
+
+// Replay the same PCM clips without requesting microphone permission.
+export async function recognizeClip(url) {
+  await prepare();
+  const res = await fetch(url);
+  if (!res.ok) throw Error("音檔無法讀取");
+  const buffer = await new OfflineAudioContext(1, 1, 16000).decodeAudioData(
+    await res.arrayBuffer(),
+  );
+  const samples = buffer.getChannelData(0);
+  const r = new model.KaldiRecognizer(
+    16000,
+    JSON.stringify(Array.from("零一二三四五六七八九")),
+  );
+  try {
+    return await new Promise((resolve, reject) => {
+      let raw = "",
+        i = 0;
+      const timer = setTimeout(() => reject(Error("辨識逾時")), 90000);
+      function next() {
+        if (i > samples.length) {
+          clearTimeout(timer);
+          resolve(raw.replace(/\s/g, ""));
+          return;
+        }
+        if (i === samples.length) {
+          i++;
+          r.retrieveFinalResult();
+          return;
+        }
+        const start = i;
+        i = Math.min(i + 4000, samples.length);
+        r.acceptWaveformFloat(samples.slice(start, i), 16000);
+      }
+      r.on("partialresult", next);
+      r.on("result", (m) => {
+        raw += m.result.text;
+        next();
+      });
+      r.on("error", () => {
+        clearTimeout(timer);
+        reject(Error("辨識失敗"));
+      });
+      next();
+    });
+  } finally {
+    r.remove();
+  }
+}
