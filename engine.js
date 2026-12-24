@@ -44,10 +44,18 @@ export const fi = (t) => t.tooth % 10 >= 6 || [14, 24].includes(t.tooth);
 function check(ok, msg) {
   if (!ok) throw Error(msg);
 }
+// Fullwidth digits mark values typed as PD/AL with a slash, one character each.
+const full = (str) =>
+    str.replace(/[0-9]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 0xfee0)),
+  half = (str) =>
+    str.replace(/[０-９]/g, (c) =>
+      String.fromCharCode(c.charCodeAt(0) - 0xfee0),
+    );
 export function parse(state, raw) {
   let s = structuredClone(state),
     log = [],
     warn = [],
+    asks = [],
     last = null;
   const wide = (n) => String.fromCharCode(0x2460 + Number(n) - 10);
   const value = (c) =>
@@ -61,11 +69,12 @@ export function parse(state, raw) {
       "PD、AL 限 0–19，斜線數值請分組，例如 3/4 10/11。",
     );
   }
-  let str = raw
+  const marked = raw
     .toLowerCase()
     .replace(
       /(1[0-9]|[0-9])\s*\/\s*(1[0-9]|[0-9])/g,
-      (_, a, b) => (a >= 10 ? wide(a) : a) + (b >= 10 ? wide(b) : b),
+      (_, a, b) =>
+        (a >= 10 ? wide(a) : full(a)) + (b >= 10 ? wide(b) : full(b)),
     )
     .replace(/動搖度?|动摇度?|mobility|搖|摇/g, "M")
     .replace(/根叉|分叉|根岔|fi/g, "F")
@@ -89,12 +98,38 @@ export function parse(state, raw) {
     check(!t.is_missing, n + " 已標記缺牙");
     return t;
   };
-  const source = str,
+  const source = half(marked),
     spans = [];
+  let str = source;
+  // "16出血" can be tooth 16 or PD 1 / AL 6. Without a slash only the user knows.
+  const unclear = () => {
+    const m = str.match(/^([1-4][1-8])(未)?出血/),
+      offset = source.length - str.length;
+    if (
+      !m ||
+      /^[０-９]{2}/.test(marked.slice(offset)) ||
+      !route(s).some((t) => t.tooth === +m[1])
+    )
+      return null;
+    const c = cursor(s);
+    return {
+      n: +m[1],
+      no: !!m[2],
+      text: m[0],
+      offset,
+      // The site it would fill as a depth, if one is still open.
+      depth: c && !c.wait ? { n: c.t.tooth, j: c.j, p: c.p } : null,
+    };
+  };
   try {
     while (str) {
       let m;
-      if ((m = str.match(/^((?:[1-4][1-8])+)缺牙/))) {
+      const ask = unclear();
+      if (ask) asks.push(ask);
+      if (ask && !ask.depth) {
+        m = [ask.text];
+        log.push(ask.text + " 待確認");
+      } else if ((m = str.match(/^((?:[1-4][1-8])+)缺牙/))) {
         check(s.phase === 0, "開始測量後無法宣告缺牙");
         for (let n of m[1].match(/../g)) {
           const t = tooth(n);
@@ -190,11 +225,54 @@ export function parse(state, raw) {
       str = str.slice(m[0].length);
     }
     check(log.length, "請輸入口令");
+    // Depth is only a placeholder in the prefix. Nothing is returned to commit.
+    check(
+      !asks.length,
+      "「" + asks[0]?.text + "」可能是牙號，也可能是 PD／AL，請先確認。",
+    );
   } catch (error) {
-    error.prefix = { s, log, warn, source, spans, tail: str };
+    error.prefix = { s, log, warn, asks, source, marked, spans, tail: str };
     throw error;
   }
-  return { s, log, warn, source, spans, tail: "" };
+  return { s, log, warn, asks, source, marked, spans, tail: "" };
+}
+
+// Turn normalized text back into commands, keeping slashes that settle a depth.
+function spell(marked) {
+  return half(
+    marked.replace(/[MF][0-9０-９]|[0-9０-９①-⑩]{2}/g, (m) =>
+      /^[０-９①-⑩]{2}$/.test(m) && /[０-９]/.test(m)
+        ? " " +
+          [...m]
+            .map((c) => (c >= "①" && c <= "⑩" ? c.charCodeAt(0) - 0x2456 : c))
+            .join("/") +
+          " "
+        : m,
+    ),
+  )
+    .replace(
+      /[①-⑩]/g,
+      (c) =>
+        " 十" + " 一二三四五六七八九"[c.charCodeAt(0) - 0x2460].trim() + " ",
+    )
+    .replaceAll("R", " 重來 ")
+    .replaceAll("M", "動搖度")
+    .replaceAll("F", "根叉");
+}
+
+// Write the user's answer into the command. With places such as ["外側近心"] the
+// number is a tooth, without them every listed ask is a depth.
+export function answer(result, asks, places) {
+  const text = result.marked.split("");
+  for (const { n, no, offset, text: old } of [...asks].reverse())
+    if (places)
+      text.splice(
+        offset,
+        old.length,
+        ...places.map((at) => " " + n + at + (no ? "未" : "") + "出血 "),
+      );
+    else text.splice(offset, 2, full(String(n)));
+  return spell(text.join(""));
 }
 
 // Rebuild only the selected face. Keep commands and BOP in the original order.
@@ -204,6 +282,7 @@ export function replaceFace(result, n, j, raw, consume) {
     entries.length && entries[0].p === 0,
     "此面從先前批次開始，請改用表格更正",
   );
+  check(!raw.includes("出血"), "請只報三組 PD／AL");
   const fresh = parse(init(1), raw);
   check(
     fresh.spans.length === 3 &&
@@ -212,31 +291,24 @@ export function replaceFace(result, n, j, raw, consume) {
     "請只報三組 PD／AL",
   );
   const start = entries[0].offset,
-    text = result.source;
-  let updated = text;
+    text = result.source,
+    values = full(fresh.source);
+  let updated = result.marked;
   if (consume !== entries.length * 2) {
     check(
       /^[0-9①-⑩]+$/.test(text.slice(start, start + consume)) &&
         start + consume <= text.length,
       "範圍跨越指令，請直接修正口令",
     );
-    updated = text.slice(0, start) + fresh.source + text.slice(start + consume);
+    updated = updated.slice(0, start) + values + updated.slice(start + consume);
   } else {
     for (let i = entries.length - 1; i >= 0; i--) {
       const off = entries[i].offset;
       updated =
         updated.slice(0, off) +
-        fresh.source.slice(i * 2, i === entries.length - 1 ? 6 : i * 2 + 2) +
+        values.slice(i * 2, i === entries.length - 1 ? 6 : i * 2 + 2) +
         updated.slice(off + 2);
     }
   }
-  return updated
-    .replace(
-      /[①-⑩]/g,
-      (c) =>
-        " 十" + " 一二三四五六七八九"[c.charCodeAt(0) - 0x2460].trim() + " ",
-    )
-    .replaceAll("R", " 重來 ")
-    .replaceAll("M", "動搖度")
-    .replaceAll("F", "根叉");
+  return spell(updated);
 }
