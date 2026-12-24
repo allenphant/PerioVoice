@@ -147,7 +147,7 @@ export function present(all, arch, demo = false) {
         .map(
           (k) =>
             "<div><b>" +
-            sideName(quadrant, k) +
+            sideName(k) +
             "</b>" +
             sitesAcross(quadrant, k)
               .map((ix) => {
@@ -179,7 +179,7 @@ export function present(all, arch, demo = false) {
           }),
       );
     $("pReading").innerHTML =
-      `<h3>${selected.tooth} 號牙 · ${sideName(quadrant, j)}${siteName(j, p)}</h3>
+      `<h3>${selected.tooth} 號牙 · ${sideName(j)}${siteName(j, p)}</h3>
  <div><span>探診深度 PD</span><strong>${a.pd} mm</strong></div>
  <div><span>附連喪失 AL</span><strong>${a.al} mm</strong></div>
  <div><span>探診出血</span><strong>${a.bop == null ? "未記錄" : a.bop ? "有" : "無"}</strong></div>

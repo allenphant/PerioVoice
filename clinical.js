@@ -61,7 +61,7 @@ export function clinical(host, select, refresh) {
       order = sitesAcross(s.q, side);
     get("#cName").textContent = "Q" + s.q + " 判讀" + (draft ? " · 草稿" : "");
     sides.forEach((b, i) => {
-      b.textContent = sideName(s.q, i);
+      b.textContent = sideName(i);
       b.setAttribute("aria-pressed", i === side);
     });
     fold.textContent = collapsed ? "展開" : "收合";
@@ -114,8 +114,13 @@ export function clinical(host, select, refresh) {
                   : v == null
                     ? "未測"
                     : v + " mm";
-                const doubt = bop ? "" : odd(a);
-                return `<i title="${t.tooth} ${sideName(s.q, side)}${siteName(side, order[p])} ${kind.toUpperCase()} ${label}${doubt && "，請再確認：" + doubt}" class="${color} ${next ? "cNext" : ""} ${v == null ? "cBlank" : ""} ${doubt && "odd"}">${bop ? (v ? "●" : v === false ? "−" : "○") : (v ?? "–")}</i>`;
+                const doubt = bop
+                  ? ""
+                  : odd(
+                      side ? t.measurements.lingual : t.measurements.buccal,
+                      order[p],
+                    );
+                return `<i title="${t.tooth} ${sideName(side)}${siteName(side, order[p])} ${kind.toUpperCase()} ${label}${doubt && "，請再確認：" + doubt}" class="${color} ${next ? "cNext" : ""} ${v == null ? "cBlank" : ""} ${doubt && "odd"}">${bop ? (v ? "●" : v === false ? "−" : "○") : (v ?? "–")}</i>`;
               })
               .join("") +
             "</span>";

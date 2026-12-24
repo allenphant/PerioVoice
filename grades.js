@@ -34,7 +34,6 @@ const meaning = (t, kind) => {
   const scale = scaleOf(kind, t[kind + "_scale"]);
   return (
     t[kind] +
-    (scale.unit ? " " + scale.unit : "") +
     "，" +
     scale.grades.find(([v]) => v === t[kind])[1] +
     "（" +
@@ -61,8 +60,7 @@ export function gradeText(t, kind) {
   if (t.unsure?.includes(kind))
     return ' class="unsure" title="舊檔寫 0，看不出有沒有檢查">0？';
   if (t[kind] === null) return ' title="未記">未記';
-  const unit = scaleOf(kind, t[kind + "_scale"]).unit ?? "";
-  return ' class="filled" title="' + meaning(t, kind) + '">' + t[kind] + unit;
+  return ' class="filled" title="' + meaning(t, kind) + '">' + t[kind];
 }
 // Fill host with one menu per grade. Returns a reader for the changed ones only.
 export function gradeFields(host, t) {
@@ -77,7 +75,7 @@ export function gradeFields(host, t) {
     menu.id = kind;
     menu.add(new Option("未記", ""));
     for (const [v, text] of scale.grades)
-      menu.add(new Option(scale.unit && v ? text : v + "　" + text, v));
+      menu.add(new Option(v + "　" + text, v));
     menu.value = t[kind] ?? "";
     host.append(label);
     if (t.unsure?.includes(kind)) {
@@ -148,7 +146,6 @@ export function scaleDialog(dialog, all, done) {
                   (k === key ? " selected" : "") +
                   ">" +
                   scale.name +
-                  (scale.unit ? "（" + scale.unit + "）" : "") +
                   "</option>",
               )
               .join("") +
@@ -174,7 +171,6 @@ export function scaleDialog(dialog, all, done) {
         textContent: scale.note,
       }),
     );
-    if (scale.unit) return warn();
     for (const [v, text] of scale.grades)
       list.append(
         Object.assign(document.createElement("li"), {
@@ -182,9 +178,7 @@ export function scaleDialog(dialog, all, done) {
         }),
       );
     about.append(list);
-    warn();
-    function warn() {
-      if (!n || menu.value === (now ?? "")) return;
+    if (n && menu.value !== (now ?? ""))
       about.append(
         Object.assign(document.createElement("p"), {
           className: "warn",
@@ -196,7 +190,6 @@ export function scaleDialog(dialog, all, done) {
                 " 顆會改回未記，請重新分級。可按復原。",
         }),
       );
-    }
   };
   for (const menu of menus) {
     menu.onchange = () => explain(menu);

@@ -14,7 +14,9 @@ export function overview(all) {
     done: measured.length,
     checked: checked.length,
     positive,
-    odd: measured.filter(odd).length,
+    odd: teeth
+      .flatMap((t) => [face(t, 0), face(t, 1)])
+      .reduce((n, side) => n + side.filter((_, p) => odd(side, p)).length, 0),
     deep: measured.filter((a) => a.pd >= 6).length,
     missing: 32 - teeth.length,
   };
@@ -41,6 +43,43 @@ function fileScale(data, kind, preferred) {
     labels[kind] + "的分級標準無法辨識。",
   );
   return first;
+}
+// The SOP v3.0 file keeps the fields and the 0–3 grades it always had, so it can
+// not say "not recorded", name a scale or hold a D.
+export const standard = (all) =>
+  rows(all).map(
+    ({ quadrant, tooth, is_missing, mobility, furcation, measurements }) => ({
+      quadrant,
+      tooth,
+      is_missing,
+      mobility: grade03(mobility),
+      furcation: grade03(furcation),
+      measurements: Object.fromEntries(
+        Object.entries(measurements).map(([side, sites]) => [
+          side,
+          sites.map(({ site, pd, al }) => ({ site, pd, al })),
+        ]),
+      ),
+    }),
+  );
+const grade03 = (v) => (v === "D" ? 3 : Math.min(v ?? 0, 3));
+// What gets lost that way, to say before exporting.
+export function standardLoss(all) {
+  const teeth = rows(all);
+  return kinds.flatMap((kind) => {
+    const blank = all.flatMap((s) => ungraded(s, kind)).length,
+      over = teeth.filter((t) => t[kind] === "D" || t[kind] > 3);
+    return [
+      blank && labels[kind] + "還有 " + blank + " 顆未記，標準版會照舊寫成 0。",
+      over.length &&
+        over.map((t) => t.tooth).join("、") +
+          " 的" +
+          labels[kind] +
+          "是 " +
+          over[0][kind] +
+          "，標準版只有 0 到 3，會寫成 3。",
+    ].filter(Boolean);
+  });
 }
 // Rebuild history from the ordered sites, never trust a file-supplied cursor.
 // preferred is the scale to go on with when an old file has no grades at all.
@@ -150,7 +189,7 @@ export function audit(all) {
          ? "完成"
          : c.wait
            ? "待繞回"
-           : c.t.tooth + " " + sideName(s.q, c.j) + siteName(c.j, c.p);
+           : c.t.tooth + " " + sideName(c.j) + siteName(c.j, c.p);
      return `<button data-jump="${s.q}"><b>Q${s.q}</b><span>${s.h.length} / ${total}</span><span>${next}</span></button>`;
    })
    .join(

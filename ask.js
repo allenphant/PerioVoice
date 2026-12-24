@@ -9,8 +9,7 @@ const add = (parent, tag, textContent, className = "") => {
   return node;
 };
 const quadrant = (n) => Math.floor(n / 10);
-const where = ({ n, j, p }) =>
-  n + " " + sideName(quadrant(n), j) + siteName(j, p);
+const where = ({ n, j, p }) => n + " " + sideName(j) + siteName(j, p);
 const list = (items) =>
   items
     .map((a) => where(a.depth) + " " + [...String(a.n)].join("/"))
@@ -28,6 +27,14 @@ export function question(result, send) {
     places = [],
     box = document.createElement("section");
   box.className = "ask";
+  // Questions about the wording come with ready commands to pick from.
+  if (ask.choices) {
+    add(box, "b", ask.note);
+    if (ask.label) add(box, "small", "聽到的是「" + ask.label + "」");
+    for (const { label, text } of ask.choices)
+      add(box, "button", label).onclick = () => send(text);
+    return box;
+  }
   const show = (i) => {
     const { n, depth } = items[i],
       last = i === items.length - 1,
@@ -36,7 +43,7 @@ export function question(result, send) {
     add(
       box,
       "b",
-      ask.sure
+      last && !depth
         ? n + " 號牙哪裡" + word + "？"
         : last
           ? "「" + ask.label + "」的 " + n + " 是深度，還是 " + n + " 號牙？"
@@ -48,7 +55,7 @@ export function question(result, send) {
       add(
         box,
         "small",
-        (ask.sure ? "" : n + " 選牙號的話，") +
+        (depth ? n + " 選牙號的話，" : "") +
           "會接著問前面的 " +
           before.join("、") +
           "。",
@@ -59,7 +66,12 @@ export function question(result, send) {
         "button",
         (i ? "都是深度，記成 " : "深度，記成 ") + list(items.slice(0, i + 1)),
       ).onclick = () => send(answer(result, [ask], places));
-      if (last && asks.length > 1 && all.every((a) => a.depth)) {
+      if (
+        last &&
+        asks.length > 1 &&
+        asks.every((a) => a.items.length) &&
+        all.every((a) => a.depth)
+      ) {
         add(box, "button", "全部 " + asks.length + " 處都是深度").onclick =
           () => send(answer(result, asks));
         add(box, "small", list(all));
@@ -70,7 +82,7 @@ export function question(result, send) {
       grid = add(box, "div", "", "askSites");
     for (const j of [0, 1])
       for (const p of sitesAcross(quadrant(n), j)) {
-        const site = sideName(quadrant(n), j) + siteName(j, p),
+        const site = sideName(j) + siteName(j, p),
           b = add(grid, "button", site);
         b.setAttribute("aria-pressed", false);
         b.onclick = () => {

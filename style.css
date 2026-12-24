@@ -2076,3 +2076,19 @@ dialog input {
     min-height: 44px;
   }
 }
+.aside {
+  color: var(--muted);
+}
+.toothSigns {
+  color: #ffc6a5;
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 1.15;
+}
+@media (max-width: 650px) {
+  .toothSigns {
+    font-size: 12px;
+    letter-spacing: -0.5px;
+  }
+}

@@ -302,9 +302,21 @@ test("a list of teeth is also asked about when few or no sites are open", () => 
   assert.deepEqual(r.asks[0].items[0].depth, { n: 18, j: 0, p: 2 });
   assert.equal(r.asks[0].items[1].depth, null);
 });
-test("a possible tooth before a named site is pointed out without stopping", () => {
-  const a = parse(init(1), "34 34 一六、一七外側近心出血");
-  assert.match(a.warn[0], /^16 記成 PD 1／AL 6/);
+test("teeth named together before a site are teeth, and unclear ones are asked", () => {
+  const two = "34 34 16外側近心出血 17外側近心出血";
+  assert.deepEqual(
+    run(init(1), "34 34 一六、一七外側近心出血"),
+    run(init(1), two),
+  );
+  const r = unsure(init(1), "34 34 一六一七外側近心出血 56");
+  assert.deepEqual(
+    r.asks[0].choices.map((a) => a.label),
+    ["16、17 號外側近心出血", "深度 1/6，17 號外側近心出血"],
+  );
+  assert.deepEqual(
+    r.asks[0].choices.map((a) => run(init(1), a.text)),
+    [run(init(1), two + " 56"), run(init(1), "34 34 1/6 17外側近心出血 56")],
+  );
   for (const raw of ["34 34 56 一七外側近心出血", "34 34 1/6 一七外側近心出血"])
     assert.deepEqual(parse(init(1), raw).warn, []);
 });

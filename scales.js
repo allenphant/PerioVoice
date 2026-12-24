@@ -28,11 +28,11 @@ export const scales = {
   furcation: {
     hamp: {
       name: "Hamp",
-      note: "依水平探入的深度分級。",
+      note: "依水平探入的深度分級。健保表記的是幾 mm，目前還不能記。",
       grades: [
         [0, "檢查過，探不進根叉"],
-        [1, "水平探入小於 3 mm"],
-        [2, "水平探入 3 mm 以上，沒有貫穿"],
+        [1, "水平探入 3 mm 以內"],
+        [2, "水平探入超過 3 mm，沒有貫穿"],
         [3, "貫穿到另一側"],
       ],
     },
@@ -46,15 +46,6 @@ export const scales = {
         [3, "貫穿，開口被牙齦蓋住"],
         [4, "貫穿，看得到開口"],
       ],
-    },
-    nhi: {
-      name: "健保紀錄表",
-      unit: "mm",
-      note: "健保表記的是水平深度幾 mm，不是等級。",
-      grades: Array.from({ length: 13 }, (_, i) => [
-        i,
-        i ? "水平探入 " + i + " mm" : "檢查過，探不進根叉",
-      ]),
     },
   },
 };
@@ -73,13 +64,9 @@ export const scaleOf = (kind, key) => scales[kind][key] ?? unstated;
 export const allows = (kind, key, value) =>
   scaleOf(kind, key).grades.some(([v]) => v === value);
 
-// Short notes for a chart, such as M2 or FI3mm. Normal and unrecorded stay blank.
+// Short notes for a chart, such as M2 or FI1. Normal and unrecorded stay blank.
 export const marks = (t) =>
   [
     t.mobility ? "M" + t.mobility : "",
-    t.furcation
-      ? "FI" +
-        t.furcation +
-        (scaleOf("furcation", t.furcation_scale).unit ?? "")
-      : "",
+    t.furcation ? "FI" + t.furcation : "",
   ].filter(Boolean);

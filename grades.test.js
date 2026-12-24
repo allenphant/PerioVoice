@@ -8,7 +8,7 @@ import {
   restNormal,
   clearTooth,
 } from "./engine.js";
-import { rows, audit, readRecord } from "./record.js";
+import { rows, audit, readRecord, standard, standardLoss } from "./record.js";
 import { allows, defaults, kinds, marks, scales } from "./scales.js";
 const run = (s, raw) => parse(s, raw).s;
 const mouth = (first = init(1)) => [first, init(2), init(3), init(4)];
@@ -54,12 +54,14 @@ test("grades must exist on the tooth's own scale", () => {
   assert.deepEqual(marks(run(s, "16動搖度D 16根叉二").teeth[5]), ["MD", "FI2"]);
   assert.throws(() => run(s, "16動搖度四"), /健保紀錄表.*0 到 D/);
   for (const t of s.teeth)
-    Object.assign(t, { mobility_scale: "miller", furcation_scale: "nhi" });
+    Object.assign(t, { mobility_scale: "miller", furcation_scale: "glickman" });
   assert.throws(() => run(s, "16動搖度D"), /Miller.*0 到 3/);
-  const a = run(s, "16根叉五 17根叉十二");
-  assert.deepEqual([a.teeth[5].furcation, a.teeth[6].furcation], [5, 12]);
-  assert.deepEqual(marks(a.teeth[5]), ["FI5mm"]);
-  assert.throws(() => run(s, "16根叉十三"));
+  assert.equal(run(s, "16根叉四").teeth[5].furcation, 4);
+  assert.throws(() => run(s, "16根叉五"), /Glickman.*0 到 4/);
+  assert.equal(
+    run(run(s, "16動搖度2"), "16動搖度未檢查").teeth[5].mobility,
+    null,
+  );
 });
 test("every scale has a 0 for normal and one meaning per grade", () => {
   for (const kind of kinds) {
@@ -98,7 +100,10 @@ test("the export names the scale and reads back unchanged", () => {
 });
 test("zeros in an old file are doubtful, not normal and not lost", () => {
   const old = oldFile(mouth(run(init(1), "18缺牙 34 34 56")));
-  const states = readRecord(old, [], { mobility: "miller", furcation: "nhi" });
+  const states = readRecord(old, [], {
+    mobility: "miller",
+    furcation: "glickman",
+  });
   const [t11, , , t14] = states[0].teeth,
     t18 = states[0].teeth[7];
   assert.deepEqual([t11.mobility, t11.unsure], [null, ["mobility"]]);
@@ -107,7 +112,7 @@ test("zeros in an old file are doubtful, not normal and not lost", () => {
   // Nothing was graded, so the chart can go on with this device's scales.
   assert.deepEqual(
     [t11.mobility_scale, t11.furcation_scale],
-    ["miller", "nhi"],
+    ["miller", "glickman"],
   );
   // The doubt survives a save and ends once a grade is recorded.
   assert.deepEqual(readRecord(file(states)), states);
@@ -140,4 +145,46 @@ test("the review counts what is still unrecorded", () => {
   assert.match(audit(mouth()), /動搖度還有 32 顆未記.*根叉還有 14 顆未記/);
   const done = mouth().map((s) => kinds.reduce(restNormal, s));
   assert.doesNotMatch(audit(done), /顆未記，/);
+});
+test("the SOP v3.0 standard file keeps its old fields, order and values", () => {
+  const states = mouth(run(init(1), "18缺牙 34 34出血 16動搖度二 16根叉零"));
+  // Written out by hand from what v0.1.0-beta exported.
+  const [t11] = standard(states),
+    empty = (site) => ({ site, pd: null, al: null });
+  assert.equal(
+    JSON.stringify(t11),
+    JSON.stringify({
+      quadrant: 1,
+      tooth: 11,
+      is_missing: false,
+      mobility: 0,
+      furcation: 0,
+      measurements: {
+        buccal: [
+          { site: "mesial", pd: 3, al: 4 },
+          { site: "mid", pd: 3, al: 4 },
+          empty("distal"),
+        ],
+        lingual: [empty("distal"), empty("mid"), empty("mesial")],
+      },
+    }),
+  );
+  assert.equal(standard(states)[5].mobility, 2);
+  assert.equal(standard(states)[7].is_missing, true);
+  // Reading it back and writing it again changes nothing.
+  const file = JSON.stringify(standard(states));
+  assert.equal(JSON.stringify(standard(readRecord(JSON.parse(file)))), file);
+});
+test("what the standard file cannot hold is said before exporting", () => {
+  const states = mouth(run(init(1), "18缺牙 16動搖度D 17動搖度零"));
+  assert.equal(standard(states)[5].mobility, 3);
+  assert.deepEqual(standardLoss(states), [
+    "動搖度還有 29 顆未記，標準版會照舊寫成 0。",
+    "16 的動搖度是 D，標準版只有 0 到 3，會寫成 3。",
+    "根叉還有 13 顆未記，標準版會照舊寫成 0。",
+  ]);
+  assert.deepEqual(
+    standardLoss(mouth().map((s) => kinds.reduce(restNormal, s))),
+    [],
+  );
 });
