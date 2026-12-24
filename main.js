@@ -194,6 +194,7 @@ function commit(next) {
 }
 function clear() {
   cancelWrite();
+  $("restDone").textContent = "";
   $("pendingHint")?.remove();
   document.querySelector(".right").classList.remove("spoken");
   showBreak();
@@ -942,6 +943,8 @@ function fillRest() {
   play("saved");
   picked = null;
   const done = name + "其餘 " + count + " 點記為未出血，可按復原。";
+  // The microphone, where messages appear, is off screen beside the chart.
+  $("restDone").textContent = done;
   if (!cursor(s) && nextOpen(all, q)) return sayNext(done);
   // With nothing left to measure, show the next chart that needs bleeding.
   if (!cursor(s)) q = nextUnrecorded(all, q) ?? q;
@@ -980,11 +983,19 @@ if (
 function recordingLayout(active) {
   $("voice").classList.toggle("live", active);
   $("mic").setAttribute("aria-label", active ? "停止報數" : "開始語音");
-  if (!matchMedia("(max-width:930px)").matches) return;
+  const narrow = matchMedia("(max-width:930px)").matches;
+  if (!narrow && !active) return;
   requestAnimationFrame(() => {
     if ($("voice").classList.contains("live") !== active) return;
+    // A key can start this from anywhere on a wide page. Leave the page alone
+    // when the current value and the microphone already show.
+    const shown = [$("target"), $("mic")].every((el) => {
+      const { top, bottom } = el.getBoundingClientRect();
+      return top >= 0 && bottom <= innerHeight;
+    });
+    if (!narrow && shown) return;
     document
-      .querySelector(active ? ".panels" : ".right")
+      .querySelector(narrow && active ? ".panels" : ".right")
       .scrollIntoView({ block: "start" });
   });
 }
@@ -1451,6 +1462,10 @@ function paintStream() {
     keys = [...new Set(spans.map((a) => a.n + "-" + a.j))];
   $("stream").hidden = !live;
   $("faces").replaceChildren();
+  // A phone hides the draft while it listens, and with it the list of these.
+  const aside = rec && live?.aside.at(-1);
+  $("setAside").hidden = !aside;
+  $("setAside").textContent = aside ? "沒有記錄：「" + aside + "」" : "";
   if (!live) return;
   const c = cursor(live.s);
   const last = spans.at(-1);
