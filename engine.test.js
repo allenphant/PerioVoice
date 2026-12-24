@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { init, parse, cursor, face } from "./engine.js";
+import { init, parse, cursor, face, phase } from "./engine.js";
 const run = (s, r) => parse(s, r).s;
 test("skip and wrap", () => {
   let a = parse(init(1), "一四、一八缺牙" + "三四恩三四五六".repeat(6));
@@ -11,7 +11,7 @@ test("skip and wrap", () => {
   assert.equal(face(b.teeth[6], 1)[0].pd, 4);
   assert.equal(cursor(b).t.tooth, 16);
   let c = run(b, "三四".repeat(15) + "一七動搖度二一六根叉一");
-  assert.equal(c.phase, 3);
+  assert.equal(phase(c), 3);
   assert.equal(c.teeth[6].mobility, 2);
   assert.equal(c.teeth[5].furcation, 1);
   assert.equal(run(c, "上一顆").h.length, 33);
@@ -31,14 +31,7 @@ test("double digits and BOP", () => {
 test("correction and validation", () => {
   let a = run(init(1), "三四三四五六 重來 四五");
   assert.equal(a.h.length, 1);
-  for (let cmd of [
-    "三",
-    "繞回",
-    "一四缺牙",
-    "一一FI二",
-    "一六搖四",
-    "二六分叉一",
-  ])
+  for (let cmd of ["三", "繞回", "一一FI二", "一六搖四", "二六分叉一"])
     assert.throws(() => run(a, cmd));
   assert.equal(run(a, "一七Mobility三").teeth[6].mobility, 3);
 });
@@ -70,7 +63,7 @@ test("single-face re-record preserves BOP, following values and commands", () =>
   assert.deepEqual(b.teeth[1], a.s.teeth[1]);
 });
 test("repair two missing digits without shifting the next tooth", () => {
-  const a = parse(init(1), "3434 455667");
+  const a = parse(init(1), "3434455667");
   const b = run(init(1), replaceFace(a, 11, 0, "34 34 56", 4));
   assert.equal(face(b.teeth[1], 0)[0].pd, 4);
   assert.equal(face(b.teeth[1], 0)[2].al, 7);
@@ -105,7 +98,7 @@ test("round trip all cursor boundaries with gaps from missing teeth", () => {
       const s = (states[q - 1] = run(states[q - 1], cmd));
       const loaded = readRecord(
         rows(states),
-        states.map((a) => a.phase === 2),
+        states.map((a) => phase(a) === 2),
       );
       assert.deepEqual(loaded[q - 1], s);
     }
@@ -113,7 +106,7 @@ test("round trip all cursor boundaries with gaps from missing teeth", () => {
     assert.equal(overview(states).checked, 18);
   }
 });
-test("import rejects duplicate, incompatible, partial, discontinuous or missing data conflicts", () => {
+test("import rejects duplicate, incompatible, partial or missing data conflicts", () => {
   for (const f of [
     (a) => a.pop(),
     (a) => (a[2] = a[1]),
@@ -122,7 +115,12 @@ test("import rejects duplicate, incompatible, partial, discontinuous or missing 
     (a) => (a[2].measurements.buccal[0].pd = null),
     (a) => (a[0].measurements.buccal[0].pd = 44),
     (a) => (a[0].measurements.buccal[0].bop = "true"),
-    (a) => Object.assign(a[4].measurements.lingual[2], { pd: 3, al: 4 }),
+    (a) => (a[0].measurements.buccal[0].margin_mm = 1),
+    (a) => (a[0].measurements.buccal[0].pus = "yes"),
+    (a) => (a[0].is_implant = a[0].is_missing = true),
+    (a) => (a[0].skipped = ["outer"]),
+    (a) => (a[0].report = "pd"),
+    (a) => (a[5].furcation_sites = { buccal: 2 }),
   ]) {
     const a = rows([run(init(1), "34".repeat(9)), init(2), init(3), init(4)]);
     f(a);
@@ -253,7 +251,7 @@ test("the tryout sheet still gives its documented chart", () => {
     "16動搖度二 16根叉一",
   ])
     s = run(s, raw);
-  assert.equal(s.phase, 3);
+  assert.equal(phase(s), 3);
   assert.equal(s.h.length, 18);
   assert.equal(face(s.teeth[0], 0)[2].bop, true);
   assert.deepEqual(

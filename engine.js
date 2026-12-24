@@ -1,170 +1,168 @@
+// Turns a command into changes on the chart. Nothing is stored when any part of
+// it is unclear: parse() throws, and error.prefix shows how far it got.
 import { positions, sideName, siteName } from "./names.js";
 import {
   full,
   half,
+  readings,
   settle,
   spell,
   sureTooth,
   unlikelyDepth,
   value,
+  written,
 } from "./words.js";
-import { allows, defaults, kinds, labels, scaleOf } from "./scales.js";
-export const sides = ["buccal", "lingual"],
-  sites = ["mesial", "mid", "distal"];
-export function init(q) {
-  return {
-    q,
-    phase: 0,
-    h: [],
-    teeth: Array.from({ length: 8 }, (_, i) => ({
-      quadrant: q,
-      tooth: 10 * q + i + 1,
-      is_missing: false,
-      mobility: null,
-      mobility_scale: defaults.mobility,
-      furcation: null,
-      furcation_scale: defaults.furcation,
-      measurements: Object.fromEntries(
-        sides.map((k, j) => [
-          k,
-          (j ? [...sites].reverse() : sites).map((site) => ({
-            site,
-            pd: null,
-            al: null,
-            bop: null,
-          })),
-        ]),
-      ),
-    })),
-  };
-}
-export const route = (s) => s.teeth.filter((t) => !t.is_missing);
-export function cursor(s) {
-  let r = route(s),
-    n = s.h.length;
-  if (!r.length || n >= r.length * 6) return null;
-  let j = +(s.phase >= 2),
-    i = Math.floor(n / 3);
-  return {
-    t: r[j ? 2 * r.length - 1 - i : Math.min(i, r.length - 1)],
-    j,
-    p: n % 3,
-    wait: !j && n === 3 * r.length,
-  };
-}
-export const face = (t, j) => t.measurements[sides[j]];
-export const fi = (t) => t.tooth % 10 >= 6 || [14, 24].includes(t.tooth);
+import { allows, labels, scaleOf } from "./scales.js";
+import {
+  clearFace,
+  clearTooth,
+  cursor,
+  entrances,
+  examined,
+  face,
+  faces,
+  fi,
+  goTo,
+  init,
+  legs,
+  loss,
+  orderOf,
+  restNormal,
+  reportOf,
+  route,
+  setEntrance,
+  setGrade,
+  setReport,
+  setSite,
+  setSkipped,
+  sites,
+  toothOf,
+  ungraded,
+  unitOf,
+} from "./chart.js";
+export * from "./chart.js";
 function check(ok, msg) {
   if (!ok) throw Error(msg);
 }
-export function setGrade(t, kind, value) {
-  t[kind] = value;
-  // An old file's 0 stops being in doubt once someone records a grade.
-  const left = t.unsure?.filter((k) => k !== kind);
-  if (left?.length) t.unsure = left;
-  else delete t.unsure;
-}
-// Present teeth that still have no grade. Furcation only counts where it applies.
-export const ungraded = (s, kind) =>
-  route(s).filter((t) => t[kind] === null && (kind === "mobility" || fi(t)));
-export function restNormal(s, kind) {
-  for (const t of ungraded(s, kind)) setGrade(t, kind, 0);
-  return s;
-}
-// Empty the tooth but keep the scales the rest of the chart uses.
-export function clearTooth(s, i, missing) {
-  const { mobility_scale, furcation_scale } = s.teeth[i];
-  s.teeth[i] = Object.assign(init(s.q).teeth[i], {
-    mobility_scale,
-    furcation_scale,
-    is_missing: missing,
-  });
-}
 const T = "[1-4][1-8]",
-  SITE = "(近心|正中|遠心)",
+  SITE = "(?:近心|正中|遠心)",
+  D = "[0-9①-⑩⑴-⑽]",
   pairsOf = (str) => str.match(/../g);
 const re = (source) => RegExp("^" + source);
 const grammar = {
-  bleedingTeeth: re("((?:" + T + ")+)(未)?出血"),
-  sites: re("((?:" + T + ")+)(外側|內側)((?:近心|正中|遠心)+|都)(未)?出血"),
-  sideless: re("(" + T + ")((?:近心|正中|遠心)+|都)(未)?出血"),
-  bleeding: re("(外側|內側)?((?:近心|正中|遠心)+|都)?(未)?出血"),
+  signTeeth: re("((?:" + T + ")+)(未)?(出血|溢膿)"),
+  sites: re("((?:" + T + ")+)(外側|內側)(" + SITE + "+|都)(未)?(出血|溢膿)"),
+  sideless: re("(" + T + ")(" + SITE + "+|都)(未)?(出血|溢膿)"),
+  sign: re("(外側|內側)?(" + SITE + "+|都)?(未)?(出血|溢膿)"),
   missing: re("((?:" + T + ")+)缺牙"),
+  implant: re("((?:" + T + ")+)植體"),
   grade: re("((?:" + T + ")+)([MF])([0-9dx①-⑩])"),
-  furcationSide: re("(?:" + T + ")*(?:外側|內側|近心|正中|遠心)F"),
+  entrance: re(
+    "(" + T + ")?(外側|內側近心|內側遠心|內側|近心|遠心)F([0-9x①-⑩])",
+  ),
   rest: re("其餘([MF])0"),
-  restDry: re("其餘未出血"),
-  wrap: re("繞回"),
+  restDry: re("其餘未(出血|溢膿)"),
+  next: re("下顆"),
+  wrap: re("(繞回|換內側|換外側|換[上下]顎)"),
   // "不對" with new numbers right behind it reads the last side again.
-  back: re("(?:R|不對(?=[0-9①-⑩]))"),
-  depth: re("([0-9①-⑩])([0-9①-⑩])"),
+  notMissing: re("不對(?=((?:" + T + ")+)缺牙)"),
+  back: re("(?:R|重報|不對(?=[0-9①-⑩⑴-⑽]))"),
+  again: re("(從)?(" + T + ")(外側|內側)?重報"),
+  jump: re("跳到(" + T + ")(外側|內側)?"),
+  skip: re("(" + T + ")?(外側|內側)?跳過"),
+  clear: re("(" + T + ")清空"),
+  change: re("(" + T + ")?(外側|內側)?(" + SITE + ")?改(" + D + "+)"),
+  margin: re("(" + T + ")?(外側|內側)?(" + SITE + ")?(退縮|蓋過)(" + D + "+)"),
+  noMargin: re("(" + T + ")?(外側|內側)?(" + SITE + ")?無退縮"),
 };
-// Where the text in front of an unread phrase stopped, and that text without the
-// face it broke off in.
-function stopped(state, before) {
-  let head;
-  try {
-    head = parse(state, before, true);
-  } catch (error) {
-    head = error.prefix;
-  }
-  const { s, marked, source, spans, tail } = head,
-    c = cursor(s),
-    single = /^[0-9①-⑩]$/.test(tail),
-    done = marked.slice(0, source.length - tail.length);
-  if (!c || c.wait) return { single, redo: spell(done) };
-  const at = { n: c.t.tooth, j: c.j, p: c.p },
-    first = spans.find((a) => a.n === at.n && a.j === at.j);
-  return {
-    at,
-    single,
-    redo:
-      spell(c.p && first ? marked.slice(0, first.offset) : done) +
-      // The first pairs of this face were stored earlier. Step back over them.
-      (c.p && first?.p !== 0 ? " 重來" : ""),
-  };
-}
-export function parse(state, raw, inner = false) {
+const RESTART = RegExp("從(" + T + ")(外側|內側)?重報");
+const heard = /[0-9①-⑩]/,
+  digit = /[0-9①-⑩⑴-⑽]/,
+  sideOf = (word) => +(word === "內側"),
+  siteOf = (word) => sites[positions.indexOf(word)];
+
+export function parse(state, raw) {
   let s = structuredClone(state),
     log = [],
     warn = [],
+    early = [],
     spans = [],
     source = "",
     marked = "",
+    starts = new Set(),
+    talk = new Set(),
+    unread = new Map(),
     str = "",
     asks = [],
     aside = [],
-    breaks = [],
     broken = [];
-  function tooth(n) {
-    let t = s.teeth.find((t) => t.tooth === +n);
+  const unit = unitOf(s),
+    pd = unit === 1;
+  const tooth = (n) => {
+    const t = toothOf(s, n);
     check(t, "請確認目前象限與牙位 " + n);
     return t;
-  }
+  };
   const present = (n) => {
     let t = tooth(n);
     check(!t.is_missing, n + " 已標記缺牙");
     return t;
   };
+  const name = (n, j) => n + " " + sideName(j);
   // Bleeding said first in a batch belongs to the last site already stored.
   const before = s.h.at(-1);
   let last = before ? face(tooth(before.n), before.j)[before.p] : null,
     // The side a bare "遠心出血" is about. One named with its tooth needs no
     // numbers yet.
-    side = before ? { n: before.n, j: before.j } : null;
+    side = before ? { n: before.n, j: before.j } : null,
+    // The tooth a bare "遠心根叉一" is about.
+    graded = null,
+    // Everything before this span was checked against a tooth number, 下一顆 or
+    // the end of a side. moved means the user chose where to go on, so passing
+    // over other teeth is no surprise.
+    checked = 0,
+    settledHere = false,
+    moved = false;
   // A tooth said with 號, or right before a side or a grade, is certain. A bare
   // pair that names a present tooth, such as 16, could be PD 1 and AL 6 as well.
   const certain = (at) => /^[₀-₉]{2}/.test(marked.slice(at));
   // Listed with 、 in front of a tooth, though still a common depth.
   const listed = (at) => /^[٠-٩]{2}/.test(marked.slice(at));
+  const settledPair = (at) => /^[０-９]{2}/.test(marked.slice(at));
   const toothLike = (at) =>
     certain(at) ||
-    (!/^[０-９]{2}/.test(marked.slice(at)) &&
+    (!settledPair(at) &&
       route(s).some((t) => String(t.tooth) === source.slice(at, at + 2)));
   const openSite = () => {
     const c = cursor(s);
-    return c && !c.wait ? { n: c.t.tooth, j: c.j, p: c.p } : null;
+    return c && !c.wait
+      ? { n: c.t.tooth, j: c.j, p: c.p, step: 3 - c.left }
+      : null;
   };
+  // Text for a command, keeping where the words began.
+  const say = (from, to = marked.length) =>
+    spell(
+      Array.from(
+        marked.slice(from, to),
+        (c, i) => (i && starts.has(from + i) ? " " : "") + c,
+      ).join(""),
+      unit,
+    );
+  // What is still unread. Parts that were not understood have their own text.
+  const after = (at) =>
+    [...unread.entries()]
+      .filter(([offset]) => offset >= at)
+      .reduce(
+        (text, [offset, list], i, all) =>
+          text +
+          list.map((a) => " " + a.said).join("") +
+          " " +
+          say(offset, all[i + 1]?.[0]),
+        say(
+          at,
+          [...unread.keys()].find((offset) => offset >= at),
+        ),
+      );
   // Offer complete commands to pick from. The phrase stays out of the chart.
   const choose = (at, length, label, note, options) => {
     asks.push({
@@ -175,10 +173,133 @@ export function parse(state, raw, inner = false) {
       end: at + length,
       choices: options.map(([label, phrase]) => ({
         label,
-        text: spell(marked.slice(0, at) + phrase + marked.slice(at + length)),
+        text: say(0, at) + " " + spell(phrase, unit) + " " + after(at + length),
       })),
     });
     log.push(label + " 待確認");
+  };
+  const stepOf = (n, j) => {
+    const list = legs(s)[s.leg].faces;
+    return list.findIndex((f) => f.t.tooth === n && f.j === j);
+  };
+  // The text up to a face, and the command that reads the face again.
+  const redo = (n, j, at) => {
+    const first = spans.find((a) => a.n === n && a.j === j),
+      f = face(tooth(n), j),
+      stored = first ? first.stored : f.some((a) => a.pd !== null);
+    return (
+      say(0, first ? first.offset : at) +
+      (stored ? " " + n + "號" + sideName(j) + "重報 " : " ")
+    );
+  };
+  // Stop here because the numbers no longer fit the teeth. What follows stays
+  // out of the chart, unless the user already said where to start again.
+  const halt = (
+    at,
+    { label, note, options = [], last = false, partial = false, fill },
+  ) => {
+    const c = openSite(),
+      rest = source.slice(at),
+      restart = rest.match(RESTART);
+    if (restart) {
+      const [, n, word] = restart,
+        i = stepOf(+n, word ? sideOf(word) : (c?.j ?? cursor(s)?.j)),
+        now = c ? stepOf(c.n, c.j) : Infinity;
+      if (i >= 0 && i <= now) {
+        log.push("放棄後面沒對齊的內容");
+        for (const offset of [...unread.keys()])
+          if (offset <= at + restart.index) unread.delete(offset);
+        return at + restart.index;
+      }
+    }
+    const choices = [];
+    if (c) {
+      const run = spans.slice(checked).filter((a) => a.j === c.j),
+        first = run[0];
+      choices.push({
+        label:
+          c.step || !run.length || label !== "下一顆"
+            ? "從這一面重報"
+            : "從 " + name(c.n, c.j) + " 重報",
+        text: redo(c.n, c.j, at),
+      });
+      if (first && (first.n !== c.n || first.j !== c.j))
+        choices.push({
+          label: "從 " + name(first.n, first.j) + " 重報",
+          text: redo(first.n, first.j, at),
+        });
+    } else choices.push({ label: "從這裡重報", text: say(0, at) });
+    asks.push({
+      label,
+      note,
+      items: [],
+      offset: at,
+      end: at,
+      halt: true,
+      last,
+      partial,
+      at: c && { n: c.n, j: c.j, p: c.p },
+      choices: [...choices, ...options],
+    });
+    // Show numbers that are still being said, without vouching for them.
+    for (const v of fill ?? []) {
+      const c = cursor(s);
+      if (!c || c.wait) break;
+      store(c, [v], at, 1);
+    }
+    throw Error(note);
+  };
+  // The tooth after this one, to go on there and leave this one empty for now.
+  const following = () => {
+    const c = cursor(s),
+      list = legs(s)[c.leg].faces,
+      i = stepOf(c.t.tooth, c.j);
+    return list
+      .slice(i + 1)
+      .find((f) => face(f.t, f.j).every((a) => a.pd === null))?.t.tooth;
+  };
+  const range = () => {
+    const c = openSite(),
+      first = spans[checked];
+    return first && (first.n !== c.n || first.j !== c.j)
+      ? name(first.n, first.j) + "到 " + name(c.n, c.j)
+      : name(c.n, c.j);
+  };
+  const lacking = (c) => (pd ? c.left + " 個數字" : c.left + " 組");
+  // Numbers must end exactly at a face here. word is what made us look.
+  const aligned = (at, length, word) => {
+    const c = cursor(s);
+    if (!c || c.wait || c.left === 3) return null;
+    const n = following(),
+      rest = after(at + length),
+      onlyThis = !spans
+        .slice(checked)
+        .some((a) => a.n !== c.t.tooth || a.j !== c.j);
+    return halt(at, {
+      label: word,
+      note:
+        name(c.t.tooth, c.j) +
+        "還差 " +
+        lacking(c) +
+        "就說「" +
+        word +
+        "」。" +
+        (onlyThis ? "" : range() + " 沒有對齊，") +
+        "後面的還沒存。",
+      options:
+        n && onlyThis && digit.test(half(rest)) && word === "下一顆"
+          ? [
+              {
+                label: c.t.tooth + " 先留白，後面從 " + n + " 照收",
+                text: redo(c.t.tooth, c.j, at) + " 跳到" + n + "號 " + rest,
+              },
+            ]
+          : [],
+    });
+  };
+  const settleHere = () => {
+    checked = spans.length;
+    settledHere = true;
   };
   // Teeth named in front of a command, and how many of the first ones could also
   // be the depths read just before it.
@@ -193,16 +314,16 @@ export function parse(state, raw, inner = false) {
   // Every number is a tooth here, or it just completes a side as its last depths.
   const areTeeth = (at, m) => {
     const { teeth, doubtful } = teethIn(at, m),
-      p = openSite()?.p;
+      step = openSite()?.step;
     // Nobody lists teeth back and forth, so 34 34 33 before a tooth are depths.
     const steps = teeth.slice(1).map((t, i) => Math.sign(t.n - teeth[i].n));
     return (
       teeth.every((t) => toothLike(t.at)) &&
-      steps.every((step) => step && step === steps[0]) &&
+      (!doubtful || steps.every((step) => step && step === steps[0])) &&
       !(
-        p &&
+        step &&
         doubtful &&
-        (p + doubtful) % 3 === 0 &&
+        (step + doubtful) % 3 === 0 &&
         teeth
           .slice(0, doubtful)
           .every((t) => !listed(t.at) && !unlikelyDepth(t.n))
@@ -215,12 +336,12 @@ export function parse(state, raw, inner = false) {
     const { teeth, doubtful } = teethIn(at, m);
     if (!doubtful) return teeth.map((t) => t.n);
     const end = m[0].slice(m[1].length),
-      say = (list) => list.map((t) => t.n).join("、");
+      join = (list) => list.map((t) => t.n).join("、");
     choose(
       at,
       m[0].length,
-      say(teeth) + rest,
-      say(teeth.slice(0, doubtful)) + " 是牙號，還是深度？",
+      join(teeth) + rest,
+      join(teeth.slice(0, doubtful)) + " 是牙號，還是深度？",
       Array.from({ length: doubtful + 1 }, (_, cut) => [
         (cut
           ? "深度 " +
@@ -230,7 +351,7 @@ export function parse(state, raw, inner = false) {
               .join(" ") +
             "，"
           : "") +
-          say(teeth.slice(cut)) +
+          join(teeth.slice(cut)) +
           " 號" +
           rest,
         teeth
@@ -242,36 +363,33 @@ export function parse(state, raw, inner = false) {
   };
   const siteWords = (words) =>
     words === "都" ? positions : words.match(RegExp(SITE, "g"));
+  const siteAt = (t, j, word) =>
+    face(t, j).find((a) => a.site === siteOf(word));
   // Whether these sites all have numbers once the next pair is filled in.
   const filledBy = (words) => {
     const c = openSite();
     return (
       !!c &&
-      siteWords(words).every((word) =>
-        [0, 1, 2].slice(0, c.p + 1).some((p) => siteName(c.j, p) === word),
+      siteWords(words).every(
+        (word) =>
+          siteName(c.j, c.p) === word ||
+          siteAt(tooth(c.n), c.j, word).pd !== null,
       )
     );
   };
-  const bleed = (n, j, words, no, said = true) => {
-    const t = present(n);
-    for (const word of siteWords(words))
-      face(t, j).find((a) => a.site === sites[positions.indexOf(word)]).bop =
-        !no;
-    log.push(
-      n +
-        " " +
-        sideName(j) +
-        (words === "都" ? "三點" : words) +
-        " " +
-        no +
-        "出血",
-    );
+  const KEY = { 出血: "bop", 溢膿: "pus" };
+  const sign = (n, j, words, no, what, said = true) => {
+    const t = present(n),
+      empty = siteWords(words).filter((w) => siteAt(t, j, w).pd === null);
+    for (const word of siteWords(words)) siteAt(t, j, word)[KEY[what]] = !no;
+    if (empty.length && !no) early.push(name(n, j) + empty.join("、"));
+    log.push(name(n, j) + (words === "都" ? "三點" : words) + " " + no + what);
     side = { n, j, said };
   };
   // "16出血" and "16、17出血" can list teeth or give PD/AL. Only the user knows.
   // "16號出血" is a tooth for sure, but still needs its sites.
   const unclear = (offset) => {
-    const m = str.match(grammar.bleedingTeeth);
+    const m = str.match(grammar.signTeeth);
     if (!m) return null;
     const items = pairsOf(m[1]).map((n, i) => ({
       n: +n,
@@ -282,42 +400,288 @@ export function parse(state, raw, inner = false) {
       ? {
           items,
           no: !!m[2],
-          label: items.map((a) => a.n).join("、") + (m[2] ?? "") + "出血",
+          what: m[3],
+          label: items.map((a) => a.n).join("、") + (m[2] ?? "") + m[3],
           offset,
           end: offset + m[0].length,
         }
       : null;
   };
+  // Digits said together, up to a pause or another word.
+  const wordAt = (at) => {
+    let from = at,
+      to = at;
+    while (from > 0 && !starts.has(from) && digit.test(source[from - 1]))
+      from--;
+    while (to < source.length && digit.test(source[to]))
+      if (++to !== at && starts.has(to)) break;
+    return { from, to };
+  };
+  const store = (c, values, at, size) => {
+    const { t, j, p, left } = c,
+      n = t.tooth;
+    if (left === 3) {
+      // Teeth passed on the way here. Nothing is passed right after a jump.
+      const list = legsWithMissing(c.leg),
+        here = list.indexOf(n),
+        prev = s.h.at(-1),
+        from = moved
+          ? here - 1
+          : prev && prev.j === j && list.includes(prev.n)
+            ? list.indexOf(prev.n)
+            : c.leg && !s.at
+              ? here - 1
+              : s.at
+                ? list.indexOf(s.at) - 1
+                : -1;
+      const passed = list.slice(from + 1, here),
+        gone = passed.filter((n) => tooth(n).is_missing),
+        full = passed.filter((n) => !tooth(n).is_missing);
+      if (gone.length)
+        warn.push(gone.join("、") + " 缺牙，請確認本組屬於 " + n);
+      if (full.length)
+        warn.push(
+          full.join("、") + " 之前已經報過，這組記到 " + n + "，請核對",
+        );
+    }
+    moved = false;
+    const stored = left < 3 && !spans.some((a) => a.n === n && a.j === j);
+    last = face(t, j)[p];
+    setSite(s, t, j, p, { pd: values[0], al: values[1] });
+    side = { n, j };
+    spans.push({
+      n,
+      j,
+      p,
+      step: 3 - left,
+      done: left === 1,
+      offset: at,
+      size,
+      stored,
+    });
+    settledHere = false;
+    log.push(
+      n +
+        " " +
+        sideName(j)[0] +
+        siteName(j, p).replace(/心|正/, "") +
+        " " +
+        values.join("/"),
+    );
+  };
+  const legsWithMissing = (leg) => {
+    // Order of teeth in this part, missing ones included.
+    const missing = s.teeth.filter((t) => t.is_missing);
+    for (const t of missing) t.is_missing = false;
+    const list = legs(s)[leg].faces.map((f) => f.t.tooth);
+    for (const t of missing) t.is_missing = true;
+    return list;
+  };
+  // Move on only when every face of this part is read or was left out on purpose.
+  const wrap = (at, m) => {
+    const stop = aligned(at, m[0].length, "繞回");
+    if (stop !== null) return stop;
+    const c = cursor(s),
+      all = legs(s);
+    check(c, "這裡已經量完");
+    check(s.h.length, "請先完成外側三個位點");
+    const list = c.wait
+      ? c.gaps
+      : all
+          .slice(0, s.leg + 1)
+          .flatMap((leg) => leg.faces)
+          .filter(
+            (f) =>
+              face(f.t, f.j).some((a) => a.pd === null) &&
+              !f.t.skipped?.includes(f.j ? "lingual" : "buccal"),
+          );
+    if (list.length) {
+      const where = [...new Set(list.map((f) => f.j))]
+          .map(
+            (j) =>
+              sideName(j) +
+              " " +
+              list
+                .filter((f) => f.j === j)
+                .map((f) => f.t.tooth)
+                .join("、"),
+          )
+          .join("，"),
+        first = list[0],
+        go = "跳到" + first.t.tooth + "號" + sideName(first.j);
+      asks.push({
+        label: "繞回",
+        note: where + " 還沒報完，還不能換邊。",
+        items: [],
+        offset: at,
+        end: at,
+        halt: true,
+        at: { n: first.t.tooth, j: first.j },
+        choices: [
+          {
+            label: "回去報 " + name(first.t.tooth, first.j),
+            text: say(0, at) + " " + go + " ",
+          },
+          {
+            label: "這幾面留白，換邊",
+            text:
+              say(0, at) +
+              " " +
+              list
+                .map((f) => f.t.tooth + "號" + sideName(f.j) + "跳過")
+                .join(" ") +
+              " " +
+              say(at),
+          },
+        ],
+      });
+      throw Error(asks.at(-1).note);
+    }
+    const next = all[s.leg + 1],
+      [, word] = m;
+    check(next, "這裡已經量完");
+    check(
+      word === "繞回" ||
+        (word === "換內側" && next.j === 1) ||
+        (word === "換外側" && next.j === 0) ||
+        (next.jaw === word.slice(1) && next.jaw !== all[s.leg].jaw),
+      "接下來是" + next.name + "，請確認要去的地方",
+    );
+    goTo(s, s.leg + 1);
+    settleHere();
+    moved = true;
+    const to = cursor(s);
+    log.push("繞回 " + (to ? name(to.t.tooth, to.j) : next.name));
+    last = side = null;
+    return null;
+  };
+  const target = (n, word) => {
+    const t = present(n),
+      all = legs(s),
+      j = word ? sideOf(word) : (cursor(s)?.j ?? all[s.leg].j),
+      leg = all.findIndex((a) => a.j === j && a.faces.some((f) => f.t === t));
+    return { t, j, leg };
+  };
+  const margin = (at, m, words, values) => {
+    const place = sideFor(at, m);
+    if (!place) return null;
+    const { n, j } = place,
+      t = tooth(n);
+    const list = words.map((word) => siteAt(t, j, word)),
+      label = m[0].replace(RegExp(D + "+$"), "") + (values ?? "");
+    if (list.some((a) => a.pd === null))
+      return halt(at, {
+        label,
+        note: name(n, j) + "還沒有深度，先報深度才能記牙齦邊緣。",
+      });
+    if (values && list.some((a, i) => a.pd + values[i] < 0))
+      return halt(at, {
+        label,
+        note: name(n, j) + "算出來 AL 會小於 0，有一個量錯了，請重量。",
+        options: [
+          {
+            label: "先不收牙齦邊緣",
+            text: say(0, at) + " " + after(at + m[0].length),
+          },
+        ],
+      });
+    list.forEach((a, i) =>
+      Object.assign(
+        a,
+        values
+          ? { margin_mm: values[i], cej: null }
+          : { margin_mm: null, cej: "hidden" },
+      ),
+    );
+    log.push(
+      name(n, j) +
+        words
+          .map((word, i) =>
+            !values
+              ? word + " 看不到 CEJ"
+              : word +
+                (values[i] < 0 ? " 蓋 " + -values[i] : " 退 " + values[i]) +
+                (t.is_implant ? "" : "，AL " + loss(t, list[i])),
+          )
+          .join("、"),
+    );
+    side = { n, j };
+    return null;
+  };
+  // The side a correction is about. A tooth named without its side is asked.
+  const sideFor = (at, m) => {
+    const n = +(m[1] ?? side?.n),
+      j = m[2] ? sideOf(m[2]) : n === side?.n ? side.j : undefined;
+    check(n, "請先報數，或說出牙號和位置");
+    present(n);
+    if (j !== undefined) return { n, j };
+    const rest = m[0].slice(m[1].length);
+    choose(
+      at,
+      m[0].length,
+      say(at, at + m[0].length).trim(),
+      n + " 是哪一側？",
+      [
+        ...[0, 1].map((j) => [
+          n + " 號" + sideName(j),
+          sureTooth(String(n)) +
+            sideName(j) +
+            marked.slice(at + m[1].length, at + m[1].length + rest.length),
+        ]),
+      ],
+    );
+    return null;
+  };
+  // The order in which a side was read, as site names.
+  const readOrder = (n, j) => orderOf(s, n, j).map((p) => siteName(j, p));
+
   try {
-    for (const [, a, b] of raw
-      .replaceAll("／", "/")
-      .replace(/[０-９]/g, half)
-      .matchAll(/(\d+)\s*\/\s*(\d+)/g))
-      check(
-        [a, b].every((v) => /^(?:1[0-9]|[0-9])$/.test(v)),
-        "PD、AL 限 0–19，斜線數值請分組，例如 3/4 10/11。",
-      );
-    ({ marked, asks, aside, breaks } = settle(raw, s));
-    for (const ask of asks)
-      if (ask.before !== undefined && !inner) {
-        const { at, redo } = stopped(state, ask.before);
-        ask.at = at;
-        ask.choices.unshift({
-          label: at ? "從這一面重報" : "從這裡重報",
-          text: redo,
-        });
-      }
-    // Talk in the middle of a face may have been a pair, such as 試試 for 四四.
-    if (!inner)
-      for (const before of breaks) {
-        const { at, single } = stopped(state, before);
-        if (at && (at.p || single)) broken.push(at.n + "-" + at.j);
-      }
+    if (!pd)
+      for (const [, a, b] of raw
+        .replaceAll("／", "/")
+        .replace(/[０-９]/g, half)
+        .matchAll(/(\d+)\s*\/\s*(\d+)/g))
+        check(
+          [a, b].every((v) => /^(?:1[0-9]|[0-9])$/.test(v)),
+          "PD、AL 限 0–19，斜線數值請分組，例如 3/4 10/11。",
+        );
+    ({ marked, starts, talk, unread, asks, aside } = settle(raw, s, unit));
     str = source = half(marked);
-    while (str) {
-      let m;
+    for (;;) {
+      let m,
+        jumpTo = null;
       const at = source.length - str.length;
-      if (at >= (asks.at(-1)?.end ?? 0)) {
+      // Part of a pair may already be read when something else comes between.
+      const inside = !pd && digit.test(str[0] ?? "") && !certain(at);
+      for (const offset of inside ? [at, at + 1] : [at]) {
+        const c = openSite(),
+          half = offset > at;
+        if (talk.delete(offset) && c && (c.step || half))
+          // Talk inside a face may have been a pair, such as 試試 for 四四.
+          broken.push(c.n + "-" + c.j);
+        const holes = unread.get(offset);
+        if (!holes || jumpTo !== null) continue;
+        const [hole, ...rest] = holes;
+        if (hole.talk && !half && !c?.step) {
+          aside.push(hole.talk);
+          if (rest.length) unread.set(offset, rest);
+          else unread.delete(offset);
+          jumpTo = at;
+          continue;
+        }
+        jumpTo = halt(at, { ...hole, options: hole.choices });
+      }
+      if (jumpTo !== null) {
+        str = source.slice(jumpTo);
+        continue;
+      }
+      if (!str) break;
+      const go = (to) => {
+        if (to === null) return false;
+        str = source.slice(to);
+        return true;
+      };
+      if (at >= (asks.at(-1)?.end ?? 0) && (!pd || certain(at))) {
         const found = unclear(at);
         if (found) {
           for (const item of found.items) present(item.n);
@@ -327,22 +691,199 @@ export function parse(state, raw, inner = false) {
       const ask = asks.at(-1),
         item = ask?.items.find((a) => a.offset === at);
       // The site it would fill as a depth, if one is still open.
-      if (item && !certain(at)) item.depth = openSite();
+      if (item && !certain(at)) {
+        const c = openSite();
+        item.depth = c && { n: c.n, j: c.j, p: c.p };
+      }
+      const bare = pd && digit.test(str[0]) && !certain(at);
       if (item && !item.depth) {
         m = [str.slice(0, ask.end - at)];
         log.push(ask.label + " 待確認");
-      } else if ((m = str.match(grammar.missing))) {
-        check(s.phase === 0, "開始測量後無法宣告缺牙");
-        for (let n of pairsOf(m[1])) {
-          const t = tooth(n);
-          check(
-            kinds.every((kind) => t[kind] === null) &&
-              ![...face(t, 0), ...face(t, 1)].some((a) => a.bop != null),
-            n + " 已有檢查資料，請先核對缺牙狀態。",
-          );
-          t.is_missing = true;
-          log.push(n + " 缺牙");
+      } else if (bare) {
+        // PD alone: a word of digits must fill whole sides, or finish this one.
+        const { to } = wordAt(at),
+          c = cursor(s),
+          chunk = marked.slice(at, to),
+          follows = source.slice(to).match(/^(未)?(出血|溢膿)/);
+        check(c, "本象限已完成，請切換象限或補註");
+        if (c.wait) {
+          m = blocked(c, at);
+        } else {
+          const fits = (n) => (c.left === 3 ? n % 3 === 0 : n === c.left),
+            all = readings(chunk),
+            fit = all.filter((a) => fits(a.length)),
+            // "3 2 3 1 1 出血" ends in a tooth, because the rest is whole.
+            n = source.slice(to - 2, to),
+            ends =
+              follows &&
+              to - at >= 2 &&
+              !fit.length &&
+              toothLike(to - 2) &&
+              readings(chunk.slice(0, -2)).filter(
+                (a) => !a.length || fits(a.length),
+              );
+          let list = fit;
+          if (ends?.length) {
+            list = ends;
+            if (!ends[0].length) {
+              const label = n + (follows[1] ?? "") + follows[2];
+              present(n);
+              m = [n + follows[0]];
+              asks.push({
+                items: [{ n: +n, offset: at, depth: null }],
+                no: !!follows[1],
+                what: follows[2],
+                label,
+                offset: at,
+                end: at + m[0].length,
+              });
+              log.push(label + " 待確認");
+            }
+          }
+          if (!m) {
+            const waits =
+              !list.length &&
+              to === source.length &&
+              !unread.has(to) &&
+              all.some((a) => a.length < c.left);
+            if (waits) list = all.filter((a) => a.length < c.left);
+            const seen = [...chunk].map(value).join(" ");
+            if (list.length !== 1) {
+              const jump = halt(at, {
+                label: spell(chunk, 1).trim(),
+                note:
+                  list.length > 1
+                    ? "「" + seen + "」有不同的拆法，請選一種。"
+                    : c.left < 3
+                      ? name(c.t.tooth, c.j) +
+                        "還差 " +
+                        lacking(c) +
+                        "，這段的數量不對。"
+                      : "「" +
+                        seen +
+                        "」不是三個一組，" +
+                        name(c.t.tooth, c.j) +
+                        " 沒有對齊。",
+                // Still being said when it reaches the end.
+                last: to === source.length,
+                partial: to === source.length && all.length === 1,
+                fill: to === source.length && all.length === 1 ? all[0] : null,
+
+                options:
+                  list.length > 1
+                    ? list.slice(0, 4).map((a) => ({
+                        label: written(a, 1),
+                        text:
+                          say(0, at) + " " + written(a, 1) + " " + after(to),
+                      }))
+                    : [],
+              });
+              if (go(jump)) continue;
+            }
+            // Offsets follow the characters. A split 十 shares its character.
+            let offset = at;
+            for (const v of list[0]) {
+              store(cursor(s), [v], offset, 1);
+              offset = Math.min(offset + 1, to - 1);
+            }
+            m = [source.slice(at, ends?.length ? to - 2 : to)];
+          }
         }
+      } else if (
+        (m = str.match(grammar.notMissing)) &&
+        areTeeth(at + 2, [m[1] + "缺牙", m[1]])
+      ) {
+        // The side just read belongs to a tooth that is not there.
+        const n = s.h.at(-1)?.n;
+        if (pairsOf(m[1]).includes(String(n))) {
+          const { j } = s.h.at(-1);
+          clearFace(s, tooth(n), j);
+          log.push("清掉 " + name(n, j));
+          for (let i = spans.length - 1; i >= 0; i--)
+            if (spans[i].n === n && spans[i].j === j) spans.splice(i, 1);
+          last = side = null;
+        }
+      } else if ((m = str.match(grammar.missing)) && areTeeth(at, m)) {
+        const teeth = named(at, m, "缺牙"),
+          full = teeth.filter((n) => examined(tooth(n)));
+        if (full.length)
+          choose(
+            at,
+            m[0].length,
+            teeth.join("、") + "缺牙",
+            full.join("、") + " 已有檢查資料，標成缺牙會清掉。",
+            [
+              [
+                "清掉 " + full.join("、") + " 的資料，標成缺牙",
+                full.map((n) => sureTooth(String(n)) + "清空").join("") +
+                  teeth.map((n) => sureTooth(String(n))).join("") +
+                  "缺牙",
+              ],
+              ["略過「" + teeth.join("、") + "缺牙」", ""],
+            ],
+          );
+        else
+          for (const n of teeth) {
+            clearTooth(s, n, true);
+            log.push(n + " 缺牙");
+          }
+      } else if ((m = str.match(grammar.implant)) && areTeeth(at, m)) {
+        for (const n of named(at, m, "植體")) {
+          const t = present(n);
+          if (t.furcation !== null)
+            choose(
+              at,
+              m[0].length,
+              n + "植體",
+              n + " 已經記了根叉，植體沒有根叉。",
+              [
+                [
+                  "清掉根叉，標成植體",
+                  sureTooth(String(n)) + "Fx" + sureTooth(String(n)) + "植體",
+                ],
+                ["略過「" + n + "植體」", ""],
+              ],
+            );
+          else {
+            t.is_implant = true;
+            delete t.unsure;
+            log.push(n + " 植體");
+          }
+        }
+      } else if ((m = str.match(grammar.clear)) && certain(at)) {
+        const n = tooth(m[1]).tooth;
+        clearTooth(s, n, false);
+        log.push(n + " 清空");
+        last = side = null;
+      } else if (
+        (m = str.match(grammar.entrance)) &&
+        (!m[1] || toothLike(at))
+      ) {
+        const n = m[1] ?? graded;
+        check(n, "請說出牙號，例如「16 外側根叉二」");
+        const t = present(n),
+          grade = m[3] === "x" ? null : value(m[3]),
+          where = {
+            外側: "buccal",
+            內側: "lingual",
+            近心: "mesial",
+            遠心: "distal",
+          }[m[2].slice(-2)],
+          scale = scaleOf("furcation", t.furcation_scale);
+        if (m[1] && openSite() && !certain(at)) named(at, m, "");
+        check(fi(t), n + " 未開放根叉紀錄");
+        check(!t.is_implant, n + " 是植體，沒有根叉");
+        check(
+          entrances(t).includes(where),
+          n + " 的根叉沒有" + m[2] + "這個入口",
+        );
+        check(
+          grade === null || allows("furcation", t.furcation_scale, grade),
+          "根叉目前用「" + scale.name + "」，沒有 " + grade + " 級",
+        );
+        setEntrance(t, where, grade);
+        graded = n;
+        log.push(n + " " + m[2] + "根叉 " + (grade ?? "未記"));
       } else if ((m = str.match(grammar.grade)) && areTeeth(at, m)) {
         const kind = m[2] === "F" ? "furcation" : "mobility",
           grade = m[3] === "d" ? "D" : m[3] === "x" ? null : value(m[3]),
@@ -351,6 +892,12 @@ export function parse(state, raw, inner = false) {
           const t = present(n),
             scale = scaleOf(kind, t[kind + "_scale"]);
           check(kind === "mobility" || fi(t), n + " 未開放根叉紀錄");
+          if (kind === "furcation" && t.is_implant) {
+            choose(at, m[0].length, n + rest, n + " 是植體，沒有根叉。", [
+              ["不收「" + n + rest + "」", ""],
+            ]);
+            continue;
+          }
           check(
             grade === null || allows(kind, t[kind + "_scale"], grade),
             labels[kind] +
@@ -362,30 +909,28 @@ export function parse(state, raw, inner = false) {
               scale.grades.at(-1)[0],
           );
           setGrade(t, kind, grade);
+          graded = n;
           log.push(n + " " + rest);
         }
-      } else if (str.match(grammar.furcationSide)) {
-        throw Error(
-          "目前每顆牙只能記一個根叉分級，還不能分位置。請說「16 根叉二」這種說法。",
-        );
       } else if ((m = str.match(grammar.rest))) {
         const kind = m[1] === "F" ? "furcation" : "mobility",
           n = ungraded(s, kind).length;
         restNormal(s, kind);
         log.push(labels[kind] + "其餘正常 " + n + " 顆");
       } else if ((m = str.match(grammar.sites)) && areTeeth(at, m)) {
-        const j = +(m[2] === "內側"),
+        const j = sideOf(m[2]),
           no = m[4] ?? "";
-        for (const n of named(at, m, m[2] + m[3] + no + "出血"))
-          bleed(n, j, m[3], no);
+        for (const n of named(at, m, m[2] + m[3] + no + m[5]))
+          sign(n, j, m[3], no, m[5]);
       } else if ((m = str.match(grammar.restDry))) {
         // Only sites that were measured. The rest stay unrecorded.
-        const rest = route(s)
-          .flatMap((t) => [...face(t, 0), ...face(t, 1)])
-          .filter((a) => a.pd != null && a.bop == null);
-        check(rest.length, "沒有已量測而未記出血的位點");
-        for (const a of rest) a.bop = false;
-        log.push("其餘 " + rest.length + " 點未出血");
+        const key = KEY[m[1]],
+          rest = route(s)
+            .flatMap(faces)
+            .filter((a) => a.pd != null && a[key] == null);
+        check(rest.length, "沒有已量測而未記" + m[1] + "的位點");
+        for (const a of rest) a[key] = false;
+        log.push("其餘 " + rest.length + " 點未" + m[1]);
       } else if (
         (m = str.match(grammar.sideless)) &&
         toothLike(at) &&
@@ -393,7 +938,7 @@ export function parse(state, raw, inner = false) {
         (certain(at) || unlikelyDepth(+m[1]) || !filledBy(m[2]))
       ) {
         const n = present(m[1]).tooth,
-          rest = m[2] + (m[3] ?? "") + "出血",
+          rest = m[2] + (m[3] ?? "") + m[4],
           open = !certain(at) && filledBy(m[2]);
         choose(at, m[0].length, n + rest, n + " 是哪一側？", [
           ...[0, 1].map((j) => [
@@ -409,157 +954,514 @@ export function parse(state, raw, inner = false) {
               ]
             : []),
         ]);
-      } else if ((m = str.match(grammar.bleeding))) {
-        const no = m[3] ?? "";
+      } else if ((m = str.match(grammar.sign))) {
+        const no = m[3] ?? "",
+          what = m[4];
         if (m[1] || m[2]) {
           const words = m[2];
           check(side && words, "請說出牙號和位點，例如「16 外側近心出血」");
-          const j = m[1] ? +(m[1] === "內側") : side.j,
+          const j = m[1] ? sideOf(m[1]) : side.j,
             t = present(side.n),
             empty = siteWords(words).filter(
-              (word) =>
-                face(t, j).find(
-                  (a) => a.site === sites[positions.indexOf(word)],
-                ).pd === null,
+              (word) => siteAt(t, j, word).pd === null,
             );
           if (empty.length && !side.said) {
-            const label = side.n + " " + sideName(j) + empty.join("、");
-            choose(
-              at,
-              m[0].length,
-              m[0],
-              label + "還沒有數字，可能漏報了一組。",
-              [["先不收「" + m[0] + "」", ""]],
-            );
-          } else bleed(side.n, j, words, no, side.said);
+            const label = name(side.n, j) + empty.join("、");
+            const jump = halt(at, {
+              label: m[0],
+              note: label + "還沒有數字，可能漏報了一組。",
+              options: [
+                {
+                  label: "先不收「" + m[0] + "」",
+                  text: say(0, at) + " " + after(at + m[0].length),
+                },
+              ],
+            });
+            if (go(jump)) continue;
+          }
+          sign(side.n, j, words, no, what, side.said);
         } else {
-          check(last, "請指定出血位點或接在數值對後方");
+          check(last, "請指定" + what + "位點或接在數值對後方");
           const a = spans.length ? s.h.at(-1) : before;
-          last.bop = !no;
+          last[KEY[what]] = !no;
           log.push(
             (spans.length ? "" : "前一批最後一點 ") +
-              a.n +
-              " " +
-              sideName(a.j) +
+              name(a.n, a.j) +
               siteName(a.j, a.p) +
               " " +
               no +
-              "出血",
+              what,
           );
         }
+      } else if ((m = str.match(grammar.next))) {
+        if (go(aligned(at, m[0].length, "下一顆"))) continue;
+        const c = cursor(s);
+        if (c && !c.wait && (settledHere || (!spans.length && !s.h.length))) {
+          const n = name(c.t.tooth, c.j),
+            jump = halt(at, {
+              label: "下一顆",
+              note: n + "還沒有數字就說「下一顆」，可能漏聽了一整面。",
+              options: [
+                {
+                  label: n + " 留白，往下一顆",
+                  text: say(0, at) + " 跳過 " + after(at + m[0].length),
+                },
+                {
+                  label: "不收這句「下一顆」",
+                  text: say(0, at) + " " + after(at + m[0].length),
+                },
+              ],
+            });
+          if (go(jump)) continue;
+        }
+        settleHere();
       } else if ((m = str.match(grammar.wrap))) {
-        check(s.phase === 1 && s.h.length % 3 === 0, "請先完成外側三個位點");
-        check(
-          s.h.length === route(s).length * 3,
-          "尚有外側未填，請確認缺牙或補齊數值",
+        if (go(wrap(at, m))) continue;
+      } else if ((m = str.match(grammar.skip)) && (!m[1] || certain(at))) {
+        const c = cursor(s),
+          { t, j } =
+            m[1] || m[2]
+              ? target(m[1] ?? c?.t.tooth, m[2])
+              : { t: c?.t, j: c?.j };
+        check(t && (m[1] || !c.wait), "這一側沒有要跳過的牙");
+        if (face(t, j).some((a) => a.pd !== null)) {
+          const n = name(t.tooth, j),
+            jump = halt(at, {
+              label: say(at, at + m[0].length).trim(),
+              note: n + "已經有數字，跳過會清掉。",
+              options: [
+                {
+                  label: "清掉 " + n + "，留白",
+                  text:
+                    redo(t.tooth, j, at) +
+                    " " +
+                    t.tooth +
+                    "號" +
+                    sideName(j) +
+                    "跳過 " +
+                    after(at + m[0].length),
+                },
+              ],
+            });
+          if (go(jump)) continue;
+        }
+        setSkipped(t, j, true);
+        log.push(name(t.tooth, j) + " 留白");
+        checked = spans.length;
+        settledHere = false;
+        moved = true;
+        last = side = null;
+      } else if ((m = str.match(grammar.jump))) {
+        if (go(aligned(at, m[0].length, say(at, at + m[0].length).trim())))
+          continue;
+        const { t, j, leg } = target(m[1], m[2]),
+          n = t.tooth;
+        if (face(t, j).every((a) => a.pd !== null))
+          choose(at, m[0].length, "跳到 " + n, name(n, j) + "已經有數字了。", [
+            ["重報 " + name(n, j), sureTooth(String(n)) + sideName(j) + "重報"],
+            ["略過「跳到 " + n + "」", ""],
+          ]);
+        else {
+          setSkipped(t, j, false);
+          goTo(s, leg, n);
+          log.push("跳到 " + name(n, j));
+          settleHere();
+          moved = true;
+          settledHere = false;
+          last = side = null;
+        }
+      } else if ((m = str.match(grammar.again)) && certain(at + !!m[1])) {
+        const { t, j, leg } = target(m[2], m[3]),
+          list = legs(s)[leg].faces,
+          i = list.findIndex((f) => f.t === t),
+          redone = m[1] ? list.slice(i) : [list[i]],
+          had = redone.filter((f) => face(f.t, f.j).some((a) => a.pd !== null));
+        for (const f of redone) clearFace(s, f.t, f.j);
+        spans = spans.filter(
+          (a) => !redone.some((f) => f.t.tooth === a.n && f.j === a.j),
         );
-        s.phase = 2;
-        log.push("繞回 " + cursor(s).t.tooth + " " + sideName(1));
+        goTo(s, leg, t.tooth);
+        log.push(
+          (m[1] ? "從 " : "") +
+            name(t.tooth, j) +
+            " 重報" +
+            (had.length > 1 ? "，清掉 " + had.length + " 面" : ""),
+        );
+        settleHere();
+        moved = true;
+        settledHere = false;
+        last = side = null;
       } else if ((m = str.match(grammar.back))) {
         check(s.h.length, "沒有可回退的紀錄");
-        let a = s.h.at(-1);
-        s.phase = a.j + 1;
-        do {
-          let b = s.h.pop();
-          if (spans.length) spans.pop();
-          Object.assign(face(tooth(b.n), b.j)[b.p], {
-            pd: null,
-            al: null,
-            bop: null,
-          });
-        } while (s.h.length % 3);
-        // Back to an empty chart, where missing teeth can be declared again.
-        if (!s.h.length) s.phase = 0;
-        log.push("重填 " + a.n + " " + sideName(a.j));
-        last = side = null;
-      } else if (!certain(at) && (m = str.match(grammar.depth))) {
-        let c = cursor(s);
-        check(c, "本象限已完成，請切換象限或補註");
-        check(!c.wait, "外側已完成，請先說「繞回」");
-        let { t, j, p } = c,
-          n = t.tooth,
-          prev = s.h.at(-1)?.n ?? s.q * 10;
-        if (!p && Math.abs(n - prev) > 1)
-          warn.push(
-            s.teeth
-              .filter(
-                (t) =>
-                  t.tooth > Math.min(n, prev) && t.tooth < Math.max(n, prev),
-              )
-              .map((t) => t.tooth)
-              .join("、") +
-              " 缺牙，請確認本組屬於 " +
-              n,
-          );
-        last = face(t, j)[p];
-        last.pd = value(m[1]);
-        last.al = value(m[2]);
-        side = { n, j };
-        spans.push({ n, j, p, offset: at });
-        s.h.push({ n, j, p });
-        s.phase = j + 1;
-        if (!cursor(s)) s.phase = 3;
-        log.push(
-          n +
-            " " +
-            sideName(j)[0] +
-            siteName(j, p).replace(/心|正/, "") +
-            " " +
-            last.pd +
-            "/" +
-            last.al,
+        const { n, j } = s.h.at(-1);
+        clearFace(s, tooth(n), j);
+        spans = spans.filter((a) => a.n !== n || a.j !== j);
+        goTo(
+          s,
+          legs(s).findIndex(
+            (leg) => leg.j === j && leg.faces.some((f) => f.t.tooth === n),
+          ),
+          n,
         );
-      } else {
-        if (certain(at)) present(source.slice(at, at + 2));
+        checked = Math.min(checked, spans.length);
+        settledHere = false;
+        moved = true;
+        log.push("重填 " + name(n, j));
+        last = side = null;
+      } else if ((m = str.match(grammar.change)) && (!m[1] || toothLike(at))) {
+        const from = at + m[0].length - m[4].length,
+          to = pd ? wordAt(from).to : from + 2;
+        m[0] = source.slice(at, to);
+        const list = pd
+          ? readings(marked.slice(from, to)).filter((a) => a.length === 1)
+          : [[...m[4].slice(0, 2)].map(value)];
+        check(
+          list.length === 1 && list[0].length === unit,
+          pd ? "請說要改成幾 mm" : "請說 PD 和 AL 兩個數字",
+        );
+        const place = sideFor(at, m);
+        if (!place) {
+          str = source.slice(to);
+          continue;
+        }
+        const { n, j } = place,
+          t = tooth(n);
+        const word =
+            m[3] ??
+            (m[1] || m[2] || !last
+              ? null
+              : positions[sites.indexOf(last.site)]),
+          a = word && siteAt(t, j, word);
+        check(a, "請說出是近心、正中還是遠心");
+        if (a.pd === null) {
+          const jump = halt(at, {
+            label: say(at, at + m[0].length).trim(),
+            note: name(n, j) + word + "還沒有數字，不能改。",
+          });
+          if (go(jump)) continue;
+        }
+        const old = pd ? a.pd : a.pd + "/" + a.al;
+        check(
+          !pd || a.margin_mm === null || list[0][0] + a.margin_mm >= 0,
+          name(n, j) + word + "算出來 AL 會小於 0，請重量",
+        );
+        Object.assign(a, { pd: list[0][0], al: pd ? null : list[0][1] });
+        log.push(name(n, j) + word + " " + old + " 改成 " + list[0].join("/"));
+        last = a;
+        side = { n, j };
+      } else if (
+        (m = str.match(grammar.margin) ?? str.match(grammar.noMargin)) &&
+        (!m[1] || toothLike(at))
+      ) {
+        if (!pd)
+          choose(
+            at,
+            m[0].length,
+            say(at, at + m[0].length).trim(),
+            "現在是 PD、AL 成對報，AL 已經報了，不收牙齦邊緣。",
+            [["不收這段", ""]],
+          );
+        else if (!m[4]) {
+          const jump = margin(at, m, m[3] ? [m[3]] : positions, null);
+          if (go(jump)) continue;
+        } else {
+          const from = at + m[0].length - m[5].length,
+            { to } = wordAt(from);
+          m[0] = source.slice(at, to);
+          const place = sideFor(at, m);
+          if (!place) {
+            str = source.slice(to);
+            continue;
+          }
+          const { n, j } = place,
+            words = m[3] ? [m[3]] : readOrder(n, j),
+            fit = readings(marked.slice(from, to)).filter(
+              (a) => a.length === words.length,
+            );
+          if (fit.length !== 1) {
+            const digits = marked.slice(from, to),
+              one = readings(digits).filter((a) => a.length === 1);
+            choose(
+              at,
+              m[0].length,
+              say(at, to).trim(),
+              one.length === 1
+                ? m[4] + "是哪一點？"
+                : m[4] + "要三個數字，或說出是哪一點。",
+              [
+                ...(one.length === 1 && !m[3]
+                  ? words.map((w) => [
+                      w + m[4] + " " + one[0][0],
+                      (m[1] ? sureTooth(m[1]) : "") +
+                        (m[2] ?? "") +
+                        w +
+                        m[4] +
+                        digits,
+                    ])
+                  : []),
+                ["不收這段", ""],
+              ],
+            );
+          } else {
+            const jump = margin(
+              at,
+              m,
+              words,
+              fit[0].map((v) => (m[4] === "蓋過" && v ? -v : v)),
+            );
+            if (go(jump)) continue;
+          }
+        }
+      } else if (certain(at)) {
+        // A tooth number said on its own checks where the next numbers belong.
+        const n = +str.slice(0, 2),
+          follows = str.slice(2);
+        present(n);
+        check(
+          heard.test(follows[0] ?? "") ||
+            digit.test(follows[0] ?? "") ||
+            /^(?:下顆|$)/.test(follows),
+          n + " 號要做什麼？例如「16 外側近心出血」「16 動搖度二」",
+        );
+        const c = cursor(s);
+        if (!follows && c?.t.tooth !== n)
+          throw Error(
+            n + " 號要做什麼？例如「16 外側近心出血」「16 動搖度二」",
+          );
+        check(c, "本象限已完成，請切換象限或補註");
+        m = [str.slice(0, 2)];
+        if (c.wait) m = blocked(c, at);
+        else if (c.t.tooth !== n) {
+          const list = legs(s)[s.leg].faces,
+            f = list.find((f) => f.t.tooth === n),
+            full = f && face(f.t, f.j).every((a) => a.pd !== null),
+            jump =
+              aligned(at, 2, n + "號") ??
+              halt(at, {
+                label: n + "號",
+                note:
+                  "接下來應該是 " +
+                  name(c.t.tooth, c.j) +
+                  "，你說 " +
+                  n +
+                  "。前面可能多報或少報了一面。",
+                options: !f
+                  ? []
+                  : [
+                      {
+                        label: full
+                          ? "重報 " + name(n, f.j)
+                          : "就從 " + n + " 開始，中間先留白",
+                        text:
+                          say(0, at) +
+                          " " +
+                          (full
+                            ? n + "號" + sideName(f.j) + "重報 "
+                            : "跳到" + n + "號 ") +
+                          after(at + 2),
+                      },
+                    ],
+              });
+          if (go(jump)) continue;
+        } else if (c.left < 3) {
+          if (go(aligned(at, 2, n + "號"))) continue;
+        } else settleHere();
+        settledHere = false;
+      } else if (!pd && digit.test(str[0]) && /^.[^0-9①-⑩]/.test(str)) {
+        // Something else is said after half a pair, so a number was lost here.
+        const c = cursor(s),
+          n = c && !c.wait && following(),
+          next = str.slice(1).match(grammar.next);
+        const jump = halt(at, {
+          label: value(str[0]) + (next ? " 下一顆" : ""),
+          note:
+            (c && !c.wait ? name(c.t.tooth, c.j) + "的" : "") +
+            "「" +
+            value(str[0]) +
+            "」沒有成對，漏了一個數字。後面的還沒存。",
+          options:
+            next && n && digit.test(source.slice(at + 1))
+              ? [
+                  {
+                    label: c.t.tooth + " 先留白，後面從 " + n + " 照收",
+                    text:
+                      redo(c.t.tooth, c.j, at) +
+                      " 跳到" +
+                      n +
+                      "號 " +
+                      after(at + 1 + next[0].length),
+                  },
+                ]
+              : [],
+        });
+        if (go(jump)) continue;
+      } else if (!pd && digit.test(str[0])) {
+        check(
+          str.length > 1,
+          "最後的「" + value(str) + "」還沒有成對，請補另一個數字",
+        );
+        const c = cursor(s);
+        check(c, "本象限已完成，請切換象限或補註");
+        if (c.wait) m = blocked(c, at);
+        else {
+          // A pause is where a face begins. When the words after it hold whole
+          // faces but this face is not finished, a pair was lost or added.
+          const split = starts.has(at + 1),
+            { to } = wordAt(at + split),
+            size = to - at - split;
+          if (
+            (split || starts.has(at) || !at) &&
+            size &&
+            size % 6 === 0 &&
+            heard.test(marked[at + split]) &&
+            (split || c.left < 3)
+          ) {
+            const n = following(),
+              tail = after(at + split),
+              jump = halt(at, {
+                label: short(say(at + split, to).trim()),
+                note:
+                  name(c.t.tooth, c.j) +
+                  "還差 " +
+                  lacking(c) +
+                  "，後面卻是完整的一面，前面可能少報或多報了。",
+                last: to === source.length,
+                options: [
+                  ...(n
+                    ? [
+                        {
+                          label: c.t.tooth + " 先留白，後面從 " + n + " 照收",
+                          text:
+                            redo(c.t.tooth, c.j, at) +
+                            " 跳到" +
+                            n +
+                            "號 " +
+                            tail,
+                        },
+                      ]
+                    : []),
+                  ...(split
+                    ? []
+                    : [
+                        {
+                          label: "沒有少，照順序收",
+                          text:
+                            say(0, at) +
+                            " " +
+                            written([...source.slice(at, to)].map(value), 2) +
+                            " " +
+                            after(to),
+                        },
+                      ]),
+                ],
+              });
+            if (go(jump)) continue;
+          }
+          store(c, [value(str[0]), value(str[1])], at, 2);
+          m = [str.slice(0, 2)];
+        }
+      } else
         throw Error(
           str.startsWith("不對")
             ? "「不對」後面請接這一面新的數字"
-            : certain(at)
-              ? source.slice(at, at + 2) +
-                " 號要做什麼？例如「16 外側近心出血」「16 動搖度二」"
-              : "無法解析「" +
-                spell(str.slice(0, 10)).trim() +
-                "」，請確認 PD／AL 成對及口令",
+            : "無法解析「" +
+                spell(str.slice(0, 10), unit).trim() +
+                "」，請確認" +
+                (pd ? "數字" : " PD／AL 成對") +
+                "及口令",
         );
-      }
       str = str.slice(m[0].length);
-      if (!/出血$/.test(m[0]) && !spans.length) last = side = null;
+      if (!/(?:出血|溢膿)$/.test(m[0]) && !spans.length) last = side = null;
+    }
+    if (!log.length && settledHere) {
+      const c = cursor(s);
+      log.push(
+        "已對齊" + (c && !c.wait ? "，接著報 " + name(c.t.tooth, c.j) : ""),
+      );
     }
     check(log.length || aside.length || asks.length, "請輸入口令");
     // Depth is only a placeholder in the prefix. Nothing is returned to commit.
     check(
       !asks.length,
       asks[0]?.note ??
-        "「" + asks[0]?.label + "」可能是牙號，也可能是 PD／AL，請先確認。",
+        "「" +
+          asks[0]?.label +
+          "」可能是牙號，也可能是" +
+          (pd ? "深度" : " PD／AL") +
+          "，請先確認。",
     );
   } catch (error) {
-    error.prefix = {
+    error.prefix = result(str);
+    throw error;
+  }
+  return result("");
+
+  // Numbers that arrive when this part of the route has no room left.
+  function blocked(c, at) {
+    if (!c.gaps.length) throw Error(sideName(c.j) + "已完成，請先說「繞回」");
+    const { t, j } = c.gaps[0],
+      n = name(t.tooth, j);
+    asks.push({
+      label: spell(str.slice(0, 2), unit).trim(),
+      note: "這一側走到底了，" + n + "還空著。",
+      items: [],
+      offset: at,
+      end: at,
+      halt: true,
+      at: { n: t.tooth, j },
+      choices: [
+        {
+          label: "這些數字從 " + n + " 開始",
+          text:
+            say(0, at) +
+            " 跳到" +
+            t.tooth +
+            "號" +
+            sideName(j) +
+            " " +
+            after(at),
+        },
+        { label: "先不收這些數字", text: say(0, at) },
+      ],
+    });
+    throw Error(asks.at(-1).note);
+  }
+  function result(tail) {
+    return {
       s,
       log,
       warn,
+      early,
       asks,
       aside,
       broken,
       source,
       marked,
+      starts,
       spans,
-      tail: str,
+      // Faces not yet checked by 下一顆, a tooth number or the end of a side.
+      loose: [...new Set(spans.slice(checked).map((a) => a.n + "-" + a.j))],
+      tail,
     };
-    throw error;
   }
-  return { s, log, warn, asks, aside, broken, source, marked, spans, tail: "" };
 }
+const short = (text) => (text.length > 42 ? text.slice(0, 40) + "…" : text);
 
+// The settled text of a result as single characters, with its pauses.
+const letters = ({ marked, starts }) =>
+  Array.from(marked, (c, i) => (starts?.has(i) ? " " : "") + c);
 // Write the user's answer into the command. places[i] lists the sites, such as
 // "外側近心", when item i is a tooth. Items without places are depths.
 export function answer(result, asks, places = []) {
-  const text = result.marked.split("");
-  for (const { items, no, offset, end } of [...asks].reverse()) {
+  const text = letters(result),
+    unit = unitOf(result.s);
+  for (const { items, no, what = "出血", offset, end } of [...asks].reverse()) {
     if (!items.length) continue;
-    const word = (no ? "未" : "") + "出血";
+    const word = (no ? "未" : "") + what;
     text.splice(
       offset,
       end - offset,
+      " ",
       ...items.map(
         ({ n }, i) =>
           places[i]?.map((at) => " " + n + at + word + " ").join("") ??
@@ -568,43 +1470,49 @@ export function answer(result, asks, places = []) {
       places[items.length - 1] ? "" : word,
     );
   }
-  return spell(text.join(""));
+  return spell(text.join(""), unit);
 }
 
 // Rebuild only the selected face. Keep commands and BOP in the original order.
 export function replaceFace(result, n, j, raw, consume) {
-  const entries = result.spans.filter((a) => a.n === n && a.j === j);
+  const entries = result.spans.filter((a) => a.n === n && a.j === j),
+    unit = unitOf(result.s),
+    ask = unit === 1 ? "請只報三個 PD" : "請只報三組 PD／AL";
   check(
-    entries.length && entries[0].p === 0,
+    entries.length && entries[0].step === 0,
     "此面從先前批次開始，請改用表格更正",
   );
-  check(!raw.includes("出血"), "請只報三組 PD／AL");
-  const fresh = parse(init(1), raw);
-  check(
-    fresh.spans.length === 3 &&
-      fresh.log.length === 3 &&
-      /^[0-9①-⑩]{6}$/.test(fresh.source),
-    "請只報三組 PD／AL",
-  );
+  check(!/出血|溢膿/.test(raw), ask);
+  const fresh = parse(setReport([init(1)], reportOf(result.s))[0], raw);
+  check(fresh.spans.length === 3 && fresh.log.length === 3, ask);
   const start = entries[0].offset,
-    text = result.source,
-    values = full(fresh.source);
-  let updated = result.marked;
-  if (consume !== entries.length * 2) {
+    text = letters(result),
+    values = fresh.spans.map(({ n, j, p }) => {
+      const a = face(toothOf(fresh.s, n), j)[p];
+      return written(unit === 1 ? [a.pd] : [a.pd, a.al], unit);
+    });
+  if (consume !== entries.length * unit) {
     check(
-      /^[0-9①-⑩]+$/.test(text.slice(start, start + consume)) &&
-        start + consume <= text.length,
+      RegExp("^" + D + "+$").test(
+        result.source.slice(start, start + consume),
+      ) && start + consume <= result.source.length,
       "範圍跨越指令，請直接修正口令",
     );
-    updated = updated.slice(0, start) + values + updated.slice(start + consume);
-  } else {
-    for (let i = entries.length - 1; i >= 0; i--) {
-      const off = entries[i].offset;
-      updated =
-        updated.slice(0, off) +
-        values.slice(i * 2, i === entries.length - 1 ? 6 : i * 2 + 2) +
-        updated.slice(off + 2);
-    }
-  }
-  return spell(updated);
+    text.splice(
+      start,
+      consume,
+      " " + values.join(unit === 1 ? "/" : " ") + " ",
+    );
+  } else if (unit === 1)
+    text.splice(start, consume, " " + values.join("/") + " ");
+  else
+    for (let i = entries.length - 1; i >= 0; i--)
+      text.splice(
+        entries[i].offset,
+        2,
+        " " +
+          values.slice(i, i === entries.length - 1 ? 3 : i + 1).join(" ") +
+          " ",
+      );
+  return spell(text.join(""), unit);
 }

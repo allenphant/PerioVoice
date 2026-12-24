@@ -1,6 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { init, parse, answer, cursor, face, replaceFace } from "./engine.js";
+import {
+  init,
+  parse,
+  answer,
+  cursor,
+  face,
+  phase,
+  replaceFace,
+} from "./engine.js";
 import { limits, odd } from "./limits.js";
 import {
   movesLeft,
@@ -109,11 +117,11 @@ test("stepping back to an empty chart lets missing teeth be declared", () => {
   assert.deepEqual(s, init(1));
   s = run(s, "14缺牙 34");
   assert.equal(s.teeth[3].is_missing, true);
-  assert.equal(run(init(1), "34 34 56 重來 14缺牙").phase, 0);
-  // One face left is not empty, so the lock stays.
+  assert.equal(phase(run(init(1), "34 34 56 重來 14缺牙")), 0);
+  // One face left is not empty, and other teeth can still be declared.
   s = run(run(init(1), "34 34 56 34"), "重來");
-  assert.equal(s.phase, 1);
-  assert.throws(() => run(s, "14缺牙"), /開始測量後/);
+  assert.equal(phase(s), 1);
+  assert.equal(run(s, "14缺牙").teeth[3].is_missing, true);
 });
 test("corrected text uses the names shown on screen", () => {
   const a = parse(init(3), "34 34 56 36內側近心出血");
@@ -255,10 +263,10 @@ test("unread words with numbers in them stop, because later sites would shift", 
   assert.equal(again.trim(), "");
   assert.deepEqual(run(s, skip), run(s, "33 44"));
   assert.deepEqual(run(s, digits), run(s, "33 33 22 44"));
-  for (const raw of ["三是 三四", "跳過 34", "三六植體", "34下一顆"])
+  for (const raw of ["三是 三四", "34 等三四五", "34下一顆"])
     assert.ok(asks(s, raw).asks[0].choices.length, raw);
-  // The live view keeps showing what could be read.
-  assert.equal(asks(s, "33 會痛嗎三三二二 44").s.h.length, 5);
+  // The chart stops there. What follows would land on the wrong sites.
+  assert.equal(asks(s, "33 會痛嗎三三二二 44").s.h.length, 4);
 });
 test("bleeding after a side names its sites without the tooth", () => {
   const s = run(init(1), "34 34 56");

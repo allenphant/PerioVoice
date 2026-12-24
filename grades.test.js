@@ -135,7 +135,7 @@ test("an old file's real grades keep their number but not a guessed scale", () =
 test("clearing a tooth keeps the chart's scales", () => {
   const s = run(init(1), "16動搖度二");
   for (const t of s.teeth) t.mobility_scale = "miller";
-  clearTooth(s, 5, true);
+  clearTooth(s, 16, true);
   assert.deepEqual(
     [s.teeth[5].is_missing, s.teeth[5].mobility, s.teeth[5].mobility_scale],
     [true, null, "miller"],

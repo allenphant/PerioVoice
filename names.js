@@ -14,4 +14,6 @@ export const teethAcross = (s) =>
 export const sitesAcross = (q, j) =>
   patientRight(q) !== Boolean(j) ? [2, 1, 0] : [0, 1, 2];
 // Which way the highlight moves on screen while this side is read.
-export const movesLeft = (q, j) => sitesAcross(q, j)[0] === 2;
+// order is the sites in the order they are read, when that is not the SOP's.
+export const movesLeft = (q, j, order = [0, 1, 2]) =>
+  sitesAcross(q, j)[0] !== order[0];
