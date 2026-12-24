@@ -2,14 +2,14 @@
 <style>body{margin:6px;font:13px sans-serif;background:#999}iframe{border:0;background:#fff;display:block}pre{background:#fff;margin:4px 0;white-space:pre-wrap;font-size:12px}</style>
 <button id="go">go</button><pre id="log" role="status">idle</pre><div aria-hidden="true"><iframe id="f" allow="microphone; autoplay" tabindex="-1"></iframe></div>
 <script>
-// ?t=quadrant|silence|rest|lost|web|ask|look  &w= &h= &echo=1
-const P=new URLSearchParams(location.search),T=P.get("t"),f=document.getElementById("f"),L=document.getElementById("log")
+// ?t=quadrant,silence,rest,lost,web,ask,look,chart,gallery (one or several)  &w= &h= &echo=1
+const P=new URLSearchParams(location.search),T=P.get("t").split(",");let f=document.getElementById("f");const L=document.getElementById("log")
 f.width=P.get("w")||360;f.height=P.get("h")||640
 let lines=[];const log=s=>{lines.push(s);L.textContent=lines.join("\n")}
 const nap=ms=>new Promise(r=>setTimeout(r,ms))
 const until=async(fn,ms=30000)=>{const t=performance.now();while(!fn()){if(performance.now()-t>ms)throw Error("timeout "+fn);await nap(50)}return Math.round(performance.now()-t)}
 let w;const $=i=>w.document.getElementById(i)
-async function open(engine){sessionStorage.clear();localStorage.setItem("perio.engine",engine);f.src="./index.html?"+Date.now();await new Promise(r=>f.onload=r);await nap(300);w=f.contentWindow;w.addEventListener("error",e=>log("PAGE ERROR "+e.message));w.addEventListener("unhandledrejection",e=>log("PAGE REJECT "+e.reason))}
+async function open(engine){const g=f.cloneNode();g.removeAttribute("src");f.replaceWith(g);f=g;sessionStorage.clear();localStorage.setItem("perio.engine",engine);f.src="./index.html?"+Date.now();await new Promise(r=>f.onload=r);await nap(300);w=f.contentWindow;w.addEventListener("error",e=>log("PAGE ERROR "+e.message));w.addEventListener("unhandledrejection",e=>log("PAGE REJECT "+e.reason))}
 const key=()=>{for(const type of["keydown","keyup"])w.document.activeElement.dispatchEvent(new w.KeyboardEvent(type,{key:" ",code:"Space",bubbles:true,cancelable:true}))}
 const vis=el=>{if(!el)return"none";const r=el.getBoundingClientRect(),h=w.innerHeight;return Math.round(r.top)+"-"+Math.round(r.bottom)+(r.height&&r.top>=0&&r.bottom<=h?" IN VIEW":" OUT")}
 const btn=(root,t)=>[...w.document.querySelectorAll(root+" button")].find(b=>b.textContent.includes(t))
@@ -29,7 +29,34 @@ const stopped=()=>until(()=>!w.document.querySelector("#voice.live")&&!/處理�
 const type=t=>{$("words").value=t;$("words").oninput()}
 async function side(clip){key();await listening();await nap(500);await mic.play(clip);await nap(900);show("報完");key();await stopped();await nap(400);show("停止")}
 class SR{constructor(){SR.last=this}start(){SR.n=(SR.n||0)+1;setTimeout(()=>this.onstart?.(),20)}stop(){setTimeout(()=>this.onend?.(),50)}abort(){setTimeout(()=>this.onend?.(),20)}say(t,fin=true){this.onresult?.({results:[Object.assign([{transcript:t}],{isFinal:fin})]})}}
+const say=t=>{type(t);return nap(150)},confirm=async()=>{btn("#preview","確認寫入").click();await nap(300)}
+const across=sel=>[...w.document.querySelectorAll(sel)].map(e=>[e.getBoundingClientRect(),(e.dataset.tooth||e.dataset.fdi||e.textContent).trim()]).filter(a=>a[0].width).sort((a,b)=>Math.round(a[0].top/40)-Math.round(b[0].top/40)||a[0].left-b[0].left).map(a=>a[1])
+const quad=async i=>{btn("body",["右上 Q1","左上 Q2","左下 Q3","右下 Q4"][i-1]).click();await nap(200)}
+// Text under 13px and controls under 44px that a person could see right now.
+const small=tag=>{const t={},b={};for(const e of w.document.querySelectorAll("body *")){const r=e.getBoundingClientRect();if(!r.width||!r.height||e.closest("[aria-hidden=true]"))continue;const px=parseFloat(w.getComputedStyle(e).fontSize),own=[...e.childNodes].some(n=>n.nodeType===3&&n.data.trim());if(own&&px<13&&e.tagName!=="OPTION")t[px+" "+(e.className||e.id||e.tagName)+" "+e.textContent.trim().slice(0,8)]=1;if(/^(BUTTON|SELECT|INPUT)$/.test(e.tagName)&&r.height<43.5)b[Math.round(r.height)+" "+(e.className||e.id||e.tagName)]=(b[Math.round(r.height)+" "+(e.className||e.id||e.tagName)]||0)+1}log(tag+" 小於13px: "+(Object.keys(t).slice(0,14).join("; ")||"無")+" | 矮於44px: "+(Object.entries(b).slice(0,14).map(a=>a.join("×")).join("; ")||"無"))}
+const states={
+ async aside(){await say("嘴巴再張大一點 三四 三九 五六");$("preview").scrollIntoView({block:"end"})},
+ async table(){await say("三四 三九 五六");await confirm();$("grid").scrollIntoView({block:"center"})},
+ async export(){await say("三四 三九 五六");await confirm();$("export").click()},
+ async missing(){$("info").click()},
+ async scales(){$("scales").click()},
+ async live(){key();await nap(300);SR.last.say("嘴巴再張大一點 三四 三九");await nap(300)},
+ async top(){w.scrollTo(0,0)}
+}
 const tests={
+ async chart(){await open("web");w.SpeechRecognition=w.webkitSpeechRecognition=SR;fakeMic();
+  $("info").click();await nap(100);log("缺牙選單 "+across("#modal [data-tooth]"));$("modal").close();
+  log("全口圖 "+across(".panTooth"));
+  for(const i of[1,2,3,4]){await quad(i);const g=[...$("grid").querySelectorAll("tr")];log("Q"+i+" 紀錄表 "+[...g[0].children].slice(1).map(e=>e.textContent)+" | 外側 "+[...g[1].children].slice(2,5).map(e=>e.textContent)+" | 內側 "+[...g[5].children].slice(2,5).map(e=>e.textContent)+" | 判讀 "+across("[class*=cTooth],.cValues").slice(0,3)+" | 判讀順序 "+[...w.document.querySelectorAll("#clinical strong, .clinical strong")].map(e=>e.textContent).join(","))}
+  await quad(1);await states.aside();show("閒話");const a=w.document.querySelector(".aside");log("閒話字 "+a?.textContent+" "+vis(a)+" "+(a&&w.getComputedStyle(a).fontSize));
+  log("提醒 "+[...w.document.querySelectorAll("#preview .warn")].map(e=>e.textContent).join(" / "));await confirm();
+  const o=[...w.document.querySelectorAll("#grid .odd")];log("紀錄表橘框 "+o.length+" "+o.map(e=>(e.closest("[data-edit]")||e.querySelector("[data-edit]")||e).dataset?.edit+" "+e.title)+" "+(o[0]&&w.getComputedStyle(o[0]).outline)+" | 判讀橘框 "+w.document.querySelectorAll(".cValues .odd").length);
+  log("未記 "+[...$("grid").querySelectorAll("tr")].slice(-2).map(e=>e.textContent.trim()).join(" / "));small("主畫面");
+  $("export").click();await nap(150);log("匯出 "+$("modal").textContent+" std "+vis($("std"))+" full "+vis($("full")));small("匯出");$("modal").close();
+  $("scales").click();await nap(150);log("分級標準 "+$("modal").textContent.slice(0,400));small("分級");$("modal").close();
+  key();await nap(300);SR.last.say("嘴巴再張大一點 三四 三四");await nap(300);show("報數中");const c=w.document.querySelector(".got");log("剛收到 "+c?.textContent+" "+vis(c)+" 閒話 "+vis(w.document.querySelector(".aside")));small("報數中");key();await nap(400);show("停止")},
+ // Several screens side by side for one screenshot: &s=aside,table,export
+ async gallery(){const all=[];for(const n of P.get("s").split(",")){await open("web");w.SpeechRecognition=w.webkitSpeechRecognition=SR;fakeMic();await states[n]();await nap(200);all.push(f);const g=f.cloneNode();f.parentNode.append(g);g.removeAttribute("src");f=g}document.querySelector("div").style.cssText="display:flex;gap:6px"},
  async look(){await open("local");show("look")},
  async silence(){await ready();key();await listening();await nap(5000);show("5秒只有提示音");key();await stopped();await nap(300);show("停止");log("tones "+tones)},
  async quadrant(){await ready();type("15、16、17、18缺牙");btn("#preview","確認寫入").click();await nap(300);show("缺牙")
@@ -42,5 +69,5 @@ const tests={
   key();await nap(300);for(let i=0;i<3;i++){SR.last.onend();await nap(350)}show("連續三次沒聲音");type("");key();await nap(200);SR.last.onerror({error:"network"});SR.last.onend();await nap(300);show("斷網");log("tones "+tones+" starts "+SR.n)},
  async ask(){await open("web");w.SpeechRecognition=w.webkitSpeechRecognition=SR;fakeMic();key();await nap(300);SR.last.say("三四 三四 一六出血");await nap(400);show("聽到");key();await nap(600);show("停止");const a=w.document.querySelector(".ask");log("提問 "+vis(a)+" 深度鈕 "+vis(a?.querySelector("button"))+" 記為 "+vis(btn(".ask","記為")));await nap(800);key();await nap(300);show("再按鍵（不可寫入）")}
 }
-document.getElementById("go").onclick=()=>tests[T]().then(()=>log("DONE"),e=>log("FAIL "+e.message+" @ "+(w?$("speak").textContent:"")))
+document.getElementById("go").onclick=async()=>{for(const t of T){log("== "+t);tones=0;try{await tests[t]();log("ok "+t)}catch(e){log("FAIL "+e.message+" @ "+(w?$("speak").textContent:""))}}f.remove();if(T[0]==="gallery")L.textContent="DONE";else log("DONE")}
 </script></html>

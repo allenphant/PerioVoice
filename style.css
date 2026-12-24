@@ -1857,6 +1857,16 @@ button:focus-visible {
     left: 0;
     z-index: 1;
   }
+  /* 動搖度 and 根叉 keep their names beside the grades while the table scrolls. */
+  #grid th[colspan="2"] {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background: #f7f9fb;
+  }
+  #grid tr:first-child th[colspan="2"] {
+    z-index: 2;
+  }
   #grid tr:has(th[rowspan]) th:nth-child(2),
   #grid tr:has(td button[data-edit]) th:first-child {
     position: sticky;
@@ -2145,5 +2155,10 @@ dialog input {
   .toothSigns {
     font-size: 12px;
     letter-spacing: -0.5px;
+  }
+}
+@media (min-width: 350px) {
+  .left .bar h2 {
+    white-space: nowrap;
   }
 }
