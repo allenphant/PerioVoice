@@ -2,21 +2,37 @@
 // rule can be tested in Node.
 import { cursor, face, route } from "./engine.js";
 import { odd } from "./limits.js";
+import { sideName } from "./names.js";
 
 export const key = (a) => a.n + "-" + a.j;
 // Faces whose third pair arrived in this draft.
 export const received = (live) =>
   live ? live.spans.filter((a) => a.p === 2).map(key) : [];
 
+export const askText = ({ at, label }) =>
+  (at ? "停在 " + at.n + " " + sideName(at.j) + "，" : "") +
+  "「" +
+  label +
+  "」";
 // Why the numbers do not fit, or null when they do. kind is
+//   ask    something was heard that has to be settled first
 //   extra  more numbers than the side or the quadrant has room for
 //   odd    a number without its partner. PD and AL are said together
 //   short  only whole pairs, but the face is not finished yet
 export function miscount(live) {
   if (!live) return null;
+  if (live.asks?.length) {
+    const text = askText(live.asks[0]);
+    return { kind: "ask", id: "ask-" + text, text: text + "待確認" };
+  }
   const c = cursor(live.s),
     tail = live.tail || "";
-  if (/^[0-9①-⑩]{2}/.test(tail))
+  // A sure tooth number, such as 16號, waits for its command.
+  if (
+    (!c || c.wait) &&
+    /^[0-9①-⑩]{2}/.test(tail) &&
+    !/^[₀-₉]/.test(live.marked.slice(-tail.length))
+  )
     return {
       kind: "extra",
       id: "extra-" + live.s.h.length,
@@ -41,7 +57,7 @@ export function miscount(live) {
 
 // Stopping in the middle is normal: a patient swallows, a mirror is changed.
 // So a pause gets a soft tone. Half a pair more likely means a lost number.
-export const PAUSES = { extra: 0, odd: 4000, short: 6000 };
+export const PAUSES = { ask: 0, extra: 0, odd: 4000, short: 6000 };
 // The tone for a problem after ms without new numbers, or null.
 export function pauseTone(live, ms) {
   const problem = miscount(live);
@@ -125,7 +141,7 @@ export function press({
   if (draft)
     return cursor(draft.s)
       ? "start"
-      : doubt || rare(draft)
+      : doubt || draft.aside.length || rare(draft)
         ? "look"
         : "confirm";
   return live && !live.asks?.length && /^[0-9]$/.test(live.tail)

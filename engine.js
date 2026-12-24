@@ -99,7 +99,32 @@ const grammar = {
   back: re("(?:R|不對(?=[0-9①-⑩]))"),
   depth: re("([0-9①-⑩])([0-9①-⑩])"),
 };
-export function parse(state, raw) {
+// Where the text in front of an unread phrase stopped, and that text without the
+// face it broke off in.
+function stopped(state, before) {
+  let head;
+  try {
+    head = parse(state, before, true);
+  } catch (error) {
+    head = error.prefix;
+  }
+  const { s, marked, source, spans, tail } = head,
+    c = cursor(s),
+    single = /^[0-9①-⑩]$/.test(tail),
+    done = marked.slice(0, source.length - tail.length);
+  if (!c || c.wait) return { single, redo: spell(done) };
+  const at = { n: c.t.tooth, j: c.j, p: c.p },
+    first = spans.find((a) => a.n === at.n && a.j === at.j);
+  return {
+    at,
+    single,
+    redo:
+      spell(c.p && first ? marked.slice(0, first.offset) : done) +
+      // The first pairs of this face were stored earlier. Step back over them.
+      (c.p && first?.p !== 0 ? " 重來" : ""),
+  };
+}
+export function parse(state, raw, inner = false) {
   let s = structuredClone(state),
     log = [],
     warn = [],
@@ -108,7 +133,9 @@ export function parse(state, raw) {
     marked = "",
     str = "",
     asks = [],
-    aside = [];
+    aside = [],
+    breaks = [],
+    broken = [];
   function tooth(n) {
     let t = s.teeth.find((t) => t.tooth === +n);
     check(t, "請確認目前象限與牙位 " + n);
@@ -270,7 +297,22 @@ export function parse(state, raw) {
         [a, b].every((v) => /^(?:1[0-9]|[0-9])$/.test(v)),
         "PD、AL 限 0–19，斜線數值請分組，例如 3/4 10/11。",
       );
-    ({ marked, asks, aside } = settle(raw, s));
+    ({ marked, asks, aside, breaks } = settle(raw, s));
+    for (const ask of asks)
+      if (ask.before !== undefined && !inner) {
+        const { at, redo } = stopped(state, ask.before);
+        ask.at = at;
+        ask.choices.unshift({
+          label: at ? "從這一面重報" : "從這裡重報",
+          text: redo,
+        });
+      }
+    // Talk in the middle of a face may have been a pair, such as 試試 for 四四.
+    if (!inner)
+      for (const before of breaks) {
+        const { at, single } = stopped(state, before);
+        if (at && (at.p || single)) broken.push(at.n + "-" + at.j);
+      }
     str = source = half(marked);
     while (str) {
       let m;
@@ -497,6 +539,7 @@ export function parse(state, raw) {
       warn,
       asks,
       aside,
+      broken,
       source,
       marked,
       spans,
@@ -504,7 +547,7 @@ export function parse(state, raw) {
     };
     throw error;
   }
-  return { s, log, warn, asks, aside, source, marked, spans, tail: "" };
+  return { s, log, warn, asks, aside, broken, source, marked, spans, tail: "" };
 }
 
 // Write the user's answer into the command. places[i] lists the sites, such as

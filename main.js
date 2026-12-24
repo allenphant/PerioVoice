@@ -23,6 +23,7 @@ import { engines } from "./speech.js";
 import { TONES, isMuted, mute, play, unlock } from "./sound.js";
 import {
   SPACE,
+  askText,
   keyName,
   isBlank,
   pauseTone,
@@ -701,7 +702,9 @@ function review() {
   const line = (str, cls = "") => {
     // Passing a tooth the user marked as missing is expected, not a doubt. Nor
     // is resting before a face is finished.
-    if (cls && !/缺牙，請確認本組屬於|^本面尚差/.test(str)) doubt = true;
+    // Talk put aside blocks the key, see press(), but is no error either.
+    if (cls && cls !== "aside" && !/缺牙，請確認本組屬於|^本面尚差/.test(str))
+      doubt = true;
     preview.append(
       Object.assign(document.createElement("div"), {
         textContent: str,
@@ -782,6 +785,8 @@ function review() {
   render();
   if (!rec && draft && flagged.size)
     line("語音曾修訂已完成的牙面，請先核對橘框。", "warn");
+  if (!rec && live?.broken.length)
+    line("橘框內報到一半時有聽不懂的話，可能少了一組，請先核對。", "warn");
   if (!rec && live && missed.size)
     line(
       "橘框內有一碼拖得較長，可能是重複的數字少聽到一次。漏碼會讓後面的牙位一起錯開，請先核對。",
@@ -1461,7 +1466,7 @@ function paintStream() {
         : "PD / AL";
   if (live.asks.length)
     $("suspect").textContent =
-      "「" + live.asks[0].label + "」" + (rec ? "停止後" : "") + "待確認";
+      askText(live.asks[0]) + (rec ? "停止後" : "") + "待確認";
   if (rec && last)
     timestamp(keys.filter((key) => !heard.has(key) || key === keys.at(-1)));
   if (rec) keys.forEach((k) => heard.add(k));
@@ -1476,9 +1481,10 @@ function paintStream() {
         flagged.add(key);
       lastValues.set(key, signature);
     }
-    if (flagged.has(key) || missed.has(key)) {
+    const lost = missed.has(key) || live.broken.includes(key);
+    if (flagged.has(key) || lost) {
       b.className = "revised";
-      $("suspect").textContent = missed.has(key)
+      $("suspect").textContent = lost
         ? "可能漏碼，請核對橘框"
         : "辨識有變動，請核對橘框";
     }

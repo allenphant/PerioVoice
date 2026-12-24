@@ -70,6 +70,7 @@ test("the key never writes a draft with a reminder", () => {
   // Talk that was put aside leaves no reminder, so listening goes on.
   assert.equal(act("會痛嗎"), "start");
   assert.equal(act(side + "3434"), "look");
+  assert.equal(act(full + "會痛嗎"), "look");
   // Rare values are stored after a look, never by a key alone.
   const odd = (pair) => act(pair + " 34 34 " + faces(7) + "繞回 " + side);
   for (const pair of ["0/3", "10/11", "3/9", "9/3", "9/9", "19/0"])
@@ -143,6 +144,7 @@ test("stopping halfway, finishing a side and an error sound different", () => {
   assert.equal(stop(faces(7) + "3"), "count");
   assert.equal(stop(faces(8) + "3434"), "count");
   assert.equal(stop(faces(8), true), "count");
+  assert.equal(stop(faces(8) + "會痛嗎"), "end");
   assert.equal(stopTone({ said: false, ...read(faces(8)) }), "count");
 });
 
@@ -165,6 +167,15 @@ test("a pause is soft for whole pairs and low for half a pair", () => {
   assert.equal(pauseTone(odd, 4000).tone, "count");
   assert.equal(pauseTone(extra, 300).tone, "count");
   assert.equal(pauseTone(read("343434").live, 60000), null);
+  // A question sounds at once, and stays the same question while more is read.
+  const first = pauseTone(read("33 22 33 56 無六").live, 300),
+    later = pauseTone(read("33 22 33 56 無六 46 33").live, 300);
+  assert.equal(first.tone, "count");
+  assert.match(first.text, /停在 12 外側，「無六」/);
+  assert.equal(first.id, later.id);
+  assert.equal(pauseTone(read("343434 會痛嗎 343434").live, 60000), null);
+  // A tooth number waits for the rest of its command.
+  assert.equal(pauseTone(read("343434 16號").live, 60000), null);
 });
 
 test("a finished quadrant hands over unless it was picked for remarks", () => {
