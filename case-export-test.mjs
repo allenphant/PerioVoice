@@ -46,7 +46,7 @@ try {
     s.waitForEvent("download"),
     s.click("#full"),
   ]);
-  const data = JSON.parse(fs.readFileSync(await download.path()));
+  const data = JSON.parse(fs.readFileSync(await download.path())).teeth;
   assert.equal(data.length, 32);
   assert.equal(data.find((t) => t.tooth === 16).furcation, 1);
   assert.equal(data.find((t) => t.tooth === 17).mobility, 2);

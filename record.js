@@ -35,6 +35,42 @@ export function overview(all) {
     missing: 32 - teeth.length,
   };
 }
+// Teeth with a pocket of at least this many mm, which is what 健保 counts.
+export const DEEP = 5;
+// partial are teeth that are not deep so far but have sites left to measure.
+export function deepTeeth(all) {
+  const present = rows(all).filter((t) => !t.is_missing),
+    natural = (t) => !t.is_implant,
+    numbers = (list) => list.map((t) => t.tooth),
+    deep = present.filter((t) => faces(t).some((a) => a.pd >= DEEP));
+  return {
+    teeth: numbers(deep.filter(natural)),
+    implants: numbers(deep.filter((t) => t.is_implant)),
+    partial: numbers(
+      present.filter(
+        (t) =>
+          natural(t) &&
+          !deep.includes(t) &&
+          faces(t).some((a) => a.pd === null),
+      ),
+    ),
+  };
+}
+export function deepText(all) {
+  const { teeth, implants, partial } = deepTeeth(all),
+    list = (a) => (a.length ? "（" + a.join("、") + "）" : "");
+  return (
+    "PD ≥ " +
+    DEEP +
+    " mm 共 " +
+    teeth.length +
+    " 顆牙" +
+    list(teeth) +
+    (implants.length ? "，另有植體 " + implants.join("、") : "") +
+    (partial.length ? "。還有 " + partial.length + " 顆沒量完" : "")
+  );
+}
+
 function ensure(ok, message) {
   if (!ok) throw Error(message);
 }
@@ -301,7 +337,7 @@ function quadrantRows(all) {
 export function audit(all) {
   const a = overview(all);
   const pending = a.total - a.done;
-  return `<div class="summaryBox"><b>${a.done} / ${a.total} 位點</b> · 缺牙 ${a.missing} 顆<br>PD ≥ 6 mm 共 ${a.deep} 點<br>BOP 陽性 ${a.positive} / 已檢 ${a.checked} 點 · 未記 ${a.total - a.checked} 點${a.odd ? `<br><span class="warn">數值少見，請再確認 ${a.odd} 點</span>` : ""}</div>
+  return `<div class="summaryBox"><b>${a.done} / ${a.total} 位點</b> · 缺牙 ${a.missing} 顆<br>PD ≥ 6 mm 共 ${a.deep} 點<br>${deepText(all)}<br>BOP 陽性 ${a.positive} / 已檢 ${a.checked} 點 · 未記 ${a.total - a.checked} 點${a.odd ? `<br><span class="warn">數值少見，請再確認 ${a.odd} 點</span>` : ""}</div>
  <div class="checkRows">${quadrantRows(all)
    .map(
      ({ q, total, done, next }) =>
