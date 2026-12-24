@@ -30,7 +30,9 @@ export function question(result, send) {
   // Questions about the wording come with ready commands to pick from.
   if (ask.choices) {
     add(box, "b", ask.note);
-    if (ask.label) add(box, "small", "聽到的是「" + ask.label + "」");
+    if (ask.at)
+      add(box, "small", "停在 " + ask.at.n + " " + sideName(ask.at.j));
+    else if (ask.label) add(box, "small", "聽到的是「" + ask.label + "」");
     for (const { label, text } of ask.choices)
       add(box, "button", label).onclick = () => send(text);
     return box;

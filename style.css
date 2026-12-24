@@ -1973,6 +1973,12 @@ body:has(#voice.live) #handsfree {
 #rest {
   min-height: 44px;
 }
+#unchecked .row {
+  margin: 8px 0;
+}
+#unchecked button {
+  min-height: 44px;
+}
 #tones {
   display: grid;
   gap: 6px;

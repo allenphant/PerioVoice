@@ -6,12 +6,18 @@ import {
   keyName,
   miscount,
   nextOpen,
+  isBlank,
   nextUnrecorded,
+  pauseTone,
   press,
   received,
   restNotBleeding,
   sameKey,
+  startIn,
+  startTone,
   startsInner,
+  stopTone,
+  unchecked,
   unrecorded,
 } from "./flow.js";
 
@@ -43,7 +49,7 @@ test("miscount names the face and what is missing", () => {
   assert.match(miscount(read("343456 345").live).text, /還差 2 組，還有一個/);
   assert.match(miscount(read(side + "3").live).text, /多一個數字/);
   const extra = miscount(read(side + "3434").live);
-  assert.ok(extra.extra);
+  assert.equal(extra.kind, "extra");
   assert.match(extra.text, /外側已經滿了/);
   assert.match(miscount(read(full + "34").live).text, /本象限已經滿了/);
 });
@@ -64,6 +70,12 @@ test("the key never writes a draft with a reminder", () => {
   // Talk that was put aside leaves no reminder, so listening goes on.
   assert.equal(act("會痛嗎"), "start");
   assert.equal(act(side + "3434"), "look");
+  assert.equal(act(full + "會痛嗎"), "look");
+  // Rare values are stored after a look, never by a key alone.
+  const odd = (pair) => act(pair + " 34 34 " + faces(7) + "繞回 " + side);
+  for (const pair of ["0/3", "10/11", "3/9", "9/3", "9/9", "19/0"])
+    assert.equal(odd(pair), "look", pair);
+  assert.equal(odd("4/5"), "confirm");
 });
 
 test("offline digits do not start on a finished quadrant", () => {
@@ -118,4 +130,72 @@ test("pedal keys match with or without a code", () => {
   assert.ok(!sameKey({ key: "Tab", code: "Tab" }, { key: "Tab", code: "Tab" }));
   assert.equal(keyName(SPACE), "空白鍵");
   assert.equal(keyName({ key: "F8", code: "F8" }), "F8");
+});
+
+const faces = (n) => "34 34 34 ".repeat(n);
+const stop = (text, doubt = false) =>
+  stopTone({ said: true, doubt, ...read(text) });
+
+test("stopping halfway, finishing a side and an error sound different", () => {
+  assert.equal(stop(faces(7)), "partway");
+  assert.equal(stop(faces(7) + "34"), "partway");
+  assert.equal(stop(faces(8)), "end");
+  assert.equal(stop(full), "end");
+  assert.equal(stop(faces(7) + "3"), "count");
+  assert.equal(stop(faces(8) + "3434"), "count");
+  assert.equal(stop(faces(8), true), "count");
+  assert.equal(stop(faces(8) + "會痛嗎"), "end");
+  assert.equal(stopTone({ said: false, ...read(faces(8)) }), "count");
+});
+
+test("only a full outer side starts the inner side, with its own tone", () => {
+  const tone = (text) =>
+    startTone(startsInner(init(1), text, read(text).draft));
+  assert.equal(tone(faces(7)), "ready");
+  assert.equal(tone(faces(8)), "inner");
+  assert.equal(tone(""), "ready");
+});
+
+test("a pause is soft for whole pairs and low for half a pair", () => {
+  const short = read("3434").live,
+    odd = read("34343").live,
+    extra = read(faces(8) + "34").live;
+  assert.equal(pauseTone(short, 4000), null);
+  assert.equal(pauseTone(short, 6000).tone, "wait");
+  assert.equal(pauseTone(short, 6000).id, pauseTone(read("34").live, 6000).id);
+  assert.equal(pauseTone(odd, 300), null);
+  assert.equal(pauseTone(odd, 4000).tone, "count");
+  assert.equal(pauseTone(extra, 300).tone, "count");
+  assert.equal(pauseTone(read("343434").live, 60000), null);
+  // A question sounds at once, and stays the same question while more is read.
+  const first = pauseTone(read("33 22 33 56 無六").live, 300),
+    later = pauseTone(read("33 22 33 56 無六 46 33").live, 300);
+  assert.equal(first.tone, "count");
+  assert.match(first.text, /停在 12 外側，「無六」/);
+  assert.equal(first.id, later.id);
+  assert.equal(pauseTone(read("343434 會痛嗎 343434").live, 60000), null);
+  // A tooth number waits for the rest of its command.
+  assert.equal(pauseTone(read("343434 16號").live, 60000), null);
+});
+
+test("a finished quadrant hands over unless it was picked for remarks", () => {
+  const all = [1, 2, 3, 4].map(init);
+  assert.equal(startIn(all, 1), 1);
+  all[0] = parse(init(1), full).s;
+  assert.equal(startIn(all, 1), 2);
+  assert.equal(startIn(all, 1, { picked: 1 }), 1);
+  assert.equal(startIn(all, 1, { picked: 1, digitsOnly: true }), 2);
+  for (const q of [2, 3, 4]) all[q - 1] = parse(init(q), full).s;
+  assert.equal(startIn(all, 1), 1);
+});
+
+test("the unchecked mark stays with a quadrant through later commands", () => {
+  const { s } = parse(init(1), "34 34 34");
+  s.unchecked = true;
+  assert.ok(parse(s, "34").s.unchecked);
+  assert.deepEqual(unchecked([s, init(2)]), [s]);
+  assert.ok(isBlank(init(2)));
+  assert.ok(!isBlank(s));
+  assert.ok(!isBlank(parse(init(2), "28缺牙").s));
+  assert.ok(!isBlank(parse(init(2), "26動搖度一").s));
 });

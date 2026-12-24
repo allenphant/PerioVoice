@@ -138,6 +138,7 @@ export function settle(raw, s) {
   );
   const asks = [],
     aside = [],
+    breaks = [],
     parts = [];
   for (const piece of text.match(pieces) ?? []) {
     if (space.test(piece)) {
@@ -156,6 +157,7 @@ export function settle(raw, s) {
       parts.push({ piece, code: " ", numbers: code });
     else {
       aside.push(spell(piece));
+      breaks.push(spell(parts.map((a) => a.piece).join("")));
       parts.push({ piece, code: " " });
     }
   }
@@ -184,7 +186,8 @@ export function settle(raw, s) {
       after = say(parts.slice(lost + 1), "piece"),
       { piece, numbers } = parts[lost],
       heard = [...numbers.replace(idiom, "").replace(/[^0-9①-⑩０-９⑴-⑽]/g, "")],
-      choices = [{ label: "略過這段", text: before + " " + after }];
+      skip = { label: "略過這段", text: before + " " + after },
+      choices = [];
     if (
       heard.length % 2 === 0 &&
       !/[MFR]|側|心|正中|出血|缺牙/.test(numbers) &&
@@ -196,10 +199,14 @@ export function settle(raw, s) {
         text: before + " " + pairs + " " + after,
       });
     }
-    const label = spell(piece);
+    choices.push(skip);
+    const label = spell(piece),
+      unsupported = later.test(piece);
     asks.push({
       label,
-      note: later.test(piece)
+      // What came first tells the parser which face this broke into.
+      before: unsupported ? undefined : before,
+      note: unsupported
         ? "目前還不支援「" + piece.match(later)[0] + "」，這段不會記錄。"
         : "聽不懂「" + label + "」，裡面有數字，漏掉的話後面會錯位。",
       choices,
@@ -213,6 +220,7 @@ export function settle(raw, s) {
     marked: typedTens(code).replace(/[ 、]/g, ""),
     asks: asks.map((a) => ({ items: [], offset: 0, end: 0, ...a })),
     aside,
+    breaks,
   };
 }
 const isTooth = (s, n) =>

@@ -1,42 +1,93 @@
 // Decisions for charting without touching the screen. No DOM here, so every
 // rule can be tested in Node.
 import { cursor, face, route } from "./engine.js";
+import { odd } from "./limits.js";
+import { sideName } from "./names.js";
 
 export const key = (a) => a.n + "-" + a.j;
 // Faces whose third pair arrived in this draft.
 export const received = (live) =>
   live ? live.spans.filter((a) => a.p === 2).map(key) : [];
 
-// Why the number count does not fit, or null when it does.
+export const askText = ({ at, label }) =>
+  (at ? "停在 " + at.n + " " + sideName(at.j) + "，" : "") +
+  "「" +
+  label +
+  "」";
+// Why the numbers do not fit, or null when they do. kind is
+//   ask    something was heard that has to be settled first
+//   extra  more numbers than the side or the quadrant has room for
+//   odd    a number without its partner. PD and AL are said together
+//   short  only whole pairs, but the face is not finished yet
 export function miscount(live) {
   if (!live) return null;
+  if (live.asks?.length) {
+    const text = askText(live.asks[0]);
+    return { kind: "ask", id: "ask-" + text, text: text + "待確認" };
+  }
   const c = cursor(live.s),
     tail = live.tail || "";
-  if (/^[0-9①-⑩]{2}/.test(tail))
+  // A sure tooth number, such as 16號, waits for its command.
+  if (
+    (!c || c.wait) &&
+    /^[0-9①-⑩]{2}/.test(tail) &&
+    !/^[₀-₉]/.test(live.marked.slice(-tail.length))
+  )
     return {
+      kind: "extra",
       id: "extra-" + live.s.h.length,
       text: (c?.wait ? "外側" : "本象限") + "已經滿了，又多收到數字",
-      extra: true,
     };
   const odd = /^[0-9①-⑩]$/.test(tail);
-  if (!c || c.wait) return odd ? { id: "odd", text: "多一個數字" } : null;
-  if (!c.p && !odd) return null;
+  if (!odd && (!c || c.wait || !c.p)) return null;
   return {
-    id: key({ n: c.t.tooth, j: c.j }) + "-" + c.p + (odd ? "-odd" : ""),
+    kind: odd ? "odd" : "short",
+    id: odd ? "odd-" + live.s.h.length : "short-" + c.t.tooth + "-" + c.j,
     text:
-      c.t.tooth +
-      (c.j ? " 內側" : " 外側") +
-      "還差 " +
-      (3 - c.p) +
-      " 組" +
-      (odd ? "，還有一個數字沒有成對" : ""),
+      !c || c.wait
+        ? "多一個數字"
+        : c.t.tooth +
+          (c.j ? " 內側" : " 外側") +
+          "還差 " +
+          (3 - c.p) +
+          " 組" +
+          (odd ? "，還有一個數字沒有成對" : ""),
   };
 }
+
+// Stopping in the middle is normal: a patient swallows, a mirror is changed.
+// So a pause gets a soft tone. Half a pair more likely means a lost number.
+export const PAUSES = { ask: 0, extra: 0, odd: 4000, short: 6000 };
+// The tone for a problem after ms without new numbers, or null.
+export function pauseTone(live, ms) {
+  const problem = miscount(live);
+  return problem && ms >= PAUSES[problem.kind]
+    ? { ...problem, tone: problem.kind === "short" ? "wait" : "count" }
+    : null;
+}
+
+const sideFull = (s) => {
+  const c = cursor(s);
+  return !c || c.wait;
+};
+// Starting the inner side sounds different, so someone who missed a face does
+// not read inner numbers into the outer side.
+export const startTone = (inner) => (inner ? "inner" : "ready");
+// end only when this side is exactly full. A stop halfway is not an error.
+export const stopTone = ({ said, draft, doubt }) =>
+  !said || !draft || doubt ? "count" : sideFull(draft.s) ? "end" : "partway";
 
 const after = (q) => [1, 2, 3].map((i) => ((q - 1 + i) % 4) + 1);
 // The next quadrant, clockwise, that still has a site to measure.
 export const nextOpen = (all, q) =>
   after(q).find((n) => cursor(all[n - 1])) ?? null;
+// Where a new recording belongs. A finished quadrant hands over to the next open
+// one, unless the user picked it to add remarks. Offline speech has only digits,
+// so it can add nothing there.
+export const startIn = (all, q, { picked, digitsOnly } = {}) =>
+  cursor(all[q - 1]) || (picked === q && !digitsOnly)
+    ? q
+    : (nextOpen(all, q) ?? q);
 // Measured sites without a bleeding result.
 export const unrecorded = (s) =>
   route(s)
@@ -55,7 +106,25 @@ export function restNotBleeding(s) {
 export const startsInner = (state, typed, draft) =>
   typed.trim() ? !!draft && !!cursor(draft.s)?.wait : !!cursor(state)?.wait;
 
-// What one key does. It never writes a draft that still has a reminder on it.
+// Quadrants that nobody has looked at since they were written by key or import.
+export const unchecked = (all) => all.filter((s) => s.unchecked);
+export const isBlank = (s) =>
+  s.teeth.every(
+    (t) =>
+      !t.is_missing &&
+      t.mobility == null &&
+      t.furcation == null &&
+      [...face(t, 0), ...face(t, 1)].every(
+        (a) => a.pd == null && a.bop == null,
+      ),
+  );
+// Rare values, such as 19/0, need a look before a key may write them.
+export const rare = (draft) =>
+  draft.spans.some(({ n, j, p }) =>
+    odd(face(draft.s.teeth[(n % 10) - 1], j), p),
+  );
+
+// What one key does. more tells that another quadrant is still open. It never writes a draft that still has a reminder on it.
 export function press({
   recording,
   typed,
@@ -64,10 +133,17 @@ export function press({
   live,
   doubt,
   digitsOnly,
+  more,
 }) {
   if (recording) return "stop";
-  if (!typed.trim()) return digitsOnly && !cursor(state) ? "full" : "start";
-  if (draft) return cursor(draft.s) ? "start" : doubt ? "look" : "confirm";
+  if (!typed.trim())
+    return digitsOnly && !cursor(state) && !more ? "full" : "start";
+  if (draft)
+    return cursor(draft.s)
+      ? "start"
+      : doubt || draft.aside.length || rare(draft)
+        ? "look"
+        : "confirm";
   return live && !live.asks?.length && /^[0-9]$/.test(live.tail)
     ? "start"
     : "look";

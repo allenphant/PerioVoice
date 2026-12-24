@@ -250,7 +250,9 @@ test("talk is put aside and the numbers after it still count", () => {
 });
 test("unread words with numbers in them stop, because later sites would shift", () => {
   const s = run(init(1), "34 34 56");
-  const [skip, digits] = texts(s, "33 會痛嗎三三二二 44");
+  const [again, digits, skip] = texts(s, "33 會痛嗎三三二二 44");
+  // Nothing was read before this face, so nothing is left to say.
+  assert.equal(again.trim(), "");
   assert.deepEqual(run(s, skip), run(s, "33 44"));
   assert.deepEqual(run(s, digits), run(s, "33 33 22 44"));
   for (const raw of ["三是 三四", "跳過 34", "三六植體", "34下一顆"])
@@ -334,4 +336,33 @@ test("the rest of a grade can be called normal", () => {
   );
   assert.ok(s.teeth.every((t) => t.furcation === null));
   assert.equal(run(s, "其他根叉正常").teeth[3].furcation, 0);
+});
+
+test("an unread number names its face and offers to read that face again", () => {
+  const raw = "三三 二二 三三 五六 無六 四六",
+    r = asks(init(1), raw),
+    [ask] = r.asks;
+  assert.deepEqual(ask.at, { n: 12, j: 0, p: 1 });
+  assert.equal(ask.choices[0].label, "從這一面重報");
+  assert.equal(ask.choices.at(-1).label, "略過這段");
+  const again = run(init(1), ask.choices[0].text);
+  assert.equal(again.h.length, 3);
+  assert.equal(face(again.teeth[0], 0)[2].pd, 3);
+  // At the start of a face there is nothing of it to remove.
+  const [start] = asks(init(1), "33 22 33 無六 46").asks;
+  assert.equal(start.at.n, 12);
+  assert.equal(run(init(1), start.choices[0].text).h.length, 3);
+  // The first pair of this face was stored with an earlier recording.
+  const s = run(init(1), "33 22 33 56"),
+    [later] = asks(s, "46 無六 33").asks;
+  assert.equal(run(s, later.choices[0].text).h.length, 3);
+});
+test("talk in the middle of a face marks that face only", () => {
+  assert.deepEqual(parse(init(1), "三三 試試 二二 三三").broken, ["11-0"]);
+  assert.deepEqual(parse(init(1), "三 試試 三 二二 三三").broken, ["11-0"]);
+  assert.deepEqual(
+    parse(init(1), "三三二二三三 會痛嗎 三三二二三三").broken,
+    [],
+  );
+  assert.deepEqual(parse(init(1), "會痛嗎 三三").broken, []);
 });
