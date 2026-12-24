@@ -1,3 +1,5 @@
+import { positions, sideName, siteName } from "./names.js";
+import { canonical } from "./words.js";
 import { allows, defaults, kinds, labels, scaleOf } from "./scales.js";
 export const sides = ["buccal", "lingual"],
   sites = ["mesial", "mid", "distal"];
@@ -81,13 +83,17 @@ export function parse(state, raw) {
   let s = structuredClone(state),
     log = [],
     warn = [],
-    asks = [],
-    last = null;
+    asks = [];
+  // Bleeding said first in a batch belongs to the last site already stored.
+  const before = s.h.at(-1);
+  let last = before ? face(tooth(before.n), before.j)[before.p] : null;
   const wide = (n) => String.fromCharCode(0x2460 + Number(n) - 10);
   const value = (c) =>
     c.charCodeAt(0) >= 0x2460 ? c.charCodeAt(0) - 0x2460 + 10 : Number(c);
-  raw = raw.replace(/[０-９／]/g, (c) =>
-    String.fromCharCode(c.charCodeAt(0) - 0xfee0),
+  raw = canonical(
+    raw.replace(/[０-９／]/g, (c) =>
+      String.fromCharCode(c.charCodeAt(0) - 0xfee0),
+    ),
   );
   for (const [, a, b] of raw.matchAll(/(\d+)\s*\/\s*(\d+)/g)) {
     check(
@@ -96,7 +102,6 @@ export function parse(state, raw) {
     );
   }
   const marked = raw
-    .toLowerCase()
     .replace(
       /(1[0-9]|[0-9])\s*\/\s*(1[0-9]|[0-9])/g,
       (_, a, b) =>
@@ -113,12 +118,14 @@ export function parse(state, raw) {
       (c) => "0012234567891"["零〇一二兩三四五六七八九幺".indexOf(c)],
     )
     .replace(/十([0-9]?)/g, (_, d) => wide(10 + Number(d)))
+    .replace(/([MF])正常/g, (_, c) => c + "0")
+    .replace(/([MF][0-9d①-⑩])[度級级]/g, "$1")
     .replace(/[嗯恩呃啊，。\s、,；;！!？?]/g, "");
-  const tooth = (n) => {
+  function tooth(n) {
     let t = s.teeth.find((t) => t.tooth === +n);
     check(t, "請確認目前象限與牙位 " + n);
     return t;
-  };
+  }
   const present = (n) => {
     let t = tooth(n);
     check(!t.is_missing, n + " 已標記缺牙");
@@ -132,8 +139,9 @@ export function parse(state, raw) {
     !/^[０-９]{2}/.test(marked.slice(at)) &&
     route(s).some((t) => String(t.tooth) === source.slice(at, at + 2));
   // "16出血" and "16、17出血" can list teeth or give PD/AL. Only the user knows.
+  // "16號出血" is a tooth for sure, but still needs its sites.
   const unclear = (offset) => {
-    const m = str.match(/^((?:[1-4][1-8])+)(未)?出血/);
+    const m = str.match(/^((?:[1-4][1-8])+)(號牙?)?(未)?出血/);
     if (!m) return null;
     const items = m[1]
       .match(/../g)
@@ -141,8 +149,13 @@ export function parse(state, raw) {
     return items.every((a) => toothLike(a.offset))
       ? {
           items,
-          no: !!m[2],
-          label: items.map((a) => a.n).join("、") + (m[2] ?? "") + "出血",
+          no: !!m[3],
+          sure: !!m[2],
+          label:
+            items.map((a) => a.n).join("、") +
+            (m[2] ? " 號" : "") +
+            (m[3] ?? "") +
+            "出血",
           offset,
           end: offset + m[0].length,
         }
@@ -160,7 +173,7 @@ export function parse(state, raw) {
         item = ask?.items.find((a) => a.offset === at),
         open = cursor(s);
       // The site it would fill as a depth, if one is still open.
-      if (item && open && !open.wait)
+      if (item && open && !open.wait && !ask.sure)
         item.depth = { n: open.t.tooth, j: open.j, p: open.p };
       if (item && !item.depth) {
         m = [str.slice(0, ask.end - at)];
@@ -200,13 +213,14 @@ export function parse(state, raw) {
       ) {
         let a = m[1]
           ? face(present(m[1]), +(m[2] === "內側")).find(
-              (x) => x.site === sites[["近心", "正中", "遠心"].indexOf(m[3])],
+              (x) => x.site === sites[positions.indexOf(m[3])],
             )
           : last;
         check(a, "請指定出血位點或接在數值對後方");
+        const earlier = !m[1] && before && !spans.length;
         a.bop = !m[4];
-        const before = m[1] && spans.at(-1);
-        if (before?.offset === at - 2 && toothLike(at - 2)) {
+        const pair = m[1] && spans.at(-1);
+        if (pair?.offset === at - 2 && toothLike(at - 2)) {
           const n = source.slice(at - 2, at);
           warn.push(
             n +
@@ -219,15 +233,28 @@ export function parse(state, raw) {
               " 加位點再說出血",
           );
         }
-        log.push(m[0]);
+        log.push(
+          (m[1]
+            ? m[1] + " " + sideName(s.q, +(m[2] === "內側")) + m[3] + " "
+            : earlier
+              ? "前一批最後一點 " +
+                before.n +
+                " " +
+                sideName(s.q, before.j) +
+                siteName(before.j, before.p) +
+                " "
+              : "") +
+            (m[4] ?? "") +
+            "出血",
+        );
       } else if ((m = str.match(/^繞回/))) {
-        check(s.phase === 1 && s.h.length % 3 === 0, "請先完成外側三個位點");
+        check(s.phase === 1 && s.h.length % 3 === 0, "請先完成頰側三個位點");
         check(
           s.h.length === route(s).length * 3,
-          "尚有外側未填，請確認缺牙或補齊數值",
+          "尚有頰側未填，請確認缺牙或補齊數值",
         );
         s.phase = 2;
-        log.push("繞回 " + cursor(s).t.tooth + " 內側");
+        log.push("繞回 " + cursor(s).t.tooth + " " + sideName(s.q, 1));
       } else if ((m = str.match(/^R/))) {
         check(s.h.length, "沒有可回退的紀錄");
         let a = s.h.at(-1);
@@ -241,12 +268,14 @@ export function parse(state, raw) {
             bop: null,
           });
         } while (s.h.length % 3);
-        log.push("重填 " + a.n + (a.j ? " 內側" : " 外側"));
+        // Back to an empty chart, where missing teeth can be declared again.
+        if (!s.h.length) s.phase = 0;
+        log.push("重填 " + a.n + " " + sideName(s.q, a.j));
         last = null;
       } else if ((m = str.match(/^([0-9①-⑩])([0-9①-⑩])/))) {
         let c = cursor(s);
         check(c, "本象限已完成，請切換象限或補註");
-        check(!c.wait, "外側已完成，請先說「繞回」");
+        check(!c.wait, "頰側已完成，請先說「繞回」");
         let { t, j, p } = c,
           n = t.tooth,
           prev = s.h.at(-1)?.n ?? s.q * 10;
@@ -271,8 +300,9 @@ export function parse(state, raw) {
         if (!cursor(s)) s.phase = 3;
         log.push(
           n +
-            (j ? " 內" : " 外") +
-            ["近", "中", "遠"][j ? 2 - p : p] +
+            " " +
+            sideName(s.q, j)[0] +
+            siteName(j, p).replace(/心|正/, "") +
             " " +
             last.pd +
             "/" +
@@ -280,9 +310,12 @@ export function parse(state, raw) {
         );
       } else
         throw Error(
-          "無法解析「" + str.slice(0, 10) + "」，請確認 PD／AL 成對及口令",
+          str.startsWith("號")
+            ? "請確認目前象限與牙位，並說出位點，例如「16 號頰側近心出血」"
+            : "無法解析「" + str.slice(0, 10) + "」，請確認 PD／AL 成對及口令",
         );
       str = str.slice(m[0].length);
+      if (!/出血$/.test(m[0]) && !spans.length) last = null;
     }
     check(log.length, "請輸入口令");
     // Depth is only a placeholder in the prefix. Nothing is returned to commit.
@@ -298,7 +331,7 @@ export function parse(state, raw) {
 }
 
 // Turn normalized text back into commands, keeping slashes that settle a depth.
-function spell(marked) {
+function spell(marked, q) {
   return half(
     marked.replace(/[MF][0-9d０-９①-⑩]|[0-9０-９①-⑩]{2}/g, (m) =>
       /^[０-９①-⑩]{2}$/.test(m) && /[０-９]/.test(m)
@@ -315,6 +348,7 @@ function spell(marked) {
       (c) =>
         " 十" + " 一二三四五六七八九"[c.charCodeAt(0) - 0x2460].trim() + " ",
     )
+    .replace(/([外內])側/g, (_, c) => sideName(q, +(c === "內")))
     .replaceAll("R", " 重來 ")
     .replaceAll("M", "動搖度")
     .replaceAll("F", "根叉");
@@ -337,7 +371,7 @@ export function answer(result, asks, places = []) {
       places[items.length - 1] ? "" : word,
     );
   }
-  return spell(text.join(""));
+  return spell(text.join(""), result.s.q);
 }
 
 // Rebuild only the selected face. Keep commands and BOP in the original order.
@@ -375,5 +409,5 @@ export function replaceFace(result, n, j, raw, consume) {
         updated.slice(off + 2);
     }
   }
-  return spell(updated);
+  return spell(updated, result.s.q);
 }

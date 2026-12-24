@@ -1969,3 +1969,28 @@ body:has(#voice.live) #readingOn {
   background: #ffedd6;
   font-weight: 700;
 }
+/* Uncommon values, for a second look */
+#grid button.odd,
+.cValues .odd {
+  outline: 2px dashed #b9560a;
+  outline-offset: -2px;
+}
+#grid button.odd {
+  background: #ffedd6;
+  color: #7d3606;
+  font-weight: 700;
+}
+/* The value just heard */
+.got {
+  text-align: center;
+  color: #0b4a46;
+}
+.got b {
+  display: block;
+  font-size: 40px;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.got.odd b {
+  color: #8f3f0a;
+}

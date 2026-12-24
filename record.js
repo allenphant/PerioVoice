@@ -1,4 +1,6 @@
 import { init, fi, route, face, cursor, ungraded } from "./engine.js";
+import { sideName, siteName } from "./names.js";
+import { odd } from "./limits.js";
 import { allows, kinds, labels, scales } from "./scales.js";
 export const rows = (all) => all.flatMap((s) => s.teeth);
 export function overview(all) {
@@ -12,6 +14,7 @@ export function overview(all) {
     done: measured.length,
     checked: checked.length,
     positive,
+    odd: measured.filter(odd).length,
     deep: measured.filter((a) => a.pd >= 6).length,
     missing: 32 - teeth.length,
   };
@@ -136,7 +139,7 @@ export function readRecord(data, wrapped = [], preferred = {}) {
 export function audit(all) {
   const a = overview(all);
   const pending = a.total - a.done;
-  return `<div class="summaryBox"><b>${a.done} / ${a.total} 位點</b> · 缺牙 ${a.missing} 顆<br>PD ≥ 6 mm 共 ${a.deep} 點<br>BOP 陽性 ${a.positive} / 已檢 ${a.checked} 點 · 未記 ${a.total - a.checked} 點</div>
+  return `<div class="summaryBox"><b>${a.done} / ${a.total} 位點</b> · 缺牙 ${a.missing} 顆<br>PD ≥ 6 mm 共 ${a.deep} 點<br>BOP 陽性 ${a.positive} / 已檢 ${a.checked} 點 · 未記 ${a.total - a.checked} 點${a.odd ? `<br><span class="warn">數值少見，請再確認 ${a.odd} 點</span>` : ""}</div>
  <div class="checkRows">${all
    .map((s) => {
      const total = route(s).length * 6,
@@ -147,10 +150,7 @@ export function audit(all) {
          ? "完成"
          : c.wait
            ? "待繞回"
-           : c.t.tooth +
-             " " +
-             (c.j ? "內側" : "外側") +
-             ["近心", "正中", "遠心"][c.j ? 2 - c.p : c.p];
+           : c.t.tooth + " " + sideName(s.q, c.j) + siteName(c.j, c.p);
      return `<button data-jump="${s.q}"><b>Q${s.q}</b><span>${s.h.length} / ${total}</span><span>${next}</span></button>`;
    })
    .join(

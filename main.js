@@ -41,6 +41,15 @@ import {
   clearTooth,
 } from "./engine.js";
 import { kinds } from "./scales.js";
+import { canonical } from "./words.js";
+import { odd } from "./limits.js";
+import {
+  positions as pos,
+  sideName,
+  sitesAcross,
+  teethAcross,
+  movesLeft,
+} from "./names.js";
 import {
   preferred,
   fresh,
@@ -79,8 +88,15 @@ let all = fresh(),
   rec;
 const state = () => all[q - 1],
   names = ["右上", "左上", "左下", "右下"],
-  side = ["外側", "內側"],
-  pos = ["近心", "正中", "遠心"];
+  // The inner side has another name in the lower jaw, so ask for it each time.
+  side = {
+    get 0() {
+      return sideName(q, 0);
+    },
+    get 1() {
+      return sideName(q, 1);
+    },
+  };
 function pickTooth(n) {
   if (live && !rec) {
     const match = live.spans.findLast((a) => a.n === n);
@@ -259,7 +275,7 @@ function edit(i, j, p, bop) {
     );
   if (a.pd === null && (!c || c.wait || c.t !== t || c.j !== j || c.p !== p)) {
     dialog(
-      "<h2>尚未到達此位點</h2>請依綠框順序輸入，或於外側完成後說「繞回」。",
+      "<h2>尚未到達此位點</h2>請依綠框順序輸入，或於頰側完成後說「繞回」。",
     );
     return;
   }
@@ -281,13 +297,21 @@ function edit(i, j, p, bop) {
             '">',
         )
         .join("") +
-      '</div><button class="solid">確認</button></form>',
+      '</div><p id="second" class="warn" role="status"></p><button class="solid">確認</button></form>',
   );
+  let asked = "";
   $("pd").focus();
   modal.querySelector("form").onsubmit = (e) => {
     e.preventDefault();
     let pd = +$("pd").value,
       al = +$("al").value;
+    const doubt = odd({ pd, al });
+    if (doubt && asked !== pd + "/" + al) {
+      asked = pd + "/" + al;
+      $("second").textContent =
+        doubt + "，數值少見。確定的話再按一次就會記錄。";
+      return;
+    }
     if (a.pd === null) {
       modal.close();
       load(pd + "/" + al);
@@ -432,12 +456,16 @@ function render() {
       (s.phase === 0
         ? "可先宣告缺牙，或直接報數"
         : c.wait
-          ? "說「繞回」切換至內側"
-          : (c.j ? "遠心 → 正中 → 近心" : "近心 → 正中 → 遠心") + "　PD / AL") +
-      '</small></div><div class="sp"></div><button id="info">' +
+          ? "說「繞回」切換至" + side[1]
+          : (c.j ? "遠心 → 正中 → 近心" : "近心 → 正中 → 遠心") +
+            "　PD / AL · 綠框" +
+            (movesLeft(q, c.j) ? "往左 ←" : "往右 →")) +
+      "</small></div>" +
+      heardLast() +
+      '<div class="sp"></div><button id="info">' +
       (s.phase ? "牙位詳情" : "設定缺牙") +
       "</button>"
-    : "<b>本象限已完成 · 可補註或切換象限</b>";
+    : "<b>本象限已完成 · 可補註或切換象限</b>" + heardLast();
   if (live && view === "pano" && live.spans.length) {
     const label = document.querySelector("#magnify .readings b");
     if (label) label.prepend("草稿 · ");
@@ -450,10 +478,12 @@ function render() {
         "<h2>設定缺牙 · " +
           names[q - 1] +
           '</h2>選取缺牙牙位<div class="opts">' +
-          s.teeth
+          teethAcross(s)
             .map(
               (t) =>
-                '<button class="' +
+                '<button data-tooth="' +
+                t.tooth +
+                '" class="' +
                 (t.is_missing ? "solid" : "") +
                 '">' +
                 t.tooth +
@@ -466,7 +496,8 @@ function render() {
       opts.forEach((b) => (b.onclick = () => b.classList.toggle("solid")));
       $("save").onclick = () =>
         change((a) =>
-          opts.forEach((b, i) => {
+          opts.forEach((b) => {
+            const i = (b.dataset.tooth % 10) - 1;
             if (b.classList.contains("solid")) clearTooth(a, i, true);
             else a.teeth[i].is_missing = false;
           }),
@@ -476,7 +507,7 @@ function render() {
   $("back").disabled = !s.h.length;
   $("wrap").disabled = !c?.wait;
   $("qname").textContent = names[q - 1] + " Q" + q;
-  const cols = (fn) => s.teeth.map(fn).join("");
+  const cols = (fn) => teethAcross(s).map(fn).join("");
   let html =
     '<tr><th colspan="2">牙位 FDI</th>' +
     cols(
@@ -497,7 +528,9 @@ function render() {
       side[j] +
       "</th><th>位點</th>" +
       cols(() =>
-        [0, 1, 2].map((p) => "<th>" + pos[j ? 2 - p : p] + "</th>").join(""),
+        sitesAcross(q, j)
+          .map((p) => "<th>" + pos[j ? 2 - p : p] + "</th>")
+          .join(""),
       ) +
       "</tr>";
     for (let k of ["pd", "al", "bop"])
@@ -505,12 +538,13 @@ function render() {
         "<tr><th>" +
         k.toUpperCase() +
         "</th>" +
-        cols((t, i) =>
+        cols((t) =>
           t.is_missing
             ? '<td colspan="3">×</td>'
-            : face(t, j)
+            : sitesAcross(q, j)
+                .map((p) => [face(t, j)[p], p])
                 .map(
-                  (a, p) =>
+                  ([a, p]) =>
                     '<td class="' +
                     (t === c?.t && !c.wait && j === c.j && p === c.p
                       ? "cursor"
@@ -521,8 +555,11 @@ function render() {
                       : a[k] != null
                         ? "filled"
                         : "") +
+                    (k !== "bop" && odd(a)
+                      ? ' odd" title="請再確認：' + odd(a)
+                      : "") +
                     '" data-edit="' +
-                    [i, j, p, +(k === "bop")].join() +
+                    [(t.tooth % 10) - 1, j, p, +(k === "bop")].join() +
                     '">' +
                     (k === "bop"
                       ? a.bop
@@ -543,9 +580,9 @@ function render() {
       gradeHeading(s, k) +
       "</th>" +
       cols(
-        (t, i) =>
+        (t) =>
           '<td colspan="3"><button data-i="' +
-          (i + 1) +
+          (t.tooth % 10) +
           '"' +
           gradeText(t, k) +
           "</button></td>",
@@ -591,6 +628,28 @@ function render() {
       if (!rec) load(input.value + " " + b.textContent);
     };
 }
+// The latest value in the draft, large enough to check from an arm's length.
+function heardLast() {
+  const last = live?.spans.at(-1);
+  if (!last) return "";
+  const { n, j, p } = last,
+    a = face(live.s.teeth[(n % 10) - 1], j)[p];
+  return (
+    '<div class="got' +
+    (odd(a) ? " odd" : "") +
+    '"><small>剛收到 ' +
+    n +
+    " " +
+    side[j] +
+    pos[j ? 2 - p : p] +
+    "</small><b>" +
+    a.pd +
+    "/" +
+    a.al +
+    (a.bop ? '<i class="red">●</i>' : "") +
+    "</b></div>"
+  );
+}
 function load(str) {
   if (rec && input.value === str.trim()) return;
   input.value = str.trim();
@@ -626,7 +685,7 @@ function review() {
           (!c
             ? "本象限完成"
             : c.wait
-              ? "外側完成"
+              ? side[0] + "完成"
               : "下一點 " +
                 c.t.tooth +
                 " " +
@@ -637,9 +696,28 @@ function review() {
         line("本面尚差 " + (3 - c.p) + " 組，請確認有無漏報。", "warn");
     }
     draft.warn.forEach((w) => line(w, "warn"));
+    for (const { n, j, p } of draft.spans) {
+      const a = face(draft.s.teeth[(n % 10) - 1], j)[p];
+      if (odd(a))
+        line(
+          "請再確認 " +
+            n +
+            " " +
+            side[j] +
+            pos[j ? 2 - p : p] +
+            " " +
+            a.pd +
+            "/" +
+            a.al +
+            "：" +
+            odd(a) +
+            "。沒錯就直接寫入。",
+          "warn",
+        );
+    }
     if (
       /1[0-9]/.test(
-        input.value
+        canonical(input.value)
           .replace(/(?:1[0-9]|[0-9])\s*\/\s*(?:1[0-9]|[0-9])/g, "")
           .replace(
             /(?:[1-4][1-8][、,， ]*)+(?:缺牙|動搖度|根叉|內側|外側)/g,
@@ -1012,7 +1090,7 @@ $("export").onclick = () => {
 };
 $("help").onclick = () =>
   dialog(
-    "<h2>操作指南 · SOP v3.0</h2><p>確認寫入後，按「患者展示」以唯讀方式查看已量測的牙面。每顆牙先顯示探診深度最深的已測點，點其他格即可切換。選「牙根透視」看牙根，點同一按鈕可回正。點雲由牙面等高線上的點組成。象限判讀表顯示 PD 數字、獨立 BOP 與 AL 藍線。AL 向下遞增，缺測處斷線。可左右滑動並切換內外側，PD 門檻同步調整全口展開的 PD 彩點及判讀表，僅供視覺提示。M、FI 是單牙級別，紀錄表的「分級標準」寫出每一級的意思，也可以換標準。沒檢查的動搖度和根叉是「未記」，0 代表檢查過而且正常，都檢查完可按「其餘正常」一次補上。全口展開依 FDI 排列上下顎，報數時放大最近一顆。內外側數字都以近心、正中、遠心顯示。<br/>「試看逐牙報數」模擬逐點即時更新。停止後點草稿上的牙位可回放與重錄，錄音在確認、取消或重整時清除。回放依辨識回傳時間粗估。若漏碼，請核對重錄取代的碼數，避免後面錯位。</p><p>線框、X 光感、分層可切換 PD／AL，以毫米區間著色，僅為量測分布示意。紅圈表示出血，× 表示缺牙。點牙位核對數值。</p><p>瀏覽器語音可能送至雲端。離線數字模式首次需連線載入約 50 MB，僅支援逐碼念 0–9，請分外側、內側錄音。口令及 10 以上數值請手填。若瀏覽器清除快取，需重新連線載入。</p><p>連按「範例演示」和「確認寫入」，逐步體驗缺牙、外側、繞回、內側與補註。每次只處理目前象限。</p><p>先說「一四、一八缺牙」。每點先 PD 後 AL，每面三組。可分批說「三四 三四 五六」。10–19 請說「十、十一」或打 10/11。阿拉伯數字連寫預設逐碼拆解，務必核對。</p><p>外側由門牙向後，完成後說「繞回」。內側反向回門牙。「重來」或「上一顆」清除最近一面，未滿三點則重填當面。可按復原。</p><p>「三四出血」或「一六外側近心出血」。若數字剛好是目前象限的牙號，例如 Q1 的「一六出血」，會先問是牙號還是深度。打 1/6出血 則直接記為深度。表格 BOP 點選循環 ○ 未記、● 出血、− 未出血。點牙齒可改分級。例「一七動搖度二」「一六根叉一」。FI 暫開放大臼齒與 14、24。</p><p>Chrome / Edge 語音服務依裝置而異，請勿使用真實病患資料。</p>",
+    "<h2>操作指南 · SOP v3.0</h2><p>確認寫入後，按「患者展示」以唯讀方式查看已量測的牙面。每顆牙先顯示探診深度最深的已測點，點其他格即可切換。選「牙根透視」看牙根，點同一按鈕可回正。點雲由牙面等高線上的點組成。象限判讀表顯示 PD 數字、獨立 BOP 與 AL 藍線。AL 向下遞增，缺測處斷線。可左右滑動並切換兩側，PD 門檻同步調整全口展開的 PD 彩點及判讀表，僅供視覺提示。M、FI 是單牙級別，紀錄表的「分級標準」寫出每一級的意思，也可以換標準。沒檢查的動搖度和根叉是「未記」，0 代表檢查過而且正常，都檢查完可按「其餘正常」一次補上。全口展開依 FDI 排列上下顎，報數時放大最近一顆。全站的牙位都像面對患者，左邊是患者的右側。報數順序由綠框的移動表示，畫面不會跟著改排列。只有即時草稿的小卡照報的順序排，方便和聽到的話對照。橘色虛框是少見的數值，請再確認一次，不會擋下寫入。<br/>「試看逐牙報數」模擬逐點即時更新。停止後點草稿上的牙位可回放與重錄，錄音在確認、取消或重整時清除。回放依辨識回傳時間粗估。若漏碼，請核對重錄取代的碼數，避免後面錯位。</p><p>線框、X 光感、分層可切換 PD／AL，以毫米區間著色，僅為量測分布示意。紅圈表示出血，× 表示缺牙。點牙位核對數值。</p><p>瀏覽器語音可能送至雲端。離線數字模式首次需連線載入約 50 MB，僅支援逐碼念 0–9，請分兩側錄音。口令及 10 以上數值請手填。若瀏覽器清除快取，需重新連線載入。</p><p>連按「範例演示」和「確認寫入」，逐步體驗缺牙、頰側、繞回、顎側與補註。每次只處理目前象限。</p><p>先說「一四、一八缺牙」。每點先 PD 後 AL，每面三組。可分批說「三四 三四 五六」。10–19 請說「十、十一」或打 10/11。阿拉伯數字連寫預設逐碼拆解，務必核對。</p><p>頰側由門牙向後，完成後說「繞回」。顎側或舌側反向回門牙。「重來」或「上一顆」清除最近一面，未滿三點則重填當面。可按復原。</p><p>「三四出血」或「一六頰側近心出血」。頰側也可以說唇側、外側或 buccal，顎側、舌側也可以說內側、palatal、lingual，出血也可以說 BOP，沒出血可以說「未出血」。新的一批先說「出血」，會記在前一批最後一點。若數字剛好是目前象限的牙號，例如 Q1 的「一六出血」，會先問是牙號還是深度。打 1/6出血 則直接記為深度。表格 BOP 點選循環 ○ 未記、● 出血、− 未出血。點牙齒可改分級。例「一七動搖度二」「一六根叉一」。FI 暫開放大臼齒與 14、24。</p><p>Chrome / Edge 語音服務依裝置而異，請勿使用真實病患資料。</p>",
   );
 function paintStream() {
   const spans = live?.spans || [],
@@ -1038,6 +1116,7 @@ function paintStream() {
   if (rec && last)
     timestamp(keys.filter((key) => !heard.has(key) || key === keys.at(-1)));
   if (rec) keys.forEach((k) => heard.add(k));
+  let doubtful = false;
   for (const key of keys) {
     const [n, j] = key.split("-").map(Number),
       b = document.createElement("button");
@@ -1054,12 +1133,19 @@ function paintStream() {
         ? "可能漏碼，請核對橘框"
         : "辨識有變動，請核對橘框";
     }
+    if (values.some(odd)) {
+      b.classList.add("revised");
+      doubtful = true;
+    }
+    // Values stay in the order they were read, to compare with what was said.
     b.innerHTML =
       "<b>" +
       n +
       " " +
       side[j] +
-      "</b><span>" +
+      "</b><small>" +
+      (j ? "遠 → 近" : "近 → 遠") +
+      "</small><span>" +
       values
         .map((a) =>
           a.pd == null ? "·" : a.pd + "/" + a.al + (a.bop ? "●" : ""),
@@ -1071,6 +1157,14 @@ function paintStream() {
     b.onclick = () => correct(n, j);
     $("faces").append(b);
   }
+  if (
+    doubtful &&
+    !live.tail &&
+    !live.asks.length &&
+    !flagged.size &&
+    !missed.size
+  )
+    $("suspect").textContent = "數值少見，請再確認橘框";
   $("faces").scrollLeft = $("faces").scrollWidth;
 }
 let heard = new Set(),
@@ -1324,7 +1418,7 @@ function fileDialog() {
         a.checked +
         " 點。</p>" +
         doubts(imported) +
-        '<p>匯入會取代這份紀錄與復原歷史。標準版未包含 BOP，匯入後會顯示未記。外側剛完成時請重新下達繞回。</p><button class="solid" id="acceptFile">確認取代並匯入</button>';
+        '<p>匯入會取代這份紀錄與復原歷史。標準版未包含 BOP，匯入後會顯示未記。頰側剛完成時請重新下達繞回。</p><button class="solid" id="acceptFile">確認取代並匯入</button>';
       $("acceptFile").onclick = () =>
         resetTo(imported, imported.find((s) => cursor(s))?.q ?? 1);
     } catch (e) {
