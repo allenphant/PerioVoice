@@ -1,10 +1,10 @@
 import { sideName, siteName, sitesAcross } from "./names.js";
-import { marks } from "./scales.js";
+import { marks as gradeMarks } from "./scales.js";
 const upper = [18, 17, 16, 15, 14, 13, 12, 11, 21, 22, 23, 24, 25, 26, 27, 28];
 const lower = [48, 47, 46, 45, 44, 43, 42, 41, 31, 32, 33, 34, 35, 36, 37, 38];
 const ink = (v, low, high) =>
   v == null
-    ? "#6b899b"
+    ? "#a9c4d4"
     : v >= high
       ? "#ff855f"
       : v >= low
@@ -46,7 +46,7 @@ function tooth(t, active, metric, style, mask, low, high) {
         : "Q-15 33 -9 31 Q-1 27 6 32 Q15 36 20 24";
   const crown =
     "M-14 0 C-16 7 -22 14 -20 24 " + end + " C22 14 16 7 14 0 Q0 -5 -14 0Z";
-  const signs = t.is_missing ? "×" : marks(t).join("/");
+  const signs = t.is_missing ? "×" : gradeMarks(t).join("/");
   let content = "";
   if (style === "layers" && mask.bone)
     content +=

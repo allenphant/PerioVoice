@@ -1,6 +1,6 @@
 import { sideName, siteName, sitesAcross, teethAcross } from "./names.js";
 import { odd } from "./limits.js";
-import { marks } from "./scales.js";
+import { marks as gradeMarks } from "./scales.js";
 // Chart order follows the patient's right-to-left arch, independent of dictation order.
 export function clinical(host, select, refresh) {
   let side = 0,
@@ -130,7 +130,7 @@ export function clinical(host, select, refresh) {
             pen = true;
             dots += '<circle cx="' + x + '" cy="' + y + '" r="2.6"/>';
           });
-          const notes = marks(t).join(" ");
+          const notes = gradeMarks(t).join(" ");
           return `<button class="cTooth ${t.tooth === n ? "cActive" : ""} ${t.is_missing ? "cAbsent" : ""}" data-tooth="${t.tooth}"><strong>${t.tooth} <small>${notes}</small></strong>${t.is_missing ? "<span>缺牙</span>" : row("bop") + row("pd") + row("al")}</button>`;
         })
         .join("") +
