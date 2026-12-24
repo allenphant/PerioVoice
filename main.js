@@ -153,6 +153,7 @@ function commit(next) {
 }
 function clear() {
   $("pendingHint")?.remove();
+  document.querySelector(".right").classList.remove("spoken");
   showBreak();
   resetAudio();
   live = null;
@@ -264,7 +265,8 @@ function edit(i, j, p, bop) {
     return change(
       (s) =>
         (face(s.teeth[i], j)[p].bop =
-          a.bop === null ? true : a.bop ? false : null),
+          // Bleeding can show late, so it replaces 未出血 with one tap.
+          a.bop ? null : true),
     );
   if (a.pd === null && (!c || c.wait || c.t !== t || c.j !== j || c.p !== p)) {
     dialog(
@@ -486,9 +488,7 @@ function render() {
     };
   $("undo").disabled = !undo.length || !!rec || !!input.value.trim();
   $("back").disabled = !s.h.length;
-  const open = unrecorded(state()).length;
-  $("rest").disabled = !open || !!rec || !!input.value.trim();
-  $("rest").textContent = open ? "其餘 " + open + " 點未出血" : "其餘未出血";
+  paintRest();
   $("wrap").disabled = !c?.wait;
   $("qname").textContent = names[q - 1] + " Q" + q;
   const cols = (fn) => s.teeth.map(fn).join("");
@@ -635,6 +635,7 @@ function review() {
   };
   try {
     live = draft = parse(state(), input.value);
+    timeReading();
     line(draft.log.join("　"));
     if (draft.s.h.length > state().h.length) {
       const c = cursor(draft.s);
@@ -669,6 +670,7 @@ function review() {
       line("請核對分組，兩位數請用 10/11 或「十、十一」。", "warn");
   } catch (e) {
     live = e.prefix || null;
+    timeReading();
     doubt = true;
     if (!rec && live?.asks.length)
       preview.append(
@@ -757,6 +759,12 @@ $("sample").onclick = () => {
 // Write the draft. A quadrant that is now complete hands over to the next one.
 function confirmDraft() {
   if (rec || !draft) return;
+  const early = /其餘未出血/.test(draft.source) && bleedingWait();
+  if (early) {
+    play("count");
+    say("出血會晚幾秒出現，請再等 " + early + " 秒再寫入");
+    return;
+  }
   const from = q,
     finished = cursor(state()) && !cursor(draft.s);
   commit(draft.s);
@@ -786,17 +794,67 @@ function confirmDraft() {
   };
   preview.replaceChildren(back);
 }
-$("rest").onclick = () => {
-  if (!idle()) return;
+// Bleeding can take seconds to show. Count from the last value of a quadrant.
+const BLEEDING = 10000;
+let measured = {},
+  restTimer;
+function timeReading() {
+  const count = live?.s.h.length ?? 0;
+  if (count > state().h.length && measured[q]?.count !== count)
+    measured[q] = { count, at: performance.now() };
+}
+const bleedingWait = () =>
+  measured[q]
+    ? Math.max(
+        0,
+        Math.ceil((measured[q].at + BLEEDING - performance.now()) / 1000),
+      )
+    : 0;
+function cancelRest() {
+  clearInterval(restTimer);
+  restTimer = null;
+}
+function paintRest() {
+  const open = unrecorded(state()).length,
+    busy = !!rec || !!input.value.trim();
+  if (busy || !open) cancelRest();
+  $("rest").disabled = busy || !open;
+  $("rest").textContent = restTimer
+    ? "等 " + bleedingWait() + " 秒再補，點一下取消"
+    : open
+      ? "其餘 " + open + " 點未出血"
+      : "其餘未出血";
+}
+function fillRest() {
   const s = structuredClone(state()),
     count = restNotBleeding(s),
     name = names[q - 1];
   if (!count) return;
   commit(s);
+  play("saved");
   // Go on measuring first, then to the next chart that still needs bleeding.
   if (!cursor(s)) q = nextOpen(all, q) ?? nextUnrecorded(all, q) ?? q;
   render();
   say(name + "其餘 " + count + " 點記為未出血，可按復原");
+}
+$("rest").onclick = () => {
+  if (restTimer) {
+    cancelRest();
+    return paintRest();
+  }
+  if (!idle()) return;
+  unlock();
+  if (!bleedingWait()) return fillRest();
+  const from = q;
+  restTimer = setInterval(() => {
+    if (q !== from) cancelRest();
+    else if (!bleedingWait()) {
+      cancelRest();
+      return fillRest();
+    }
+    paintRest();
+  }, 250);
+  paintRest();
 };
 const mode = $("asr"),
   notice = document.querySelector(".privacy");
@@ -941,6 +999,15 @@ function warnCount(now) {
   announced.add(problem.id);
   play("count");
 }
+// On a phone the draft sits far below the microphone. After speaking, move it
+// up next to it and make sure that its buttons can be reached.
+function showDraft() {
+  if (!preview.childElementCount) return;
+  document.querySelector(".right").classList.add("spoken");
+  requestAnimationFrame(() =>
+    preview.scrollIntoView({ block: live?.asks.length ? "start" : "nearest" }),
+  );
+}
 function showBreak(message) {
   const box = $("broken");
   box.hidden = !message;
@@ -1027,6 +1094,7 @@ async function begin() {
       showBreak(note);
       play("alarm");
     } else play(doubt || !said ? "count" : "end");
+    if (!broken) showDraft();
     say(
       note ||
         (!said
@@ -1243,7 +1311,7 @@ $("export").onclick = () => {
 };
 $("help").onclick = () =>
   dialog(
-    "<h2>操作指南 · SOP v3.0</h2><p>確認寫入後，按「患者展示」以唯讀方式查看已量測的牙面。每顆牙先顯示探診深度最深的已測點，點其他格即可切換。選「牙根透視」看牙根，點同一按鈕可回正。點雲由牙面等高線上的點組成。象限判讀表顯示 PD 數字、獨立 BOP 與 AL 藍線。AL 向下遞增，缺測處斷線。可左右滑動並切換內外側，PD 門檻同步調整全口展開的 PD 彩點及判讀表，僅供視覺提示。M、FI 是單牙級別。全口展開依 FDI 排列上下顎，報數時放大最近一顆。內外側數字都以近心、正中、遠心顯示。<br/>「試看逐牙報數」模擬逐點即時更新。停止後點草稿上的牙位可回放與重錄，錄音在確認、取消或重整時清除。回放依辨識回傳時間粗估。若漏碼，請核對重錄取代的碼數，避免後面錯位。</p><p>線框、X 光感、分層可切換 PD／AL，以毫米區間著色，僅為量測分布示意。紅圈表示出血，× 表示缺牙。點牙位核對數值。</p><p>瀏覽器語音可能送至雲端。離線數字模式首次需連線載入約 50 MB，僅支援逐碼念 0–9，請分外側、內側錄音。口令及 10 以上數值請手填。若瀏覽器清除快取，需重新連線載入。</p><p>連按「範例演示」和「確認寫入」，逐步體驗缺牙、外側、繞回、內側與補註。每次只處理目前象限。</p><p>先說「一四、一八缺牙」。每點先 PD 後 AL，每面三組。可分批說「三四 三四 五六」。10–19 請說「十、十一」或打 10/11。阿拉伯數字連寫預設逐碼拆解，務必核對。</p><p>外側由門牙向後，完成後說「繞回」。內側反向回門牙。「重來」或「上一顆」清除最近一面，未滿三點則重填當面。可按復原。</p><p>麥克風也可以用空白鍵或能當鍵盤用的腳踏板控制，按「按鍵與提示音」可換鍵、試聽或關掉提示音。外側報完再按麥克風，會直接從內側開始。象限寫入後會自動換到下一個。出血只要點有出血的位點，再按「其餘未出血」補完已量的位點。</p><p>「三四出血」或「一六外側近心出血」。若數字剛好是目前象限的牙號，例如 Q1 的「一六出血」，會先問是牙號還是深度。打 1/6出血 則直接記為深度。表格 BOP 點選循環 ○ 未記、● 出血、− 未出血。點牙齒可改分級。例「一七動搖度二」「一六根叉一」。FI 暫開放大臼齒與 14、24。</p><p>Chrome / Edge 語音服務依裝置而異，請勿使用真實病患資料。</p>",
+    "<h2>操作指南 · SOP v3.0</h2><p>確認寫入後，按「患者展示」以唯讀方式查看已量測的牙面。每顆牙先顯示探診深度最深的已測點，點其他格即可切換。選「牙根透視」看牙根，點同一按鈕可回正。點雲由牙面等高線上的點組成。象限判讀表顯示 PD 數字、獨立 BOP 與 AL 藍線。AL 向下遞增，缺測處斷線。可左右滑動並切換內外側，PD 門檻同步調整全口展開的 PD 彩點及判讀表，僅供視覺提示。M、FI 是單牙級別。全口展開依 FDI 排列上下顎，報數時放大最近一顆。內外側數字都以近心、正中、遠心顯示。<br/>「試看逐牙報數」模擬逐點即時更新。停止後點草稿上的牙位可回放與重錄，錄音在確認、取消或重整時清除。回放依辨識回傳時間粗估。若漏碼，請核對重錄取代的碼數，避免後面錯位。</p><p>線框、X 光感、分層可切換 PD／AL，以毫米區間著色，僅為量測分布示意。紅圈表示出血，× 表示缺牙。點牙位核對數值。</p><p>瀏覽器語音可能送至雲端。離線數字模式首次需連線載入約 50 MB，僅支援逐碼念 0–9，請分外側、內側錄音。口令及 10 以上數值請手填。若瀏覽器清除快取，需重新連線載入。</p><p>連按「範例演示」和「確認寫入」，逐步體驗缺牙、外側、繞回、內側與補註。每次只處理目前象限。</p><p>先說「一四、一八缺牙」。每點先 PD 後 AL，每面三組。可分批說「三四 三四 五六」。10–19 請說「十、十一」或打 10/11。阿拉伯數字連寫預設逐碼拆解，務必核對。</p><p>外側由門牙向後，完成後說「繞回」。內側反向回門牙。「重來」或「上一顆」清除最近一面，未滿三點則重填當面。可按復原。</p><p>麥克風也可以用空白鍵或能當鍵盤用的腳踏板控制，按「按鍵與提示音」可換鍵、試聽或關掉提示音。外側報完再按麥克風，會直接從內側開始。象限寫入後會自動換到下一個。出血只要點有出血的位點，再按「其餘未出血」補完已量的位點。</p><p>「三四出血」或「一六外側近心出血」。若數字剛好是目前象限的牙號，例如 Q1 的「一六出血」，會先問是牙號還是深度。打 1/6出血 則直接記為深度。表格 BOP 點一下記成 ● 出血，再點一下回到 ○ 未記。− 是未出血，之後才流血的話點一下就改成 ●。「其餘未出血」只補已量過的位點，最後一面量完未滿 10 秒會先等滿。點牙齒可改分級。例「一七動搖度二」「一六根叉一」。FI 暫開放大臼齒與 14、24。</p><p>Chrome / Edge 語音服務依裝置而異，請勿使用真實病患資料。</p>",
   );
 function paintStream() {
   const spans = live?.spans || [],
@@ -1462,6 +1530,7 @@ $("simulate").onclick = () => {
     voiceHint();
     review();
     play(doubt ? "count" : "end");
+    showDraft();
   };
   unlock();
   // The demo reads its own numbers, so the practice text would mislead.

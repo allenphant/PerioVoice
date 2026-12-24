@@ -159,6 +159,14 @@ export function parse(state, raw) {
         check(!f || fi(t), "此牙位未開放根叉紀錄");
         t[f ? "furcation" : "mobility"] = +m[3];
         log.push(m[1] + (f ? " FI " : " 動搖度 ") + m[3]);
+      } else if ((m = str.match(/^其[餘余]未出血/))) {
+        // Only sites that were measured. The rest stay unrecorded.
+        const rest = route(s)
+          .flatMap((t) => [...face(t, 0), ...face(t, 1)])
+          .filter((a) => a.pd != null && a.bop == null);
+        check(rest.length, "沒有已量測而未記出血的位點");
+        for (const a of rest) a.bop = false;
+        log.push("其餘 " + rest.length + " 點未出血");
       } else if (
         (m = str.match(/^(?:(\d\d)(外側|內側)(近心|正中|遠心))?(未)?出血/))
       ) {

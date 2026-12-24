@@ -1945,6 +1945,21 @@ button:focus-visible {
 body:has(#voice.live) #handsfree {
   display: none;
 }
+.right.spoken
+  > :is(
+    .privacy,
+    #handsfree,
+    #readingOn,
+    #replays,
+    .manual,
+    #quick,
+    #simulate
+  ) {
+  order: 1;
+}
+.right.spoken > .bottom {
+  order: 2;
+}
 #rest {
   min-height: 44px;
 }
