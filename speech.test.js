@@ -149,6 +149,65 @@ test("a start that throws is passed on", async () => {
   assert.deepEqual(calls, []);
 });
 
+test("holding passes on the last words, and listening goes on afresh", async () => {
+  setup(desktop);
+  const s = await web.start(on, quick);
+  runs[0].say("~三四");
+  const { onend } = runs[0];
+  runs[0].stop = () => {
+    runs[0].say("三四", "五六");
+    onend();
+  };
+  await s.hold();
+  assert.deepEqual(calls.at(-1), ["text", "三四 五六"]);
+  calls = [];
+  await wait(100);
+  assert.deepEqual(calls, [], "a held microphone reports nothing");
+  assert.equal(runs.length, 1);
+  s.release();
+  await wait(0);
+  assert.deepEqual(calls, [["resumed"]]);
+  runs[1].say("二三");
+  assert.deepEqual(calls.at(-1), ["text", "二三"]);
+  // Held between two phrases, and stopped while held.
+  runs[1].onend();
+  await s.hold();
+  await wait(20);
+  assert.equal(runs.length, 2);
+  s.stop();
+  assert.equal(ends().length, 1);
+  s.release();
+  assert.equal(runs.length, 2);
+});
+
+test("holding ends even when the browser sends no end event", async () => {
+  setup(desktop);
+  const s = await web.start(on, quick);
+  runs[0].stuck = true;
+  await s.hold();
+  s.release();
+  assert.equal(runs.length, 2);
+  s.stop();
+});
+
+test("long silence is allowed after 暫停", async () => {
+  setup(desktop);
+  let resting = true;
+  const s = await web.start({ ...on, resting: () => resting }, quick);
+  for (let i = 0; i < 6; i++) {
+    runs.at(-1).onend();
+    await wait(8);
+  }
+  assert.equal(ends().length, 0);
+  resting = false;
+  for (let i = 0; i < 3 && !ends().length; i++) {
+    runs.at(-1).onend();
+    await wait(8);
+  }
+  assert.equal(ends()[0][0], "broken");
+  s.stop();
+});
+
 // The offline engine with a fake recognizer, microphone and audio context.
 async function local(options) {
   const track = { stop() {}, muted: false };
@@ -286,4 +345,25 @@ test("offline speech that is stopped does not report a break", async () => {
   e.track.onended();
   await wait(40);
   assert.deepEqual(e.done, [undefined]);
+});
+
+test("offline speech that is held hears nothing and starts afresh", async () => {
+  const e = await local({ silence: 30, grace: 20 });
+  e.speak();
+  await e.session.hold();
+  assert.equal(e.text, "三四");
+  e.text = null;
+  e.speak();
+  e.session.mark();
+  await wait(50);
+  assert.equal(e.text, null);
+  assert.deepEqual(e.done, [], "silence is no break while held");
+  e.session.release();
+  e.speak();
+  assert.equal(e.text, "三四", "without the words from before");
+  // A recognizer that does not answer must not keep the microphone closed.
+  globalThis.recognizer.retrieveFinalResult = () => {};
+  await e.session.hold();
+  e.track.onended();
+  assert.equal(e.done.length, 1);
 });

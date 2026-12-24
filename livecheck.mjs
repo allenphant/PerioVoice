@@ -1,4 +1,5 @@
 import { chromium } from "playwright-core";
+import { screen, tools } from "./screen.mjs";
 import assert from "node:assert/strict";
 let b = await chromium.launch({
   executablePath: "/usr/bin/chromium",
@@ -42,12 +43,11 @@ try {
     ]) {
       await p.evaluate((v) => window.sr.emit(v), v);
       assert.equal(await p.innerText("#target strong"), n);
-      assert.equal(await p.innerText('[data-edit="0,0,2,0"]'), "5");
-      assert.ok(await p.isDisabled("#preview button"));
+      assert.equal(await p.innerText('[data-edit="11,0,2,0"]'), "5");
     }
     const bounds = await p.locator("#mic").boundingBox();
     assert.ok(bounds.y >= 0 && bounds.y + bounds.height < 844);
-    assert.ok((await p.locator("#magnify").boundingBox()).y >= 0);
+    assert.ok((await p.locator("#target").boundingBox()).y >= 0);
     await p.screenshot({ path: "/workspace/live" + width + ".png" });
     await p.click("#mic");
     await p.waitForSelector("#replays audio");
@@ -60,9 +60,11 @@ try {
     assert.equal(await p.inputValue("#words"), "334455343434");
     await p.click("#preview .solid");
     assert.equal(await p.innerText("#target strong"), "13");
+    await tools(p);
     await p.fill("#words", "334455");
     await p.click("#preview button:last-child");
     assert.equal(await p.innerText("#target strong"), "13");
+    await screen(p, "show");
     await p.click("[data-view=layers]");
     await p.uncheck("#roots");
     assert.equal(

@@ -1,4 +1,5 @@
 import { chromium } from "playwright-core";
+import { screen, tools } from "./screen.mjs";
 import assert from "node:assert/strict";
 const b = await chromium.launch({
   executablePath: "/usr/bin/chromium",
@@ -48,10 +49,12 @@ try {
     await p.locator('.panTooth[data-fdi="46"]').click();
     await p.click("#close");
     await p.click("#quadrants button:first-child");
+    await tools(p);
     await p.fill(
       "#words",
       "一四、一八缺牙 三四三四五六出血 四五三三三四 二三四五六七出血 三四三四三四 六七四五三四",
     );
+    await screen(p, "show");
     assert.equal(await p.locator(".zoomTooth").getAttribute("data-fdi"), "16");
     assert.equal(await p.locator(".panTooth .absent").count(), 2);
     assert.equal(await p.innerText("#target strong"), "17");
@@ -69,10 +72,14 @@ try {
           .screenshot({ path: "/workspace/" + v + width + ".png" });
     }
     await click("radio");
+    await screen(p, "read");
     await p.click("#preview .solid");
+    await screen(p, "show");
     await click("pano");
     await p.click("#quadrants button:last-child");
+    await tools(p);
     await p.fill("#words", "42、43、44、45、46、47、48缺牙 342345繞回 657889");
+    await screen(p, "show");
     assert.equal(await p.locator(".zoomTooth").getAttribute("data-fdi"), "41");
     assert.match(
       await p.locator(".siteRow").last().innerText(),

@@ -1,0 +1,173 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { arrange, init, parse, setReport } from "./engine.js";
+import {
+  cancelQuestion,
+  nextPlace,
+  orders,
+  sideDone,
+  signature,
+  spoken,
+  summary,
+  unsaid,
+} from "./talk.js";
+
+const face = "34 34 34 下一顆 ",
+  side = face.repeat(8);
+const read = (text, state = init(1)) => parse(state, text);
+const sum = (text, state = init(1), look) =>
+  summary(state, read(text, state), "右上", look);
+const after = (text) => {
+  try {
+    return read(text);
+  } catch (e) {
+    return e.prefix;
+  }
+};
+
+test("nothing between 暫停 and 繼續 belongs to the chart", () => {
+  const all = (text, asked) => orders(text, asked);
+  assert.deepEqual(all("三四 五六"), {
+    text: "三四 五六",
+    resting: false,
+    order: null,
+    after: "",
+  });
+  assert.deepEqual(
+    [all("三四 暫停 五六 會痛嗎").text, all("三四 暫停 五六").resting],
+    ["三四", true],
+  );
+  // Neither do answers to the app count meanwhile.
+  assert.deepEqual(all("三四 暫停 確認 取消"), {
+    text: "三四",
+    resting: true,
+    order: null,
+    after: "",
+  });
+  assert.equal(all("三四 暫停 五六 繼續 三九").text, "三四 三九");
+  assert.equal(all("三四暫停五六繼續三九").text, "三四 三九");
+  assert.equal(all("三四 暫停 我們繼續 三九").text, "三四 三九");
+  assert.equal(all("三四 先暫停一下 五六").text, "三四 先");
+  assert.equal(all("暂停 五六 继续 三九").text, "三九");
+  // Talk to the patient does not end the pause.
+  assert.ok(all("暫停 你繼續張開嘴巴").resting);
+  assert.ok(all("暫停 等一下再繼續喝水").resting);
+  assert.ok(!all("三四 不要暫停").resting);
+});
+
+test("an answer has to stand alone or behind numbers", () => {
+  const order = (text, asked) => orders(text, asked).order;
+  for (const text of [
+    "確認",
+    "三四 確認",
+    "三四確認",
+    "好 確認",
+    "確認寫入",
+    "确认",
+  ])
+    assert.equal(order(text), "confirm", text);
+  for (const text of ["取消", "三四取消", "確認取消", "遠心出血取消"])
+    assert.equal(order(text), "cancel", text);
+  for (const text of [
+    "我們再確認一下",
+    "你確認過嗎",
+    "確認一下",
+    "不確認",
+    "取消預約",
+    "要不要取消",
+  ])
+    assert.equal(order(text), null, text);
+  // 繼續 answers an open question and means nothing otherwise.
+  assert.equal(order("繼續"), null);
+  assert.equal(orders("繼續 三四").text, "三四");
+  assert.equal(order("繼續", true), "continue");
+  assert.deepEqual(orders("五六 確認 三四三四"), {
+    text: "五六",
+    resting: false,
+    order: "confirm",
+    after: "三四三四",
+  });
+  assert.equal(orders("確認三四三四").after, "三四三四");
+});
+
+test("the end of a side is noticed once nothing is missing", () => {
+  assert.ok(!sideDone(null));
+  assert.ok(!sideDone(after(face.repeat(7))));
+  assert.ok(!sideDone(after(face.repeat(7) + "34 34")));
+  assert.ok(sideDone(after(side)));
+  assert.ok(sideDone(after(side + "繞回")), "繞回 alone starts nothing");
+  assert.ok(!sideDone(after(side + "繞回 34")));
+  assert.ok(sideDone(after(side + "繞回 " + side)));
+  // Only remarks were made.
+  assert.ok(!sideDone(read("16外側近心出血", read(side).s)));
+  assert.equal(signature(read(side)), signature(read(side + "繞回")));
+  assert.notEqual(signature(read(side)), signature(read(side + "遠心出血")));
+});
+
+test("the summary counts teeth, bleeding and places to look at", () => {
+  assert.equal(sum(side), "右上外側 8 顆，沒有報出血。");
+  assert.equal(
+    sum("18缺牙 " + "34 34 34出血 ".repeat(2) + face.repeat(5)),
+    "右上外側 7 顆，出血 兩 點。缺牙，一八。",
+  );
+  assert.equal(
+    sum("34 39 34 " + face.repeat(7)),
+    "右上外側 8 顆，沒有報出血。1 處要看，一一。",
+  );
+  assert.equal(
+    sum(side, init(1), ["12-0", "13-0", "14-0", "15-0"]),
+    "右上外側 8 顆，沒有報出血。4 處要看，一二、一三、一四這幾顆。",
+  );
+  assert.equal(
+    sum(face.repeat(6)),
+    "右上外側 6 顆，沒有報出血，還有 兩 顆沒報完。",
+  );
+  // Both sides in one draft.
+  assert.equal(
+    sum(side + "都出血 繞回 " + side),
+    "右上外側 8 顆，出血 3 點。右上內側 8 顆，沒有報出血。",
+  );
+  // The side counts, not only this recording.
+  assert.equal(
+    sum(face.repeat(4), read("34 34 34出血 " + face.repeat(3)).s),
+    "右上外側 8 顆，出血 1 點。",
+  );
+});
+
+test("the summary names what is stored outside that side", () => {
+  const outer = read(side).s;
+  assert.equal(
+    sum("繞回 " + side + "16外側近心出血 17動搖度二", outer),
+    "右上內側 8 顆，沒有報出血。動搖度或根叉，一七。另外補了出血 1 點。",
+  );
+  assert.equal(sum("17動搖度二 16根叉一", outer), "動搖度或根叉，一六、一七。");
+  assert.equal(sum("11外側遠心改4/4", outer), "另外改了 1 點深度。");
+  assert.equal(
+    sum("嘴巴再張大一點 " + side),
+    "右上外側 8 顆，沒有報出血。1 句話沒有記。",
+  );
+});
+
+test("a route through the mouth names the jaw", () => {
+  const [mouth] = arrange(setReport([1, 2, 3, 4].map(init), "pd"), "arch");
+  const draft = read("323 ".repeat(16), mouth);
+  assert.ok(sideDone(draft));
+  assert.equal(summary(mouth, draft, "全口"), "上顎外側 16 顆，沒有報出血。");
+});
+
+test("reminders that the summary leaves out are known", () => {
+  assert.ok(!unsaid(read(side)));
+  assert.ok(!unsaid(read("12缺牙 " + face.repeat(7))));
+  assert.ok(unsaid(read("16外側近心出血")), "bleeding without a depth");
+});
+
+test("tooth numbers are said digit by digit", () => {
+  assert.equal(
+    spoken("停在 14 外側，「下一顆」待確認"),
+    "停在 一四 外側， 下一顆 待確認",
+  );
+  assert.equal(spoken("PD 有 11"), "PD 有 11");
+  assert.equal(nextPlace(init(1)), "從一一外側");
+  assert.equal(nextPlace(read(side).s), "外側報完了");
+  assert.match(cancelQuestion(read(face + face)), /報的 兩 面嗎？再說一次取消/);
+});

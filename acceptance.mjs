@@ -1,4 +1,5 @@
 import { chromium } from "playwright-core";
+import { screen, tools } from "./screen.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 const browser = await chromium.launch({
@@ -18,21 +19,26 @@ try {
     errors.push(e.message);
   });
   await p.goto("http://localhost:3000/");
-  await p.waitForSelector("#manage");
+  await p.waitForSelector("#modes");
   await p.screenshot({ path: "/workspace/entry-mobile.png" });
   const click = (id) => p.click("#" + id);
   const cmd = async (raw) => {
+    await tools(p);
     await p.fill("#words", raw);
     await click("preview .solid");
   };
-  await click("toVoice");
+  await tools(p);
   await p.fill("#words", "20/21");
   assert.equal(await p.locator("#preview .solid").count(), 0);
   await cmd("14、18缺牙 三四出血 10/11 45");
+  await tools(p);
   await p.fill("#words", "34");
-  for (let i = 0; i < 5; i++) await p.click("#quadrants button:last-child");
+  // A pending draft hides the quadrants on phones and blocks the table.
+  await screen(p, "check");
+  await p.click("#grid [data-edit]");
   assert.equal(await p.locator("#pending").count(), 1);
   assert.match(await p.innerText(".chosen"), /Q1/);
+  await screen(p, "read");
   await click("preview button:last-child");
   await p.reload();
   await click("resume");
@@ -63,12 +69,14 @@ try {
   assert.equal(data[6].mobility, 2);
   assert.equal(data.length, 32);
   assert.equal((await get("std"))[0].measurements.buccal[0].bop, undefined);
+  await screen(p, "check");
   await click("manage");
   await click("resetChart");
   await click("erase");
   await p.reload();
   assert.equal(await p.locator("#resume").count(), 0);
   await cmd("34");
+  await screen(p, "check");
   await click("manage");
   await click("importFile");
   const upload = (a) =>
@@ -83,6 +91,7 @@ try {
   await upload(data);
   await click("acceptFile");
   assert.deepEqual(await get("full"), data);
+  await screen(p, "show");
   await click("present");
   await click("cut");
   await click("playProbe");
