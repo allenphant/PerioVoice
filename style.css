@@ -1944,3 +1944,28 @@ body:has(#voice.live) #readingOn {
     display: none;
   }
 }
+/* Mobility and furcation grades */
+.gradeField {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 10px;
+  font-weight: 600;
+}
+.gradeField select {
+  width: 100%;
+  font-weight: 400;
+}
+#modal ul {
+  margin: 4px 0 14px;
+  padding-left: 20px;
+}
+#grid th small {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+}
+#grid .unsure {
+  color: #8f3f0a;
+  background: #ffedd6;
+  font-weight: 700;
+}

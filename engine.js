@@ -1,3 +1,4 @@
+import { allows, defaults, kinds, labels, scaleOf } from "./scales.js";
 export const sides = ["buccal", "lingual"],
   sites = ["mesial", "mid", "distal"];
 export function init(q) {
@@ -9,8 +10,10 @@ export function init(q) {
       quadrant: q,
       tooth: 10 * q + i + 1,
       is_missing: false,
-      mobility: 0,
-      furcation: 0,
+      mobility: null,
+      mobility_scale: defaults.mobility,
+      furcation: null,
+      furcation_scale: defaults.furcation,
       measurements: Object.fromEntries(
         sides.map((k, j) => [
           k,
@@ -43,6 +46,29 @@ export const face = (t, j) => t.measurements[sides[j]];
 export const fi = (t) => t.tooth % 10 >= 6 || [14, 24].includes(t.tooth);
 function check(ok, msg) {
   if (!ok) throw Error(msg);
+}
+export function setGrade(t, kind, value) {
+  t[kind] = value;
+  // An old file's 0 stops being in doubt once someone records a grade.
+  const left = t.unsure?.filter((k) => k !== kind);
+  if (left?.length) t.unsure = left;
+  else delete t.unsure;
+}
+// Present teeth that still have no grade. Furcation only counts where it applies.
+export const ungraded = (s, kind) =>
+  route(s).filter((t) => t[kind] === null && (kind === "mobility" || fi(t)));
+export function restNormal(s, kind) {
+  for (const t of ungraded(s, kind)) setGrade(t, kind, 0);
+  return s;
+}
+// Empty the tooth but keep the scales the rest of the chart uses.
+export function clearTooth(s, i, missing) {
+  const { mobility_scale, furcation_scale } = s.teeth[i];
+  s.teeth[i] = Object.assign(init(s.q).teeth[i], {
+    mobility_scale,
+    furcation_scale,
+    is_missing: missing,
+  });
 }
 // Fullwidth digits mark values typed as PD/AL with a slash, one character each.
 const full = (str) =>
@@ -144,21 +170,31 @@ export function parse(state, raw) {
         for (let n of m[1].match(/../g)) {
           const t = tooth(n);
           check(
-            !t.mobility &&
-              !t.furcation &&
+            kinds.every((kind) => t[kind] === null) &&
               ![...face(t, 0), ...face(t, 1)].some((a) => a.bop != null),
             n + " 已有檢查資料，請先核對缺牙狀態。",
           );
           t.is_missing = true;
           log.push(n + " 缺牙");
         }
-      } else if ((m = str.match(/^([1-4][1-8])([MF])([0-9])/))) {
-        let t = present(m[1]),
-          f = m[2] === "F";
-        check(+m[3] <= 3, "分級限 0–3");
-        check(!f || fi(t), "此牙位未開放根叉紀錄");
-        t[f ? "furcation" : "mobility"] = +m[3];
-        log.push(m[1] + (f ? " FI " : " 動搖度 ") + m[3]);
+      } else if ((m = str.match(/^([1-4][1-8])([MF])([0-9d①-⑩])/))) {
+        const t = present(m[1]),
+          kind = m[2] === "F" ? "furcation" : "mobility",
+          scale = scaleOf(kind, t[kind + "_scale"]),
+          grade = m[3] === "d" ? "D" : value(m[3]);
+        check(kind === "mobility" || fi(t), "此牙位未開放根叉紀錄");
+        check(
+          allows(kind, t[kind + "_scale"], grade),
+          labels[kind] +
+            "目前用「" +
+            scale.name +
+            "」，只能記 " +
+            scale.grades[0][0] +
+            " 到 " +
+            scale.grades.at(-1)[0],
+        );
+        setGrade(t, kind, grade);
+        log.push(m[1] + " " + labels[kind] + " " + grade + (scale.unit ?? ""));
       } else if (
         (m = str.match(/^(?:(\d\d)(外側|內側)(近心|正中|遠心))?(未)?出血/))
       ) {
@@ -264,7 +300,7 @@ export function parse(state, raw) {
 // Turn normalized text back into commands, keeping slashes that settle a depth.
 function spell(marked) {
   return half(
-    marked.replace(/[MF][0-9０-９]|[0-9０-９①-⑩]{2}/g, (m) =>
+    marked.replace(/[MF][0-9d０-９①-⑩]|[0-9０-９①-⑩]{2}/g, (m) =>
       /^[０-９①-⑩]{2}$/.test(m) && /[０-９]/.test(m)
         ? " " +
           [...m]

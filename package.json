@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node --test engine.test.js offline.test.js sw.test.js",
+    "test": "node --test engine.test.js grades.test.js offline.test.js sw.test.js",
     "build": "vite build && node bundle.mjs",
     "pages": "npm run build && node pages.mjs",
     "dev": "vite"

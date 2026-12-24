@@ -30,7 +30,27 @@ import {
   Table2,
 } from "lucide";
 import { model } from "./model.js";
-import { init, parse, face, fi, cursor, route } from "./engine.js";
+import {
+  init,
+  parse,
+  face,
+  fi,
+  cursor,
+  route,
+  setGrade,
+  clearTooth,
+} from "./engine.js";
+import { kinds } from "./scales.js";
+import {
+  preferred,
+  fresh,
+  gradeHeading,
+  gradeText,
+  gradeFields,
+  doubts,
+  scaleDialog,
+  restDialog,
+} from "./grades.js";
 createIcons({
   icons: {
     Box,
@@ -52,7 +72,7 @@ const $ = (id) => document.getElementById(id),
   input = $("words"),
   modal = $("modal"),
   preview = $("preview");
-let all = [1, 2, 3, 4].map(init),
+let all = fresh(),
   q = 1,
   undo = [],
   draft,
@@ -170,7 +190,7 @@ function detail(t) {
       "</h2>" +
       (t.is_missing
         ? "已標記缺牙"
-        : '<p>動搖度 <select id="mob"></select>　根叉 FI <select id="fi"></select></p><button class="solid" id="save">儲存分級</button>') +
+        : '<div id="grades"></div><button class="solid" id="save">儲存分級</button>') +
       (state().phase === 0
         ? '<button id="missing">' +
           (t.is_missing ? "恢復牙位" : "標記缺牙") +
@@ -216,29 +236,16 @@ function detail(t) {
   }
   if ($("missing"))
     $("missing").onclick = () =>
-      change((s) => {
-        let a = s.teeth[(n % 10) - 1];
-        s.teeth[(n % 10) - 1] = init(q).teeth[(n % 10) - 1];
-        s.teeth[(n % 10) - 1].is_missing = !a.is_missing;
-      });
+      change((s) => clearTooth(s, (n % 10) - 1, !t.is_missing));
   if (t.is_missing) return;
-  for (let [id, v] of [
-    ["mob", t.mobility],
-    ["fi", t.furcation],
-  ]) {
-    $(id).innerHTML = [0, 1, 2, 3]
-      .map((x) => "<option>" + x + "</option>")
-      .join("");
-    $(id).value = v;
-  }
-  $("fi").disabled = !fi(t);
-  $("save").onclick = () =>
-    change((s) =>
-      Object.assign(s.teeth[(n % 10) - 1], {
-        mobility: +$("mob").value,
-        furcation: +$("fi").value,
-      }),
-    );
+  const picked = gradeFields($("grades"), t);
+  $("save").onclick = () => {
+    const grades = picked();
+    change((s) => {
+      for (const [kind, grade] of Object.entries(grades))
+        setGrade(s.teeth[(n % 10) - 1], kind, grade);
+    });
+  };
 }
 function edit(i, j, p, bop) {
   let t = state().teeth[i],
@@ -460,10 +467,8 @@ function render() {
       $("save").onclick = () =>
         change((a) =>
           opts.forEach((b, i) => {
-            if (b.classList.contains("solid")) {
-              a.teeth[i] = init(q).teeth[i];
-              a.teeth[i].is_missing = true;
-            } else a.teeth[i].is_missing = false;
+            if (b.classList.contains("solid")) clearTooth(a, i, true);
+            else a.teeth[i].is_missing = false;
           }),
         );
     };
@@ -532,17 +537,17 @@ function render() {
         ) +
         "</tr>";
   }
-  for (let k of ["mobility", "furcation"])
+  for (let k of kinds)
     html +=
       '<tr><th colspan="2">' +
-      (k === "mobility" ? "動搖度" : "根叉 FI") +
+      gradeHeading(s, k) +
       "</th>" +
       cols(
         (t, i) =>
           '<td colspan="3"><button data-i="' +
           (i + 1) +
-          '">' +
-          (t.is_missing || (k === "furcation" && !fi(t)) ? "—" : t[k]) +
+          '"' +
+          gradeText(t, k) +
           "</button></td>",
       ) +
       "</tr>";
@@ -700,6 +705,7 @@ $("undo").onclick = () => {
     if (!a) return;
     q = a.q;
     all[q - 1] = a.s;
+    if (a.all) all = a.all;
     clear();
     render();
   }
@@ -955,6 +961,23 @@ $("mic").onclick = () => {
     r.onend();
   }
 };
+// Changing the scale touches every quadrant, so its undo step keeps them all.
+$("scales").onclick = () => {
+  if (idle())
+    scaleDialog(dialog, all, (next) => {
+      undo.push({ q, s: state(), all });
+      all = next;
+      modal.close();
+      clear();
+    });
+};
+$("rest").onclick = () => {
+  if (idle())
+    restDialog(dialog, state(), (s) => {
+      modal.close();
+      commit(s);
+    });
+};
 $("export").onclick = () => {
   if (!idle()) return;
   dialog(
@@ -989,7 +1012,7 @@ $("export").onclick = () => {
 };
 $("help").onclick = () =>
   dialog(
-    "<h2>操作指南 · SOP v3.0</h2><p>確認寫入後，按「患者展示」以唯讀方式查看已量測的牙面。每顆牙先顯示探診深度最深的已測點，點其他格即可切換。選「牙根透視」看牙根，點同一按鈕可回正。點雲由牙面等高線上的點組成。象限判讀表顯示 PD 數字、獨立 BOP 與 AL 藍線。AL 向下遞增，缺測處斷線。可左右滑動並切換內外側，PD 門檻同步調整全口展開的 PD 彩點及判讀表，僅供視覺提示。M、FI 是單牙級別。全口展開依 FDI 排列上下顎，報數時放大最近一顆。內外側數字都以近心、正中、遠心顯示。<br/>「試看逐牙報數」模擬逐點即時更新。停止後點草稿上的牙位可回放與重錄，錄音在確認、取消或重整時清除。回放依辨識回傳時間粗估。若漏碼，請核對重錄取代的碼數，避免後面錯位。</p><p>線框、X 光感、分層可切換 PD／AL，以毫米區間著色，僅為量測分布示意。紅圈表示出血，× 表示缺牙。點牙位核對數值。</p><p>瀏覽器語音可能送至雲端。離線數字模式首次需連線載入約 50 MB，僅支援逐碼念 0–9，請分外側、內側錄音。口令及 10 以上數值請手填。若瀏覽器清除快取，需重新連線載入。</p><p>連按「範例演示」和「確認寫入」，逐步體驗缺牙、外側、繞回、內側與補註。每次只處理目前象限。</p><p>先說「一四、一八缺牙」。每點先 PD 後 AL，每面三組。可分批說「三四 三四 五六」。10–19 請說「十、十一」或打 10/11。阿拉伯數字連寫預設逐碼拆解，務必核對。</p><p>外側由門牙向後，完成後說「繞回」。內側反向回門牙。「重來」或「上一顆」清除最近一面，未滿三點則重填當面。可按復原。</p><p>「三四出血」或「一六外側近心出血」。若數字剛好是目前象限的牙號，例如 Q1 的「一六出血」，會先問是牙號還是深度。打 1/6出血 則直接記為深度。表格 BOP 點選循環 ○ 未記、● 出血、− 未出血。點牙齒可改分級。例「一七動搖度二」「一六根叉一」。FI 暫開放大臼齒與 14、24。</p><p>Chrome / Edge 語音服務依裝置而異，請勿使用真實病患資料。</p>",
+    "<h2>操作指南 · SOP v3.0</h2><p>確認寫入後，按「患者展示」以唯讀方式查看已量測的牙面。每顆牙先顯示探診深度最深的已測點，點其他格即可切換。選「牙根透視」看牙根，點同一按鈕可回正。點雲由牙面等高線上的點組成。象限判讀表顯示 PD 數字、獨立 BOP 與 AL 藍線。AL 向下遞增，缺測處斷線。可左右滑動並切換內外側，PD 門檻同步調整全口展開的 PD 彩點及判讀表，僅供視覺提示。M、FI 是單牙級別，紀錄表的「分級標準」寫出每一級的意思，也可以換標準。沒檢查的動搖度和根叉是「未記」，0 代表檢查過而且正常，都檢查完可按「其餘正常」一次補上。全口展開依 FDI 排列上下顎，報數時放大最近一顆。內外側數字都以近心、正中、遠心顯示。<br/>「試看逐牙報數」模擬逐點即時更新。停止後點草稿上的牙位可回放與重錄，錄音在確認、取消或重整時清除。回放依辨識回傳時間粗估。若漏碼，請核對重錄取代的碼數，避免後面錯位。</p><p>線框、X 光感、分層可切換 PD／AL，以毫米區間著色，僅為量測分布示意。紅圈表示出血，× 表示缺牙。點牙位核對數值。</p><p>瀏覽器語音可能送至雲端。離線數字模式首次需連線載入約 50 MB，僅支援逐碼念 0–9，請分外側、內側錄音。口令及 10 以上數值請手填。若瀏覽器清除快取，需重新連線載入。</p><p>連按「範例演示」和「確認寫入」，逐步體驗缺牙、外側、繞回、內側與補註。每次只處理目前象限。</p><p>先說「一四、一八缺牙」。每點先 PD 後 AL，每面三組。可分批說「三四 三四 五六」。10–19 請說「十、十一」或打 10/11。阿拉伯數字連寫預設逐碼拆解，務必核對。</p><p>外側由門牙向後，完成後說「繞回」。內側反向回門牙。「重來」或「上一顆」清除最近一面，未滿三點則重填當面。可按復原。</p><p>「三四出血」或「一六外側近心出血」。若數字剛好是目前象限的牙號，例如 Q1 的「一六出血」，會先問是牙號還是深度。打 1/6出血 則直接記為深度。表格 BOP 點選循環 ○ 未記、● 出血、− 未出血。點牙齒可改分級。例「一七動搖度二」「一六根叉一」。FI 暫開放大臼齒與 14、24。</p><p>Chrome / Edge 語音服務依裝置而異，請勿使用真實病患資料。</p>",
   );
 function paintStream() {
   const spans = live?.spans || [],
@@ -1233,11 +1256,10 @@ let canSave =
   entry !== "sample" && entry !== "patient" && location.protocol !== "file:";
 let savedCopy = "",
   hintTimer;
-const blank = JSON.stringify(rows([1, 2, 3, 4].map(init)));
 function syncTab() {
   if (!canSave) return;
   const data = rows(all);
-  const empty = JSON.stringify(data) === blank;
+  const empty = JSON.stringify(data) === JSON.stringify(rows(fresh()));
   const value = empty
     ? ""
     : JSON.stringify({ data, q, wrapped: all.map((s) => s.phase === 2) });
@@ -1289,7 +1311,7 @@ function fileDialog() {
       if (f.size > 500000) throw Error("檔案超過 500 KB。");
       const raw = await f.text();
       if (!picker.isConnected || picker.files[0] !== f) return;
-      const imported = readRecord(JSON.parse(raw));
+      const imported = readRecord(JSON.parse(raw), [], preferred());
       const a = overview(imported);
       $("candidate").innerHTML =
         "<p>已測 " +
@@ -1300,7 +1322,9 @@ function fileDialog() {
         a.missing +
         " 顆，BOP 已記 " +
         a.checked +
-        ' 點。</p><p>匯入會取代這份紀錄與復原歷史。標準版未包含 BOP，匯入後會顯示未記。外側剛完成時請重新下達繞回。</p><button class="solid" id="acceptFile">確認取代並匯入</button>';
+        " 點。</p>" +
+        doubts(imported) +
+        '<p>匯入會取代這份紀錄與復原歷史。標準版未包含 BOP，匯入後會顯示未記。外側剛完成時請重新下達繞回。</p><button class="solid" id="acceptFile">確認取代並匯入</button>';
       $("acceptFile").onclick = () =>
         resetTo(imported, imported.find((s) => cursor(s))?.q ?? 1);
     } catch (e) {
@@ -1326,7 +1350,7 @@ function manage() {
     dialog(
       '<h2>清空本分頁的紀錄？</h2><p>所有象限、暫存與復原歷史將一併清除。需要保留請先匯出完整版。</p><button id="erase" class="danger">確認清空</button>',
     );
-    $("erase").onclick = () => resetTo([1, 2, 3, 4].map(init), 1);
+    $("erase").onclick = () => resetTo(fresh(), 1);
   };
 }
 function initTab() {
@@ -1343,7 +1367,7 @@ function initTab() {
     savedCopy = sessionStorage.getItem(scratchKey) || "";
     if (!savedCopy) return;
     const old = JSON.parse(savedCopy);
-    const restored = readRecord(old.data, old.wrapped);
+    const restored = readRecord(old.data, old.wrapped, preferred());
     const a = overview(restored);
     if (!Number.isInteger(old.q) || old.q < 1 || old.q > 4) throw Error();
     all = restored;

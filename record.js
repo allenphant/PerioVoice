@@ -1,4 +1,5 @@
-import { init, fi, route, face, cursor } from "./engine.js";
+import { init, fi, route, face, cursor, ungraded } from "./engine.js";
+import { allows, kinds, labels, scales } from "./scales.js";
 export const rows = (all) => all.flatMap((s) => s.teeth);
 export function overview(all) {
   const teeth = all.flatMap(route);
@@ -21,11 +22,32 @@ function ensure(ok, message) {
 function valid(n, max) {
   return Number.isInteger(n) && n >= 0 && n <= max;
 }
+// The scale a file's grades were recorded on. An old file that has grades but no
+// stated scale gets null, so nobody mistakes one scale for another.
+function fileScale(data, kind, preferred) {
+  const key = kind + "_scale",
+    first = data[0]?.[key];
+  ensure(
+    data.every((t) => t?.[key] === first),
+    labels[kind] + "混用了不同的分級標準。",
+  );
+  if (first === undefined)
+    return data.some((t) => t?.[kind]) ? null : preferred;
+  ensure(
+    first === null || Object.hasOwn(scales[kind], first),
+    labels[kind] + "的分級標準無法辨識。",
+  );
+  return first;
+}
 // Rebuild history from the ordered sites, never trust a file-supplied cursor.
-export function readRecord(data, wrapped = []) {
+// preferred is the scale to go on with when an old file has no grades at all.
+export function readRecord(data, wrapped = [], preferred = {}) {
   ensure(
     Array.isArray(data) && data.length === 32,
     "請選擇包含 32 個 FDI 牙位的 PerioVoice JSON。",
+  );
+  const scale = Object.fromEntries(
+    kinds.map((kind) => [kind, fileScale(data, kind, preferred[kind])]),
   );
   const byId = new Map(data.map((t) => [t?.tooth, t]));
   return [1, 2, 3, 4].map((q) => {
@@ -37,15 +59,30 @@ export function readRecord(data, wrapped = []) {
         r && r.quadrant === q && typeof r.is_missing === "boolean",
         msg + " 的編號或缺牙狀態有誤。",
       );
-      ensure(
-        valid(r.mobility, 3) &&
-          valid(r.furcation, 3) &&
-          (fi(t) || !r.furcation),
-        msg + " 的分級不適用。",
-      );
       t.is_missing = r.is_missing;
-      t.mobility = r.mobility;
-      t.furcation = r.furcation;
+      for (const kind of kinds) {
+        const key = kind + "_scale",
+          old = !(key in r),
+          applies = !t.is_missing && (kind === "mobility" || fi(t));
+        let grade = r[kind],
+          unsure = !old && !!r.unsure?.includes?.(kind);
+        ensure(
+          grade === null ? !old : allows(kind, scale[kind], grade),
+          msg + " 的分級不適用。",
+        );
+        // Old files wrote 0 whether or not anyone had looked at the tooth.
+        if (old && grade === 0) {
+          grade = null;
+          unsure = true;
+        }
+        ensure(
+          applies || grade === null,
+          msg + (t.is_missing ? " 同時有缺牙與檢查資料。" : " 的分級不適用。"),
+        );
+        t[kind] = grade;
+        if (scale[kind] !== undefined) t[key] = scale[kind];
+        if (unsure && applies && grade === null) (t.unsure ??= []).push(kind);
+      }
       for (const [key, sites] of Object.entries(t.measurements)) {
         const values = r.measurements?.[key];
         ensure(
@@ -62,8 +99,7 @@ export function readRecord(data, wrapped = []) {
             msg + " 的位點或數值有誤。",
           );
           ensure(
-            !t.is_missing ||
-              (!t.mobility && !t.furcation && a.pd === null && a.bop == null),
+            !t.is_missing || (a.pd === null && a.bop == null),
             msg + " 同時有缺牙與檢查資料。",
           );
           Object.assign(site, { pd: a.pd, al: a.al, bop: a.bop ?? null });
@@ -119,5 +155,10 @@ export function audit(all) {
    })
    .join(
      "",
-   )}</div><p class="auditNote">${pending ? "還有 " + pending + " 個位點未量測，匯出時以 null 保留。" : "已無待測位點。"} 未記 BOP 不算陰性。</p>`;
+   )}</div><p class="auditNote">${pending ? "還有 " + pending + " 個位點未量測，匯出時以 null 保留。" : "已無待測位點。"} 未記 BOP 不算陰性。${kinds
+   .map((kind) => {
+     const n = all.flatMap((s) => ungraded(s, kind)).length;
+     return n ? labels[kind] + "還有 " + n + " 顆未記，匯出為 null。" : "";
+   })
+   .join("")}</p>`;
 }

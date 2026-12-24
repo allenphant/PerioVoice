@@ -1,4 +1,5 @@
-import { init, parse } from "./engine.js";
+import { init, parse, restNormal } from "./engine.js";
+import { kinds } from "./scales.js";
 import { recognizeClip } from "./offline.js";
 import neural from "./bench/neural/result.json";
 import synth from "./bench/result.json";
@@ -25,7 +26,7 @@ export function fullCase() {
           );
         })
         .join(" ");
-    return parse(
+    const s = parse(
       init(q),
       [
         missing + "缺牙",
@@ -35,6 +36,8 @@ export function fullCase() {
         q === 1 ? "16根叉一 17動搖度二" : "",
       ].join(" "),
     ).s;
+    // The made-up patient was fully examined, so the other teeth are normal.
+    return kinds.reduce(restNormal, s);
   });
 }
 function edits(a, b) {

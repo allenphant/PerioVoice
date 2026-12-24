@@ -1,3 +1,4 @@
+import { marks } from "./scales.js";
 // Chart order follows the patient's right-to-left arch, independent of dictation order.
 export function clinical(host, select, refresh) {
   let side = 0,
@@ -124,12 +125,7 @@ export function clinical(host, select, refresh) {
             pen = true;
             dots += '<circle cx="' + x + '" cy="' + y + '" r="2.6"/>';
           });
-          const notes = [
-            t.mobility ? "M" + t.mobility : "",
-            t.furcation ? "FI" + t.furcation : "",
-          ]
-            .filter(Boolean)
-            .join(" ");
+          const notes = marks(t).join(" ");
           return `<button class="cTooth ${t.tooth === n ? "cActive" : ""} ${t.is_missing ? "cAbsent" : ""}" data-tooth="${t.tooth}"><strong>${t.tooth} <small>${notes}</small></strong>${t.is_missing ? "<span>缺牙</span>" : row("bop") + row("pd") + row("al")}</button>`;
         })
         .join("") +
