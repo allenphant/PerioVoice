@@ -1,4 +1,5 @@
 import { chromium } from "playwright-core";
+import { tools } from "./screen.mjs";
 const b = await chromium.launch({
   executablePath: "/usr/bin/chromium",
   args: ["--no-sandbox", "--enable-unsafe-swiftshader"],
@@ -10,6 +11,7 @@ await p.goto("http://localhost:3000");
 await p.waitForTimeout(900);
 await p.screenshot({ path: "/tmp/page.png" });
 for (let i = 0; i < 5; i++) {
+  await tools(p);
   await p.click("#sample");
   console.log((await p.innerText("#preview")).slice(0, 70));
   await p.click("#preview .solid");

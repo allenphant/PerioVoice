@@ -69,7 +69,7 @@ export function lab() {
   panel.hidden = true;
   panel.insertAdjacentHTML(
     "afterend",
-    `<article class="lab">
+    `<article class="lab" data-for="read">
  <h2>全口測資 · 模擬案例</h2>
  <p>28 顆牙，14、28、38、48 缺牙。試點 16 查看出血和根叉，或按「患者展示」查看剖面。</p>
  <hr>

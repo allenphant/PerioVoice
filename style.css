@@ -155,11 +155,6 @@ footer {
   background: var(--teal);
   border-radius: 5px;
 }
-.panels {
-  display: grid;
-  grid-template-columns: 1.47fr 1fr;
-  gap: 20px;
-}
 article,
 dialog {
   background: white;
@@ -309,7 +304,7 @@ canvas {
   background: #8ddbd2;
   border-radius: 4px;
 }
-.wave:last-child {
+#mic + .wave {
   transform: scaleX(-1);
 }
 #mic {
@@ -331,9 +326,6 @@ canvas {
   min-width: 88px;
   min-height: 52px;
   font-weight: 700;
-}
-#nextFace:not([hidden]) + .wave {
-  display: none;
 }
 .live .wave div {
   animation: pulse 0.6s infinite alternate;
@@ -523,12 +515,6 @@ dialog p {
   flex-wrap: wrap;
 }
 @media (max-width: 930px) {
-  .panels {
-    grid-template-columns: 1fr;
-  }
-  .right {
-    grid-row: 1;
-  }
   #stage {
     min-height: 375px;
   }
@@ -582,9 +568,6 @@ dialog p {
 }
 [hidden] {
   display: none !important;
-}
-.panels {
-  align-items: start;
 }
 #stage {
   flex: none;
@@ -660,9 +643,6 @@ dialog p {
   padding: 3px;
 }
 @media (max-width: 930px) {
-  .right {
-    grid-row: auto;
-  }
   #stage {
     height: clamp(280px, 84vw, 390px);
     min-height: 0;
@@ -698,9 +678,6 @@ dialog p {
   }
   .legend {
     padding: 7px 12px;
-  }
-  .panels {
-    gap: 10px;
   }
   #target {
     margin: 8px 12px 0;
@@ -879,23 +856,6 @@ audio {
 }
 #views button {
   touch-action: manipulation;
-}
-@media (max-width: 930px) {
-  body:has(#voice.live) header,
-  body:has(#voice.live) .title,
-  body:has(#voice.live) #quick,
-  body:has(#voice.live) #simulate {
-    display: none;
-  }
-  #stream {
-    margin: 5px 8px 0;
-  }
-  #voice {
-    margin: 12px auto 6px;
-  }
-  #replays small {
-    font-size: 13px;
-  }
 }
 .profile {
   text-align: center;
@@ -1452,7 +1412,6 @@ audio {
   }
 }
 #clinical {
-  order: 5;
   background: #fff;
   color: #203c50;
   padding: 12px 16px 14px;
@@ -1664,9 +1623,6 @@ audio {
   .cLegend span:last-child {
     margin: 0;
   }
-  body:has(#voice.live) #clinical {
-    display: none;
-  }
 }
 .cRow button.cTooth {
   grid-template-columns: minmax(0, 1fr);
@@ -1716,9 +1672,6 @@ audio {
   font-size: 13px;
   color: #096d66;
   padding: 6px 10px;
-}
-#toVoice {
-  display: none;
 }
 .summaryBox {
   padding: 12px 15px;
@@ -1791,15 +1744,6 @@ button:focus-visible {
     padding: 7px;
     min-height: 35px;
   }
-  #toVoice {
-    display: flex;
-  }
-  body:has(#voice.live) #recordBar {
-    display: none;
-  }
-  .right {
-    scroll-margin-top: 12px;
-  }
   #modal {
     padding: 16px;
   }
@@ -1812,45 +1756,6 @@ button:focus-visible {
   }
 }
 @media (max-width: 930px) {
-  body:has(#voice.live)
-    .left
-    :is(.bar, #views, #scale, .legend, #clinical, #layers),
-  body:has(#voice.live)
-    .right
-    :is(.bottom, .manual, #preview, #replays, #info) {
-    display: none !important;
-  }
-  body:has(#voice.live) #stage:not(.expanded) {
-    height: clamp(150px, 30dvh, 265px);
-    min-height: 0;
-  }
-  body:has(#voice.live) .panHeader {
-    display: none;
-  }
-  body:has(#voice.live) #pan .panTooth .toothPic {
-    height: clamp(27px, 6dvh, 54px);
-  }
-  body:has(#voice.live) #pan .panTooth {
-    padding: 1px 0;
-  }
-  body:has(#voice.live) #pan {
-    gap: 5px;
-    padding: 6px;
-  }
-  body:has(#voice.live) #mic {
-    height: 64px;
-    width: 64px;
-  }
-  body:has(#voice.live) .chart,
-  body:has(#voice.live) footer {
-    display: none;
-  }
-  body:has(#voice.live) #stream {
-    min-height: 86px;
-  }
-  .right .manual #words {
-    min-width: 0;
-  }
   .chart #grid {
     max-height: 65dvh;
   }
@@ -1890,17 +1795,6 @@ button:focus-visible {
   #grid th[rowspan] {
     min-width: 38px;
     max-width: 38px;
-  }
-}
-/* The stop button has to stay in view while recording. Below this height, the
-   tooth picture gives way to the current value, which says the same. */
-@media (max-height: 860px) and (max-width: 930px) {
-  body:has(#voice.live) .panMouth,
-  body:has(#voice.live) .right .bar {
-    display: none;
-  }
-  body:has(#voice.live) .left:has(#stage:not(.expanded)) {
-    display: none;
   }
 }
 #voice.live #mic:after {
@@ -1969,26 +1863,6 @@ button:focus-visible {
   min-height: 44px;
   font-size: 14px;
 }
-body:has(#voice.live) #handsfree,
-body:has(#voice.live) #way {
-  display: none;
-}
-.right.spoken
-  > :is(
-    .privacy,
-    #handsfree,
-    #way,
-    #readingOn,
-    #replays,
-    .manual,
-    #quick,
-    #simulate
-  ) {
-  order: 1;
-}
-.right.spoken > .bottom {
-  order: 2;
-}
 #rest {
   min-height: 44px;
 }
@@ -2012,21 +1886,6 @@ body:has(#voice.live) #way {
   border: 0;
   background: #f1f8f8;
   color: #00736b;
-}
-body:has(#voice.live) #readingOn {
-  display: none;
-}
-@media (max-width: 930px) {
-  /* Give the text the space of the mouth overview, so the live digits and the
-     stop button stay on screen. */
-  body:has(#voice.live):has(#reading:not([hidden])) .panMouth {
-    display: none;
-  }
-}
-@media (max-height: 860px) and (max-width: 930px) {
-  body:has(#voice.live):has(#reading:not([hidden])) .left {
-    display: none;
-  }
 }
 /* Mobility and furcation grades */
 .gradeField {
@@ -2146,10 +2005,6 @@ dialog input {
   padding-bottom: 8px;
 }
 @media (max-width: 930px) {
-  #target {
-    flex-wrap: wrap;
-    gap: 4px 12px;
-  }
   #views button,
   #views #wire,
   #recordBar button,
@@ -2158,19 +2013,6 @@ dialog input {
   .bottom button,
   #grid td button {
     min-height: 44px;
-  }
-}
-/* On phones, the value just heard stands beside the tooth number. */
-@media (max-width: 930px) {
-  #target .got {
-    order: 1;
-  }
-  #target:has(.got) > div:not([class]) {
-    order: 2;
-    flex-basis: 100%;
-  }
-  #target:has(.got) > button {
-    order: 3;
   }
 }
 .aside {
@@ -2234,8 +2076,9 @@ dialog .way small {
 }
 /* The record bar and the dialogs about a whole record. */
 #saved {
-  flex: 1;
-  min-width: 0;
+  margin: 6px 4px 0;
+  color: #516e7e;
+  font-size: 13px;
 }
 #recordBar .danger {
   color: #aa3033;
@@ -2344,15 +2187,307 @@ dialog .keep select {
   #saved .wide {
     display: none;
   }
-  /* Whose record this is has to stay readable, so it gets a line of its own. */
-  #recordBar {
-    flex-wrap: wrap;
+}
+
+/* ---- Three screens: 報數, 核對, 說明 ---- */
+body[data-mode="read"] [data-for]:not([data-for="read"]),
+body[data-mode="check"] [data-for]:not([data-for="check"]),
+body[data-mode="show"] [data-for]:not([data-for="show"]) {
+  display: none !important;
+}
+#modes {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  padding: 4px;
+  background: #e3ebf0;
+  border-radius: 12px;
+}
+#modes button {
+  border: 0;
+  background: transparent;
+  font-size: 16px;
+  font-weight: 650;
+}
+#modes [aria-pressed="true"] {
+  background: white;
+  color: var(--teal);
+  box-shadow: 0 1px 5px #17364a20;
+}
+#quadrants {
+  margin: 8px 0;
+  background: transparent;
+  padding: 0;
+  gap: 4px;
+}
+#quadrants button {
+  flex: 1;
+  padding: 6px 4px;
+  background: #eff4f7;
+  font-size: 14px;
+}
+body[data-mode="read"] .title {
+  display: none;
+}
+#clinical {
+  border: 1px solid var(--line);
+  border-radius: 17px;
+}
+#recordBar {
+  margin: 0 0 8px;
+}
+#records {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+#records button {
+  flex: 1;
+}
+.chart {
+  margin-top: 12px;
+}
+
+/* 報數 fills the screen. The tooth and the microphone keep their places and only
+   the part between them scrolls, however much there is to show. */
+body[data-mode="read"]:not(:has(.right[hidden])) {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+}
+body[data-mode="read"]:not(:has(.right[hidden])) main {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 8px;
+}
+body[data-mode="read"]:not(:has(.right[hidden])) footer {
+  display: none;
+}
+.right {
+  flex: 1;
+  /* A very low window scrolls instead of squeezing everything. */
+  min-height: 300px;
+  width: 100%;
+  max-width: 820px;
+  margin: 0 auto;
+}
+#target,
+#base {
+  flex: none;
+}
+#target {
+  margin: 10px 14px 0;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+#target strong {
+  font-size: 64px;
+}
+#target > div:not([class]) {
+  flex: 1;
+  min-width: 0;
+}
+#target div b {
+  font-size: 17px;
+}
+#target .got {
+  order: 1;
+  flex: none;
+}
+#target .got b {
+  font-size: 46px;
+}
+#target:has(.got) > div:not([class]) {
+  order: 2;
+  flex-basis: 100%;
+}
+#target > button {
+  order: 3;
+}
+#target:not(:has(.got)) .sp {
+  display: none;
+}
+#between {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-bottom: 8px;
+}
+#base {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--line);
+  background: white;
+}
+#base #voice {
+  margin: 8px 0 10px;
+}
+#base .privacy {
+  margin: 0;
+}
+#speak {
+  font-size: 16px;
+}
+#hold {
+  min-width: 88px;
+  min-height: 52px;
+  font-size: 16px;
+  font-weight: 700;
+}
+#hold:not([hidden]) ~ .wave {
+  display: none;
+}
+#stream,
+#reading,
+#broken,
+#talk {
+  margin: 8px 14px 0;
+}
+#preview:not(:empty) {
+  max-height: none;
+  overflow: visible;
+  margin: 8px 14px 0;
+}
+/* The buttons that write or cancel stay just above the microphone. */
+#preview > .row {
+  bottom: -8px;
+  margin: 10px -12px -12px;
+  padding: 8px 12px;
+  border-radius: 0 0 10px 10px;
+  box-shadow: 0 -6px 8px #f3f8fa;
+}
+#preview > .row button {
+  min-height: 48px;
+}
+#talk {
+  padding: 12px 14px;
+  border: 2px solid var(--teal);
+  border-radius: 12px;
+  background: #effaf8;
+  color: #0b4a46;
+}
+#talk b {
+  font-size: 20px;
+  line-height: 1.5;
+}
+#talk .row {
+  margin-top: 8px;
+  flex-wrap: wrap;
+}
+#talk button {
+  flex: 1;
+  min-height: 52px;
+  font-size: 16px;
+}
+#talk button:first-child {
+  background: var(--teal);
+  color: white;
+  border: 0;
+}
+#more {
+  margin: 12px 14px 0;
+}
+#more summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  color: #00736b;
+  cursor: pointer;
+}
+#more summary:before {
+  content: "＋";
+  margin-right: 6px;
+}
+#more[open] summary:before {
+  content: "－";
+}
+#more > button,
+#more > label {
+  width: 100%;
+  margin: 0 0 8px;
+}
+#more #asr {
+  flex: 1;
+  max-width: none;
+  font-size: 15px;
+}
+#more .manual,
+#more #quick {
+  margin: 0 0 8px;
+}
+#more .bottom {
+  padding: 0;
+  border: 0;
+  flex-wrap: wrap;
+}
+/* While listening there is nothing on this screen but what was heard. */
+body:has(#voice.live) :is(#preview, #more, #info, #replays, #base .privacy) {
+  display: none;
+}
+@media (max-width: 930px) {
+  #base .wave {
+    display: none;
   }
-  #toVoice {
-    margin-left: auto;
+  /* A draft that waits for an answer needs the room, and the quadrant can not
+     change meanwhile. */
+  body[data-mode="read"]:has(#preview:not(:empty))
+    :is(header, #quadrants, .privacy) {
+    display: none;
   }
-  #saved {
-    order: 1;
-    flex-basis: 100%;
+  body[data-mode="read"]:has(#voice.live)
+    :is(header, #modes, #saved, #quadrants) {
+    display: none;
+  }
+  body:has(#voice.live) main {
+    padding-top: 6px;
+  }
+  main {
+    padding-top: 8px;
+  }
+  #target {
+    margin: 8px 8px 0;
+    padding: 8px 12px;
+  }
+  #target strong {
+    font-size: 56px;
+  }
+  #stream,
+  #reading,
+  #broken,
+  #talk,
+  #preview:not(:empty),
+  #more {
+    margin-left: 8px;
+    margin-right: 8px;
+  }
+  #base #mic {
+    width: 64px;
+    height: 64px;
+  }
+}
+/* A phone held sideways: the tooth and the microphone on the left. */
+@media (max-height: 480px) and (min-width: 560px) {
+  .right {
+    min-height: 0;
+    display: grid;
+    grid-template: 1fr auto / minmax(230px, 42%) 1fr;
+    max-width: none;
+  }
+  #target {
+    align-content: start;
+    overflow: auto;
+  }
+  #between {
+    grid-area: 1 / 2 / 3 / 3;
+  }
+  #base {
+    grid-area: 2 / 1;
+    border-top: 0;
   }
 }

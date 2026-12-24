@@ -39,6 +39,8 @@ export async function listen(
     finalText = "",
     suspects = [],
     pending = 0,
+    held = false,
+    emptied = null,
     marks = [],
     // Seconds of sound sent to the recognizer, when that was, and the end of each
     // block that it has not answered yet.
@@ -65,7 +67,7 @@ export async function listen(
   // means that the sound or the recognizer has stopped.
   function alive() {
     clearTimeout(watchdog);
-    if (!stopped)
+    if (!stopped && !held)
       watchdog = setTimeout(
         () => finish("離線語音沒有回應，已停止聆聽"),
         silence,
@@ -85,6 +87,7 @@ export async function listen(
     if (ctx.state !== "closed") disconnect();
     recognizer?.remove();
     done(error);
+    emptied?.();
   }
   try {
     await ctx.resume();
@@ -125,6 +128,7 @@ export async function listen(
       }
       update(all, suspects);
       if (stopped && pending === 0) finish();
+      else if (held && pending === 0) emptied?.();
     }
     recognizer.on("partialresult", (m) => result(m.result.partial));
     recognizer.on("result", (m) =>
@@ -173,6 +177,7 @@ export async function listen(
             recognizer.retrieveFinalResult();
             return;
           }
+          if (held) return;
           send(data.length);
           recognizer.acceptWaveformFloat(data, ctx.sampleRate);
         };
@@ -185,7 +190,7 @@ export async function listen(
     if (!node) {
       node = ctx.createScriptProcessor(4096, 1, 1);
       node.onaudioprocess = (e) => {
-        if (!stopped) {
+        if (!stopped && !held) {
           send(e.inputBuffer.length);
           recognizer.acceptWaveform(e.inputBuffer);
         }
@@ -198,8 +203,33 @@ export async function listen(
       // The same as saying 下一顆 now. It shows once the words before it are
       // settled, because only then their times are known.
       mark() {
-        if (!stopped)
+        if (!stopped && !held)
           marks.push(sent + (sentAt ? (performance.now() - sentAt) / 1000 : 0));
+      },
+      // The microphone stays open, but nothing it hears goes any further.
+      hold() {
+        if (stopped || ended || held) return Promise.resolve();
+        held = true;
+        clearTimeout(watchdog);
+        pending++;
+        blocks.push(sent);
+        return new Promise((resolve) => {
+          const limit = setTimeout(resolve, grace);
+          emptied = () => {
+            clearTimeout(limit);
+            resolve();
+          };
+          recognizer.retrieveFinalResult();
+        });
+      },
+      release() {
+        if (stopped || ended || !held) return;
+        held = false;
+        emptied = null;
+        finalText = "";
+        suspects = [];
+        marks = [];
+        alive();
       },
       stop() {
         if (stopped) return;

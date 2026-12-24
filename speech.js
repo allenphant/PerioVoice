@@ -3,8 +3,13 @@
 //   available()  can this browser use it
 //   ready()      can it start now, or must load() run first
 //   load()       fetch what it needs
-//   start(on)    begin, resolves to { stop(), mark() }. mark() is optional and
-//                stands for saying 下一顆 at that moment
+//   start(on)    begin, resolves to a session:
+//     stop()     finish, on.ended follows
+//     mark()     optional, stands for saying 下一顆 at that moment
+//     hold()     stop listening for a while, so that the app can speak. Resolves
+//                when everything said before has been passed to on.text
+//     release()  listen again. on.text then starts from an empty text, and
+//                on.resumed tells when
 //
 // The engine reports back through on:
 //   text(all, suspects)  everything heard since start(). suspects tell which
@@ -12,7 +17,8 @@
 //   ended(note)          finished because stop() was called
 //   broken(message)      stopped by itself and will not continue
 //   paused(planned)      stopped by itself, reconnecting. Speech now is lost
-//   resumed()            listening again after paused()
+//   resumed()            listening again after paused() or release()
+//   resting()            optional, true while long silence is expected
 //   capture(stream, owned)  optional, receives the microphone for playback
 // Exactly one of ended or broken is called, once.
 import { listen, loaded, prepare } from "./offline.js";
@@ -36,6 +42,11 @@ export const offline = {
         session.stop();
       },
       mark: session.mark,
+      hold: session.hold,
+      release() {
+        session.release();
+        on.resumed?.();
+      },
     };
   },
 };
@@ -69,6 +80,8 @@ export const web = {
       asked = false,
       over = false,
       waiting = false,
+      held = false,
+      emptied,
       silent = 0,
       r,
       timer;
@@ -78,6 +91,7 @@ export const web = {
       over = true;
       clearTimeout(timer);
       call();
+      emptied?.();
     }
     // WebKit is reported to go silent without an end event.
     function watch(run) {
@@ -108,18 +122,20 @@ export const web = {
           on.ended(loose ? "保留未定稿語音，請逐點核對" : undefined),
         );
       if (FATAL[error]) return finish(() => on.broken(FATAL[error]));
-      silent = heard ? 0 : silent + 1;
+      if (held) return emptied?.();
+      silent = heard || on.resting?.() ? 0 : silent + 1;
       if (silent >= limit)
         return finish(() => on.broken("一段時間沒有聽到聲音，已停止聆聽"));
       waiting = true;
       on.paused?.(phrases && heard);
-      timer = setTimeout(() => {
-        try {
-          open();
-        } catch {
-          finish(() => on.broken("瀏覽器語音無法重新啟動"));
-        }
-      }, retry);
+      timer = setTimeout(reopen, retry);
+    }
+    function reopen() {
+      try {
+        open();
+      } catch {
+        finish(() => on.broken("瀏覽器語音無法重新啟動"));
+      }
     }
     function open() {
       const run = (r = new (recognition())());
@@ -131,7 +147,7 @@ export const web = {
       run.onresult = (e) => {
         if (over || run !== r) return;
         listening();
-        if (!asked) watch(run);
+        if (!asked && !held) watch(run);
         const parts = Array.from(e.results).filter((x) =>
           x[0].transcript.trim(),
         );
@@ -169,6 +185,27 @@ export const web = {
         clearTimeout(timer);
         timer = setTimeout(() => ended(run, ""), closing);
         run.stop();
+      },
+      hold() {
+        if (asked || over || held) return Promise.resolve();
+        held = true;
+        clearTimeout(timer);
+        const run = r;
+        if (!run) return Promise.resolve();
+        return new Promise((resolve) => {
+          emptied = resolve;
+          timer = setTimeout(() => ended(run, ""), closing);
+          run.stop();
+        });
+      },
+      release() {
+        if (asked || over || !held) return;
+        held = false;
+        emptied = null;
+        past = now = "";
+        silent = 0;
+        waiting = true;
+        reopen();
       },
     };
   },
