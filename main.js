@@ -22,6 +22,7 @@ import { question } from "./ask.js";
 import { engines } from "./speech.js";
 import { TONES, isMuted, mute, play, unlock } from "./sound.js";
 import {
+  ENTER,
   SPACE,
   askText,
   keyName,
@@ -1303,6 +1304,7 @@ function stopListening() {
   pauses.forEach(clearTimeout);
   stopCapture();
   rec = null;
+  $("nextFace").hidden = true;
   endedAt = performance.now();
   mode.disabled = input.disabled = $("mic").disabled = false;
   recordingLayout(false);
@@ -1487,12 +1489,15 @@ async function begin() {
       stop() {
         button.disabled = true;
         say("正在處理剩餘語音…");
+        $("nextFace").hidden = true;
         session.stop();
       },
+      mark: session.mark,
     };
     if (cancelled) return rec.stop();
     button.disabled = false;
     startListening();
+    $("nextFace").hidden = !rec.mark;
     $("status").textContent = "● 聆聽中";
     say(
       engine.fewWords ? "離線報數中，再點一次停止" : "再次點擊停止，核對後寫入",
@@ -1505,13 +1510,26 @@ async function begin() {
 $("mic").onclick = () => (rec ? rec.stop() : begin());
 
 // One key does the whole round, so a foot pedal that sends a key is enough.
-let pedal = SPACE,
+// A second one stands in for 下一顆 when offline speech misses it.
+const storedKey = (name, fallback) => {
+  try {
+    const saved = JSON.parse(localStorage.getItem(name));
+    if (saved?.key) return saved;
+  } catch {}
+  return fallback;
+};
+let pedal = storedKey("perio.key", SPACE),
+  marker = storedKey("perio.next", ENTER),
   pressedAt = -1000,
+  markedAt = -1000,
   pointer = true;
-try {
-  const saved = JSON.parse(localStorage.getItem("perio.key"));
-  if (saved?.key) pedal = saved;
-} catch {}
+function markNext() {
+  const now = performance.now();
+  if (!rec?.mark || now - markedAt < 400) return;
+  markedAt = now;
+  rec.mark();
+}
+$("nextFace").onclick = markNext;
 const paintKey = () =>
   ($("handsfree").textContent =
     "按鍵與提示音（" +
@@ -1548,7 +1566,8 @@ addEventListener(
   "keydown",
   (e) => {
     if (e.key === "Tab") pointer = false;
-    if (!sameKey(pedal, e) || $("patient").open) return;
+    const marking = !!rec?.mark && sameKey(marker, e);
+    if (!(marking || sameKey(pedal, e)) || $("patient").open) return;
     const at = document.activeElement;
     // The same key still types in a field, and still presses a control that was
     // reached with Tab.
@@ -1560,6 +1579,7 @@ addEventListener(
     e.stopPropagation();
     swallow = true;
     if (e.repeat) return;
+    if (marking) return markNext();
     if (modal.open) return $("redo").disabled || $("redo").click();
     pedalPress();
   },
@@ -1570,7 +1590,8 @@ let swallow = false;
 addEventListener(
   "keyup",
   (e) => {
-    if (swallow && sameKey(pedal, e)) e.preventDefault();
+    if (swallow && (sameKey(pedal, e) || sameKey(marker, e)))
+      e.preventDefault();
     swallow = false;
   },
   true,
@@ -1578,11 +1599,16 @@ addEventListener(
 $("handsfree").onclick = () => {
   if (rec) return;
   dialog(
-    '<h2>按鍵與提示音</h2><p>一個鍵就能報完一個象限：按一下開始，再按一下停止。外側報完再按，會直接從內側開始。整個象限報完且沒有提醒時，再按一下就寫入，並標成「未核對」，有空時到「紀錄管理」看過。之後再按一下，會換到下一個象限開始。能當鍵盤用的腳踏板也可以。</p><div class="row"><b id="keyNow"></b><button id="learn">換一個鍵</button></div><p id="learnNote" role="status"></p><label><input type="checkbox" id="soundOn" /> 播放提示音</label><p>關掉後，語音中斷時還是會出聲。</p><div id="tones"></div>',
+    '<h2>按鍵與提示音</h2><p>一個鍵就能報完一個象限：按一下開始，再按一下停止。外側報完再按，會直接從內側開始。整個象限報完且沒有提醒時，再按一下就寫入，並標成「未核對」，有空時到「紀錄管理」看過。之後再按一下，會換到下一個象限開始。能當鍵盤用的腳踏板也可以。</p><div class="row"><b id="keyNow"></b><button id="learn">換一個鍵</button></div><p>離線語音沒聽到「下一顆」時，可以在報數中按第二個鍵，或點畫面上的「下一顆」，效果和用說的一樣。</p><div class="row"><b id="nextNow"></b><button id="learnNext">換第二個鍵</button></div><p id="learnNote" role="status"></p><label><input type="checkbox" id="soundOn" /> 播放提示音</label><p>關掉後，語音中斷時還是會出聲。</p><div id="tones"></div>',
   );
-  const show = () => ($("keyNow").textContent = "目前是 " + keyName(pedal));
+  const show = () => {
+    $("keyNow").textContent = "目前是 " + keyName(pedal);
+    $("nextNow").textContent = "「下一顆」是 " + keyName(marker);
+  };
   show();
-  $("learn").onclick = () => {
+  let quit;
+  const learnKey = (second) => {
+    quit?.();
     $("learnNote").textContent = "請踩踏板，或按一下要用的鍵";
     const learn = (e) => {
       if (!modal.open || !$("learn")) return stop();
@@ -1595,21 +1621,32 @@ $("handsfree").onclick = () => {
         capture: true,
         once: true,
       });
-      pedal = { key: e.key || e.code, code: e.code || "" };
+      if (sameKey(second ? pedal : marker, e)) {
+        $("learnNote").textContent = "兩個鍵不能一樣，請換一個";
+        return;
+      }
+      const key = { key: e.key || e.code, code: e.code || "" };
+      if (second) marker = key;
+      else pedal = key;
       try {
-        localStorage.setItem("perio.key", JSON.stringify(pedal));
+        localStorage.setItem(
+          second ? "perio.next" : "perio.key",
+          JSON.stringify(key),
+        );
       } catch {}
       stop();
       show();
       paintKey();
-      $("learnNote").textContent = "已改成 " + keyName(pedal);
+      $("learnNote").textContent = "已改成 " + keyName(key);
     };
-    const stop = () => {
+    const stop = (quit = () => {
       removeEventListener("keydown", learn, true);
       if ($("learnNote")) $("learnNote").textContent = "";
-    };
+    });
     addEventListener("keydown", learn, true);
   };
+  $("learn").onclick = () => learnKey(false);
+  $("learnNext").onclick = () => learnKey(true);
   $("soundOn").checked = !isMuted();
   $("soundOn").onchange = () => {
     mute(!$("soundOn").checked);

@@ -1,4 +1,4 @@
-import { digitCount, GRAMMAR, phrase, stretched } from "./digits.js";
+import { digitCount, GRAMMAR, phrase, place, stretched } from "./digits.js";
 
 const join = (a, b) => [a, b].filter(Boolean).join(" ");
 let model;
@@ -38,7 +38,20 @@ export async function listen(
     ended = false,
     finalText = "",
     suspects = [],
-    pending = 0;
+    pending = 0,
+    marks = [],
+    // Seconds of sound sent to the recognizer, when that was, and the end of each
+    // block that it has not answered yet.
+    sent = 0,
+    sentAt = 0,
+    blocks = [],
+    heardTo = 0;
+  function send(length) {
+    pending++;
+    sent += length / ctx.sampleRate;
+    sentAt = performance.now();
+    blocks.push(sent);
+  }
   function disconnect() {
     if (node) {
       node.onaudioprocess = null;
@@ -96,11 +109,15 @@ export async function listen(
     function result(text, words) {
       if (ended) return;
       pending--;
+      heardTo = blocks.shift() ?? Infinity;
       alive();
-      const all = join(
-        finalText,
-        phrase(text.split(/\s+/).filter(Boolean), !words),
-      );
+      let heard = text.split(/\s+/).filter(Boolean);
+      if (words) {
+        const placed = place(words, marks, heardTo, finalText);
+        heard = placed.words.map((w) => w.word);
+        marks = placed.ahead;
+      }
+      const all = join(finalText, phrase(heard, !words));
       if (words) {
         const before = digitCount(finalText);
         suspects = suspects.concat(stretched(words).map((i) => before + i));
@@ -156,7 +173,7 @@ export async function listen(
             recognizer.retrieveFinalResult();
             return;
           }
-          pending++;
+          send(data.length);
           recognizer.acceptWaveformFloat(data, ctx.sampleRate);
         };
       } catch {
@@ -169,7 +186,7 @@ export async function listen(
       node = ctx.createScriptProcessor(4096, 1, 1);
       node.onaudioprocess = (e) => {
         if (!stopped) {
-          pending++;
+          send(e.inputBuffer.length);
           recognizer.acceptWaveform(e.inputBuffer);
         }
       };
@@ -178,6 +195,12 @@ export async function listen(
     node.connect(ctx.destination);
     alive();
     return {
+      // The same as saying 下一顆 now. It shows once the words before it are
+      // settled, because only then their times are known.
+      mark() {
+        if (!stopped)
+          marks.push(sent + (sentAt ? (performance.now() - sentAt) / 1000 : 0));
+      },
       stop() {
         if (stopped) return;
         stopped = true;

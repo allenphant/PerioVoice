@@ -3,7 +3,8 @@
 //   available()  can this browser use it
 //   ready()      can it start now, or must load() run first
 //   load()       fetch what it needs
-//   start(on)    begin, resolves to { stop() }
+//   start(on)    begin, resolves to { stop(), mark() }. mark() is optional and
+//                stands for saying 下一顆 at that moment
 //
 // The engine reports back through on:
 //   text(all, suspects)  everything heard since start(). suspects tell which
@@ -34,6 +35,7 @@ export const offline = {
         asked = true;
         session.stop();
       },
+      mark: session.mark,
     };
   },
 };

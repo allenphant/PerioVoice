@@ -183,6 +183,8 @@ export function press({
 }
 
 export const SPACE = { code: "Space", key: " " };
+// Without a code, both Enter keys count.
+export const ENTER = { code: "", key: "Enter" };
 // Tab, Escape and held modifiers keep their browser meaning.
 export const usableKey = (e) =>
   !e.ctrlKey &&

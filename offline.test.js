@@ -1,7 +1,14 @@
 import test, { after, before } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { digitCount, DIGITS, GRAMMAR, phrase, stretched } from "./digits.js";
+import {
+  digitCount,
+  DIGITS,
+  GRAMMAR,
+  phrase,
+  place,
+  stretched,
+} from "./digits.js";
 import { cursor, init, parse } from "./engine.js";
 import { TONES, VOLUME, span } from "./sound.js";
 import { compare, loadModel, readWav, recognize } from "./bench/vosk-node.mjs";
@@ -143,6 +150,40 @@ test("only a long vowel-only digit is flagged", () => {
   line[2] = ["四", 0.5];
   assert.deepEqual(stretched(words(line)), []);
   assert.deepEqual(stretched(words([["五", 0.9]])), []);
+});
+
+test("a key press counts as 下一顆 at the moment it was pressed", async () => {
+  const words = ["三", "四", "五", "六"].map((word, i) => ({
+      word,
+      start: i,
+      end: i + 0.5,
+    })),
+    put = (marks, to = 9, previous, list = words) => {
+      const { words, ahead } = place(list, marks, to, previous);
+      return [phrase(words.map((w) => w.word)), ahead];
+    };
+  assert.deepEqual(put([1.7]), ["三四 下一顆 五六", []]);
+  // Pressed while the last sound was still ending.
+  assert.deepEqual(put([1.4]), ["三四 下一顆 五六", []]);
+  assert.deepEqual(put([5]), ["三四五六 下一顆", []]);
+  // Not heard that far yet.
+  assert.deepEqual(put([5], 4), ["三四五六", [5]]);
+  // Said and pressed is one, also when it was said before the last pause.
+  const said = [...words];
+  said.splice(2, 0, { word: "下", start: 1.6, end: 1.7 });
+  for (const at of [1.55, 1.9])
+    assert.deepEqual(put([at], 9, "", said), ["三四 下一顆 五六", []]);
+  assert.deepEqual(put([0], 9, "三四 下一顆"), ["三四五六", []]);
+
+  // The same with real sound: two clips end to end, pressed in between.
+  const { file, expected } = clips[1],
+    clip = readWav("bench/neural/" + file),
+    both = new Float32Array(clip.length * 2);
+  both.set(clip);
+  both.set(clip, clip.length);
+  const heard = (await recognize(model, both, GRAMMAR)).flat(),
+    [text] = put([clip.length / 16000], Infinity, "", heard);
+  assert.equal(text, expected + " 下一顆 " + expected);
 });
 
 // The tones play while the microphone is open. They must not turn into digits,

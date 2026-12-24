@@ -175,7 +175,12 @@ async function local(options) {
     }
     retrieveFinalResult() {
       queueMicrotask(() =>
-        this.result({ result: { text: "三 四", result: [] } }),
+        this.result({
+          result: {
+            text: "三 四",
+            result: ["三", "四"].map((word) => ({ word, start: 0, end: 0 })),
+          },
+        }),
       );
     }
   }
@@ -203,7 +208,7 @@ async function local(options) {
     undefined,
     options,
   );
-  env.speak = () => env.node.onaudioprocess({ inputBuffer: null });
+  env.speak = () => env.node.onaudioprocess({ inputBuffer: { length: 4096 } });
   return env;
 }
 
@@ -267,7 +272,12 @@ test("offline speech keeps pauses, commands and which digit may be missing", asy
   assert.equal(e.text, "三四 下一顆 三四 出血 五三");
   // The fifth digit, not counting the 一 in 下一顆.
   assert.deepEqual(e.suspects, [4]);
+  // A key press waits until the words before it are settled.
+  e.session.mark();
+  assert.equal(e.text, "三四 下一顆 三四 出血 五三");
   e.session.stop();
+  await wait(0);
+  assert.equal(e.text, "三四 下一顆 三四 出血 五三 三四 下一顆");
 });
 test("offline speech that is stopped does not report a break", async () => {
   const e = await local({ silence: 20, grace: 5 });

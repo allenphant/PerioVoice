@@ -52,6 +52,23 @@ export function phrase(words, partial = false) {
   });
   return out.replace(/  +/g, " ").trim();
 }
+// Someone may press a key instead of saying 下一顆. marks are the moments, in
+// seconds of sound, words have the time they were said, and heardTo is how far the
+// recognizer has come. Returns the words with the marks among them and the marks
+// that lie ahead. Pressing and saying it counts once.
+export function place(words, marks, heardTo, previous = "") {
+  const out = [...words],
+    said = (w) => w === "下" || w === "一颗";
+  for (const at of marks.filter((at) => at <= heardTo)) {
+    // The key may come just before the last sound ends.
+    const next = out.findIndex((w) => (w.start + w.end) / 2 > at),
+      i = next < 0 ? out.length : next,
+      behind = i ? said(out[i - 1].word) : previous.endsWith(NEXT);
+    if (!behind && !said(out[i]?.word))
+      out.splice(i, 0, { word: "一颗", start: at, end: at });
+  }
+  return { words: out, ahead: marks.filter((at) => at > heardTo) };
+}
 // How many digits a text made by phrase() holds. The 一 in 下一顆 is none.
 export const digitCount = (text) =>
   Array.from(text.replaceAll(NEXT, "")).filter(isDigit).length;
