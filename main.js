@@ -950,7 +950,7 @@ function paintStream() {
         : "PD / AL";
   if (live.asks.length)
     $("suspect").textContent =
-      "「" + live.asks[0].text + "」" + (rec ? "停止後" : "") + "待確認";
+      "「" + live.asks[0].label + "」" + (rec ? "停止後" : "") + "待確認";
   if (rec && last)
     timestamp(keys.filter((key) => !heard.has(key) || key === keys.at(-1)));
   if (rec) keys.forEach((k) => heard.add(k));

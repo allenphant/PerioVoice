@@ -101,34 +101,44 @@ export function parse(state, raw) {
   const source = half(marked),
     spans = [];
   let str = source;
-  // "16出血" can be tooth 16 or PD 1 / AL 6. Without a slash only the user knows.
-  const unclear = () => {
-    const m = str.match(/^([1-4][1-8])(未)?出血/),
-      offset = source.length - str.length;
-    if (
-      !m ||
-      /^[０-９]{2}/.test(marked.slice(offset)) ||
-      !route(s).some((t) => t.tooth === +m[1])
-    )
-      return null;
-    const c = cursor(s);
-    return {
-      n: +m[1],
-      no: !!m[2],
-      text: m[0],
-      offset,
-      // The site it would fill as a depth, if one is still open.
-      depth: c && !c.wait ? { n: c.t.tooth, j: c.j, p: c.p } : null,
-    };
+  // A bare pair that names a present tooth, such as 16. With a slash it is a depth.
+  const toothLike = (at) =>
+    !/^[０-９]{2}/.test(marked.slice(at)) &&
+    route(s).some((t) => String(t.tooth) === source.slice(at, at + 2));
+  // "16出血" and "16、17出血" can list teeth or give PD/AL. Only the user knows.
+  const unclear = (offset) => {
+    const m = str.match(/^((?:[1-4][1-8])+)(未)?出血/);
+    if (!m) return null;
+    const items = m[1]
+      .match(/../g)
+      .map((n, i) => ({ n: +n, offset: offset + i * 2, depth: null }));
+    return items.every((a) => toothLike(a.offset))
+      ? {
+          items,
+          no: !!m[2],
+          label: items.map((a) => a.n).join("、") + (m[2] ?? "") + "出血",
+          offset,
+          end: offset + m[0].length,
+        }
+      : null;
   };
   try {
     while (str) {
       let m;
-      const ask = unclear();
-      if (ask) asks.push(ask);
-      if (ask && !ask.depth) {
-        m = [ask.text];
-        log.push(ask.text + " 待確認");
+      const at = source.length - str.length;
+      if (at >= (asks.at(-1)?.end ?? 0)) {
+        const found = unclear(at);
+        if (found) asks.push(found);
+      }
+      const ask = asks.at(-1),
+        item = ask?.items.find((a) => a.offset === at),
+        open = cursor(s);
+      // The site it would fill as a depth, if one is still open.
+      if (item && open && !open.wait)
+        item.depth = { n: open.t.tooth, j: open.j, p: open.p };
+      if (item && !item.depth) {
+        m = [str.slice(0, ask.end - at)];
+        log.push(ask.label + " 待確認");
       } else if ((m = str.match(/^((?:[1-4][1-8])+)缺牙/))) {
         check(s.phase === 0, "開始測量後無法宣告缺牙");
         for (let n of m[1].match(/../g)) {
@@ -159,6 +169,20 @@ export function parse(state, raw) {
           : last;
         check(a, "請指定出血位點或接在數值對後方");
         a.bop = !m[4];
+        const before = m[1] && spans.at(-1);
+        if (before?.offset === at - 2 && toothLike(at - 2)) {
+          const n = source.slice(at - 2, at);
+          warn.push(
+            n +
+              " 記成 PD " +
+              n[0] +
+              "／AL " +
+              n[1] +
+              "，若是牙號請改成 " +
+              n +
+              " 加位點再說出血",
+          );
+        }
         log.push(m[0]);
       } else if ((m = str.match(/^繞回/))) {
         check(s.phase === 1 && s.h.length % 3 === 0, "請先完成外側三個位點");
@@ -228,7 +252,7 @@ export function parse(state, raw) {
     // Depth is only a placeholder in the prefix. Nothing is returned to commit.
     check(
       !asks.length,
-      "「" + asks[0]?.text + "」可能是牙號，也可能是 PD／AL，請先確認。",
+      "「" + asks[0]?.label + "」可能是牙號，也可能是 PD／AL，請先確認。",
     );
   } catch (error) {
     error.prefix = { s, log, warn, asks, source, marked, spans, tail: str };
@@ -260,18 +284,23 @@ function spell(marked) {
     .replaceAll("F", "根叉");
 }
 
-// Write the user's answer into the command. With places such as ["外側近心"] the
-// number is a tooth, without them every listed ask is a depth.
-export function answer(result, asks, places) {
+// Write the user's answer into the command. places[i] lists the sites, such as
+// "外側近心", when item i is a tooth. Items without places are depths.
+export function answer(result, asks, places = []) {
   const text = result.marked.split("");
-  for (const { n, no, offset, text: old } of [...asks].reverse())
-    if (places)
-      text.splice(
-        offset,
-        old.length,
-        ...places.map((at) => " " + n + at + (no ? "未" : "") + "出血 "),
-      );
-    else text.splice(offset, 2, full(String(n)));
+  for (const { items, no, offset, end } of [...asks].reverse()) {
+    const word = (no ? "未" : "") + "出血";
+    text.splice(
+      offset,
+      end - offset,
+      ...items.map(
+        ({ n }, i) =>
+          places[i]?.map((at) => " " + n + at + word + " ").join("") ??
+          full(String(n)),
+      ),
+      places[items.length - 1] ? "" : word,
+    );
+  }
   return spell(text.join(""));
 }
 
