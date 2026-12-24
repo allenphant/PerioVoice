@@ -12,13 +12,14 @@ export async function prepare() {
       script.onerror = reject;
       document.head.append(script);
     });
+  let limit;
   model = await Promise.race([
     window.Vosk.createModel(
       new URL("./local/cn022.tar.gz", location.href).href,
       -1,
     ),
-    new Promise((_, reject) => setTimeout(reject, 120000)),
-  ]);
+    new Promise((_, reject) => (limit = setTimeout(reject, 120000))),
+  ]).finally(() => clearTimeout(limit));
 }
 // update(text, suspects): suspects are indexes in text where a repeated digit
 // may have been heard only once.

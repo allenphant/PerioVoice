@@ -116,7 +116,9 @@ test("tones are not heard as digits", async () => {
       for (const [f, start, length] of TONES[kind].notes)
         for (let i = 0; i < length * rate; i++)
           out[Math.floor(start * rate) + i] +=
-            Math.sin((2 * Math.PI * f * i) / rate) * VOLUME;
+            Math.sin((2 * Math.PI * f * i) / rate) *
+            VOLUME *
+            Math.min(1, i / rate / 0.008, (length - i / rate) / 0.02);
       return out;
     },
     join = (...parts) => {

@@ -9,11 +9,13 @@ export const TONES = {
     ],
   },
   face: { name: "收到一面（三組）", notes: [[1320, 0, 0.07]] },
+  // Low, but above the pitch of a voice. At 300 Hz the offline recognizer
+  // heard this tone as a digit.
   count: {
     name: "數量不對，或有地方要核對",
     notes: [
-      [300, 0, 0.16],
-      [300, 0.22, 0.24],
+      [520, 0, 0.16],
+      [520, 0.22, 0.24],
     ],
   },
   end: {

@@ -148,3 +148,104 @@ test("a start that throws is passed on", async () => {
   await assert.rejects(web.start(on, quick));
   assert.deepEqual(calls, []);
 });
+
+// The offline engine with a fake recognizer, microphone and audio context.
+async function local(options) {
+  const track = { stop() {}, muted: false };
+  const env = { track, blocks: 0, answer: true };
+  env.ctx = {
+    state: "running",
+    sampleRate: 48000,
+    resume: async () => {},
+    close: async () => {},
+    createMediaStreamSource: () => ({ connect() {}, disconnect() {} }),
+    createScriptProcessor: () => (env.node = { connect() {}, disconnect() {} }),
+  };
+  class KaldiRecognizer {
+    on(name, f) {
+      this[name] = f;
+    }
+    setWords() {}
+    remove() {}
+    acceptWaveform() {
+      if (env.answer) this.partialresult({ result: { partial: "三 四" } });
+    }
+    retrieveFinalResult() {
+      queueMicrotask(() =>
+        this.result({ result: { text: "三 四", result: [] } }),
+      );
+    }
+  }
+  globalThis.window = {
+    Vosk: { createModel: async () => ({ KaldiRecognizer }) },
+  };
+  globalThis.location = { href: "http://localhost/" };
+  globalThis.AudioContext = function () {
+    return env.ctx;
+  };
+  Object.defineProperty(globalThis, "navigator", {
+    value: {
+      mediaDevices: {
+        getUserMedia: async () => ({ getTracks: () => [track] }),
+      },
+    },
+    configurable: true,
+  });
+  const { listen, prepare } = await import("./offline.js");
+  await prepare();
+  env.done = [];
+  env.session = await listen(
+    (text) => (env.text = text),
+    (note) => env.done.push(note),
+    undefined,
+    options,
+  );
+  env.speak = () => env.node.onaudioprocess({ inputBuffer: null });
+  return env;
+}
+
+test("offline speech reports a lost microphone, sound and recognizer", async () => {
+  const fast = { silence: 40, grace: 10 };
+  let e = await local(fast);
+  e.speak();
+  e.track.onended();
+  assert.deepEqual([e.text, e.done], ["三四", ["麥克風斷線了"]]);
+
+  e = await local(fast);
+  e.track.muted = true;
+  e.track.onmute();
+  e.track.muted = false;
+  await wait(15);
+  assert.deepEqual(e.done, [], "a short mute is allowed");
+  e.track.muted = true;
+  e.track.onmute();
+  await wait(15);
+  assert.match(e.done[0], /占用/);
+
+  e = await local(fast);
+  e.ctx.state = "suspended";
+  e.ctx.onstatechange();
+  await wait(15);
+  assert.match(e.done[0], /暫停/);
+
+  e = await local(fast);
+  for (let i = 0; i < 4; i++) {
+    e.speak();
+    await wait(15);
+  }
+  assert.deepEqual(e.done, [], "answers keep it alive");
+  e.answer = false;
+  e.speak();
+  await wait(60);
+  assert.match(e.done[0], /沒有回應/);
+  assert.equal(e.done.length, 1);
+});
+
+test("offline speech that is stopped does not report a break", async () => {
+  const e = await local({ silence: 20, grace: 5 });
+  e.speak();
+  e.session.stop();
+  e.track.onended();
+  await wait(40);
+  assert.deepEqual(e.done, [undefined]);
+});
