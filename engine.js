@@ -392,6 +392,13 @@ export function parse(state, raw, inner = false) {
         // Usually this is the last depth of a side and then where it bled.
         (certain(at) || unlikelyDepth(+m[1]) || !filledBy(m[2]))
       ) {
+        // While the outer side is full and the inner one is empty, only the outer
+        // side can have bled.
+        if (cursor(s)?.wait) {
+          bleed(present(m[1]).tooth, 0, m[2], m[3] ?? "");
+          str = str.slice(m[0].length);
+          continue;
+        }
         const n = present(m[1]).tooth,
           rest = m[2] + (m[3] ?? "") + "出血",
           open = !certain(at) && filledBy(m[2]);

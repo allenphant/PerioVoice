@@ -168,12 +168,33 @@ test("a pause is soft for whole pairs and low for half a pair", () => {
   assert.equal(pauseTone(extra, 300).tone, "count");
   assert.equal(pauseTone(read("343434").live, 60000), null);
   // A question sounds at once, and stays the same question while more is read.
-  const first = pauseTone(read("33 22 33 56 無六").live, 300),
+  const first = pauseTone(read("33 22 33 56 無六").live, 1500),
     later = pauseTone(read("33 22 33 56 無六 46 33").live, 300);
   assert.equal(first.tone, "count");
   assert.match(first.text, /停在 12 外側，「無六」/);
   assert.equal(first.id, later.id);
   assert.equal(pauseTone(read("343434 會痛嗎 343434").live, 60000), null);
+  // Half a command is no mistake while it may still be going on.
+  for (const raw of [
+    "332233三四出",
+    "332233 一一近心出",
+    "332233上一",
+    "一二缺",
+  ]) {
+    assert.equal(pauseTone(read(raw).live, 300), null, raw);
+    assert.equal(pauseTone(read(raw).live, 1500).tone, "count", raw);
+  }
+  const all = parse(init(1), full).s,
+    live = (text) => {
+      try {
+        return parse(all, text);
+      } catch (e) {
+        return e.prefix;
+      }
+    };
+  assert.equal(pauseTone(live("一六"), 300), null);
+  assert.equal(pauseTone(live("一六"), 1500).tone, "count");
+  assert.equal(pauseTone(live("九九"), 300).tone, "count");
   // A tooth number waits for the rest of its command.
   assert.equal(pauseTone(read("343434 16號").live, 60000), null);
 });

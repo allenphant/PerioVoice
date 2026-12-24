@@ -119,6 +119,147 @@ const teethJoined = RegExp(
 // As a depth, 16 would be PD 1 and AL 6. Nobody expects a gap that wide.
 export const unlikelyDepth = (n) => (n % 10) - Math.floor(n / 10) >= 4;
 
+// Speech often comes without spaces. These tokens cut such text where it stops
+// making sense, so that what was read before that point is kept.
+const D = "[0-9０-９⑴-⑽零〇一二兩三四五六七八九幺十]";
+const tokens = [
+  ["later", RegExp(later.source, "y")],
+  // The start of 上一顆 or 下一顆. Its 一 is not a depth.
+  ["cut", /[上下][一1]$/y],
+  [
+    "idiom",
+    RegExp(
+      "[一1](?:點|下(?![一1][顆颗])|會|起|直|樣|定|邊|些|半)|" +
+        D +
+        "+(?:秒|分鐘|個|次|天|週|歲|年|遍)",
+      "y",
+    ),
+  ],
+  [
+    "whole",
+    RegExp(
+      "(?:動搖度|根叉)(?:十" +
+        D +
+        "?|" +
+        D +
+        "|d|其餘正常|正常|未檢查|沒檢查|沒有檢查|未記)[度級级]?|未?出血|缺牙|繞回|上一顆|重來",
+      "y",
+    ),
+  ],
+  ["open", /動搖度|根叉|外側|內側|近心|正中|遠心|號牙?|都|其餘|不對/y],
+  ["number", RegExp(D, "y")],
+  ["filler", RegExp(filler.source, "y")],
+  ["other", /[^]/y],
+];
+function tokenize(piece) {
+  const out = [];
+  for (let at = 0; at < piece.length;) {
+    for (const [type, pattern] of tokens) {
+      pattern.lastIndex = at;
+      const m = pattern.exec(piece);
+      if (!m) continue;
+      out.push({ type, text: m[0] });
+      at += m[0].length;
+      break;
+    }
+  }
+  return out;
+}
+const unread = (t) => ["other", "idiom", "cut", "later"].includes(t?.type);
+// Beginnings of a command that names its tooth first, such as 一六頰(側).
+const takesTooth =
+  /^(?:[頰頬颊夾唇顎腭齶鄂舌外內内近遠远正中缺動动搖摇根分植溢流]|[a-z])/;
+
+// Cut a piece that can not be read as a whole. odd tells that a number without
+// its partner came before it. Returns parts that are read, put aside or lost.
+function cut(piece, s, odd) {
+  const list = tokenize(piece),
+    parts = [];
+  let run = [];
+  const text = (some) => some.map((t) => t.text).join(""),
+    flush = () => {
+      if (run.length) parts.push({ piece: text(run) });
+      run = [];
+    };
+  for (let i = 0; i < list.length;) {
+    if (!unread(list[i])) {
+      if (list[i].type === "number") odd = !odd;
+      run.push(list[i++]);
+      continue;
+    }
+    // One stretch of talk, with any command words inside it.
+    let end = i + 1;
+    for (let k = end; k < list.length && list[k].type !== "number"; k++)
+      if (unread(list[k])) {
+        if (list[k].type === "later" || list[i].type === "later") break;
+        end = k + 1;
+      }
+    let lost = list.slice(i, end);
+    const solid = run.filter((t) => t.type !== "filler").at(-1),
+      next = list.slice(end).find((t) => t.type !== "filler"),
+      words = text(lost),
+      command =
+        solid?.type === "open" ||
+        lost.some((t) => t.type === "later" || t.type === "cut") ||
+        /^[a-z]/.test(words);
+    // Whole pairs before it, and more than one syllable: that was talk. A single
+    // one next to numbers is more likely a number that was misheard.
+    if (
+      !command &&
+      !odd &&
+      words.length > 1 &&
+      (!next || next.type === "number")
+    ) {
+      flush();
+      parts.push({ piece: words, aside: true });
+      i = end;
+      continue;
+    }
+    // Take back what belongs to the same command or the same pair.
+    const taken = [];
+    let numbers = 0;
+    const back = () => {
+      const t = run.pop();
+      if (t.type === "number") {
+        odd = !odd;
+        numbers++;
+      }
+      taken.unshift(t);
+    };
+    while (["open", "filler"].includes(run.at(-1)?.type)) back();
+    if (taken.some((t) => t.type === "open") || takesTooth.test(words)) {
+      const tail = run.slice(-2);
+      if (
+        tail.length === 2 &&
+        !odd &&
+        tail.every((t) => t.type === "number") &&
+        isTooth(s, encode(text(tail)))
+      ) {
+        back();
+        back();
+      }
+    } else if (odd && run.at(-1)?.type === "number") back();
+    else if (
+      !command &&
+      !odd &&
+      words.length === 1 &&
+      list[end]?.type === "number"
+    )
+      lost = [...lost, list[end++]];
+    flush();
+    parts.push({
+      piece: text([...taken, ...lost]),
+      lost: true,
+      later: lost.find((t) => t.type === "later")?.text,
+    });
+    // Nothing after a lost number can be placed for sure.
+    if (end < list.length) parts.push({ piece: text(list.slice(end)) });
+    return parts;
+  }
+  flush();
+  return parts;
+}
+
 const inPairs = (list) => {
   const out = [];
   for (let i = 0; i < list.length; i += 2)
@@ -140,27 +281,52 @@ export function settle(raw, s) {
     aside = [],
     breaks = [],
     parts = [];
+  // Whether the numbers read so far leave one without its partner.
+  let odd = 0;
   for (const piece of text.match(pieces) ?? []) {
     if (space.test(piece)) {
       parts.push({ piece, code: /、/.test(piece) ? "、" : " " });
       continue;
     }
-    const code = encode(piece.replace(filler, "")).replace(
-      /^((?:[0-9①-⑩]|號牙?)+)沒有$/,
-      "$1缺牙",
-    );
-    if (!code || known.test(code)) parts.push({ piece, code });
-    else if (
-      later.test(piece) ||
-      /[0-9①-⑩０-９⑴-⑽]/.test(code.replace(idiom, ""))
-    )
-      parts.push({ piece, code: " ", numbers: code });
-    else {
+    const read = (piece) =>
+      encode(piece.replace(filler, "")).replace(
+        /^((?:[0-9①-⑩]|號牙?)+)沒有$/,
+        "$1缺牙",
+      );
+    const code = read(piece);
+    if (!code || known.test(code)) {
+      parts.push({ piece, code });
+      odd ^= countNumbers(code) % 2;
+      continue;
+    }
+    const setAside = (piece) => {
       aside.push(spell(piece));
       breaks.push(spell(parts.map((a) => a.piece).join("")));
       parts.push({ piece, code: " " });
+    };
+    if (
+      !later.test(piece) &&
+      !/[0-9①-⑩０-９⑴-⑽]/.test(code.replace(idiom, ""))
+    ) {
+      setAside(piece);
+      continue;
+    }
+    for (const part of cut(piece, s, !!odd)) {
+      const code = read(part.piece);
+      if (part.aside) setAside(part.piece);
+      else if (part.lost || (code && !known.test(code)))
+        parts.push({ ...part, code: " ", lost: true });
+      else {
+        parts.push({ piece: part.piece, code });
+        odd ^= countNumbers(code) % 2;
+      }
     }
   }
+  // The live view stops at an unread number. What follows may belong elsewhere.
+  const lost = parts.findIndex((a) => a.lost),
+    unsupported = parts[lost]?.later;
+  if (lost >= 0 && !unsupported)
+    for (const part of parts.slice(lost)) part.code = " ";
   let code = parts
     .map((a) => a.code)
     .join("")
@@ -178,38 +344,21 @@ export function settle(raw, s) {
       ),
     );
 
-  const lost = parts.findIndex((a) => a.numbers);
   if (lost >= 0) {
-    const say = (list, key) =>
-      spell(list.map((a) => (a.piece ? a[key] : "")).join(""));
-    const before = say(parts.slice(0, lost), "piece"),
-      after = say(parts.slice(lost + 1), "piece"),
-      { piece, numbers } = parts[lost],
-      heard = [...numbers.replace(idiom, "").replace(/[^0-9①-⑩０-９⑴-⑽]/g, "")],
-      skip = { label: "略過這段", text: before + " " + after },
-      choices = [];
-    if (
-      heard.length % 2 === 0 &&
-      !/[MFR]|側|心|正中|出血|缺牙/.test(numbers) &&
-      !(heard.length === 2 && isTooth(s, heard.join("")))
-    ) {
-      const pairs = inPairs(heard.map((c) => value(typedTens(narrow(c)))));
-      choices.push({
-        label: "只收數字 " + pairs,
-        text: before + " " + pairs + " " + after,
-      });
-    }
-    choices.push(skip);
-    const label = spell(piece),
-      unsupported = later.test(piece);
+    const say = (list) => spell(list.map((a) => a.piece).join(""));
+    const before = say(parts.slice(0, lost)),
+      after = say(parts.slice(lost + 1)),
+      label = spell(parts[lost].piece);
     asks.push({
       label,
+      // With no numbers after it, this may be a command that is still being said.
+      open: !/[0-9零〇一二兩三四五六七八九幺十０-９⑴-⑽]/.test(after),
       // What came first tells the parser which face this broke into.
       before: unsupported ? undefined : before,
       note: unsupported
-        ? "目前還不支援「" + piece.match(later)[0] + "」，這段不會記錄。"
-        : "聽不懂「" + label + "」，裡面有數字，漏掉的話後面會錯位。",
-      choices,
+        ? "目前還不支援「" + unsupported + "」，這段不會記錄。"
+        : "聽不懂「" + label + "」，漏掉的話後面可能會錯位。",
+      choices: [{ label: "略過這段", text: before + " " + after }],
     });
   } else {
     const settled = numbers(code, s);
@@ -223,6 +372,8 @@ export function settle(raw, s) {
     breaks,
   };
 }
+const countNumbers = (code) =>
+  code.replace(/[MF][0-9①-⑩]/g, "").match(/[0-9①-⑩０-９⑴-⑽]/g)?.length ?? 0;
 const isTooth = (s, n) =>
   s.teeth.some((t) => !t.is_missing && String(t.tooth) === n);
 

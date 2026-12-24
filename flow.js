@@ -15,6 +15,7 @@ export const askText = ({ at, label }) =>
   label +
   "」";
 // Why the numbers do not fit, or null when they do. kind is
+//   unsaid a command that may still be going on
 //   ask    something was heard that has to be settled first
 //   extra  more numbers than the side or the quadrant has room for
 //   odd    a number without its partner. PD and AL are said together
@@ -23,7 +24,11 @@ export function miscount(live) {
   if (!live) return null;
   if (live.asks?.length) {
     const text = askText(live.asks[0]);
-    return { kind: "ask", id: "ask-" + text, text: text + "待確認" };
+    return {
+      kind: live.asks[0].open ? "unsaid" : "ask",
+      id: "ask-" + text,
+      text: text + "待確認",
+    };
   }
   const c = cursor(live.s),
     tail = live.tail || "";
@@ -34,7 +39,10 @@ export function miscount(live) {
     !/^[₀-₉]/.test(live.marked.slice(-tail.length))
   )
     return {
-      kind: "extra",
+      // 16 may be the start of 16 外側近心出血.
+      kind: route(live.s).some((t) => String(t.tooth) === tail)
+        ? "unsaid"
+        : "extra",
       id: "extra-" + live.s.h.length,
       text: (c?.wait ? "外側" : "本象限") + "已經滿了，又多收到數字",
     };
@@ -57,7 +65,15 @@ export function miscount(live) {
 
 // Stopping in the middle is normal: a patient swallows, a mirror is changed.
 // So a pause gets a soft tone. Half a pair more likely means a lost number.
-export const PAUSES = { ask: 0, extra: 0, odd: 4000, short: 6000 };
+// Speech arrives while a command is half said, such as 三四出 for 三四出血. What
+// could still become valid sounds only once it has stopped growing.
+export const PAUSES = {
+  ask: 0,
+  extra: 0,
+  unsaid: 1500,
+  odd: 4000,
+  short: 6000,
+};
 // The tone for a problem after ms without new numbers, or null.
 export function pauseTone(live, ms) {
   const problem = miscount(live);

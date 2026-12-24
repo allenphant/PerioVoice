@@ -26,6 +26,7 @@ import {
   askText,
   keyName,
   isBlank,
+  miscount,
   pauseTone,
   PAUSES,
   nextOpen,
@@ -776,7 +777,12 @@ function review() {
         }),
       );
     else
-      line(rec && live?.tail?.length === 1 ? "等待下一碼…" : e.message, "warn");
+      line(
+        rec && (live?.tail?.length === 1 || (live?.asks.length && !settled()))
+          ? "等待下一碼…"
+          : e.message,
+        "warn",
+      );
   }
   if (live?.aside.length)
     line(
@@ -1101,7 +1107,7 @@ function stopListening() {
 const SETTLE = 300;
 function hear() {
   pauses.forEach(clearTimeout);
-  pauses = [SETTLE, PAUSES.odd, PAUSES.short].map((ms) =>
+  pauses = [SETTLE, PAUSES.unsaid, PAUSES.odd, PAUSES.short].map((ms) =>
     setTimeout(() => {
       if (!rec) return;
       const fresh = [...new Set(received(live))].filter(
@@ -1111,10 +1117,12 @@ function hear() {
       if (fresh.length) play("face", fresh.length);
       const problem = pauseTone(live, ms);
       if (!problem) return;
+      if (!announced.has(problem.id)) {
+        announced.add(problem.id);
+        play(problem.tone);
+        review();
+      }
       $("suspect").textContent = problem.text;
-      if (announced.has(problem.id)) return;
-      announced.add(problem.id);
-      play(problem.tone);
     }, ms),
   );
 }
@@ -1457,6 +1465,10 @@ $("help").onclick = () =>
   dialog(
     "<h2>操作指南 · SOP v3.0</h2><p>確認寫入後，按「患者展示」以唯讀方式查看已量測的牙面。每顆牙先顯示探診深度最深的已測點，點其他格即可切換。選「牙根透視」看牙根，點同一按鈕可回正。點雲由牙面等高線上的點組成。象限判讀表顯示 PD 數字、獨立 BOP 與 AL 藍線。AL 向下遞增，缺測處斷線。可左右滑動並切換內外側，PD 門檻同步調整全口展開的 PD 彩點及判讀表，僅供視覺提示。M、FI 是單牙級別，紀錄表的「分級標準」寫出每一級的意思，也可以換標準。沒檢查的動搖度和根叉是「未記」，0 代表檢查過而且正常，都檢查完可按「分級其餘正常」一次補上。全口展開依 FDI 排列上下顎，報數時放大最近一顆。全站的牙位都像面對患者，左邊是患者的右側。報數順序由綠框的移動表示，畫面不會跟著改排列。只有即時草稿的小卡照報的順序排，方便和聽到的話對照。橘色虛框是少見的數值，請再確認一次，不會擋下寫入。<br/>「試看逐牙報數」模擬逐點即時更新。停止後點草稿上的牙位可回放與重錄，錄音在確認、取消或重整時清除。回放依辨識回傳時間粗估。若漏碼，請核對重錄取代的碼數，避免後面錯位。</p><p>線框、X 光感、分層可切換 PD／AL，以毫米區間著色，僅為量測分布示意。紅圈表示出血，× 表示缺牙。點牙位核對數值。</p><p>瀏覽器語音可能送至雲端。離線數字模式首次需連線載入約 50 MB，僅支援逐碼念 0–9，請分外側、內側錄音。口令及 10 以上數值請手填。若瀏覽器清除快取，需重新連線載入。</p><p>連按「範例演示」和「確認寫入」，逐步體驗缺牙、外側、繞回、內側與補註。每次只處理目前象限。</p><p>先說「一四、一八缺牙」。每點先 PD 後 AL，每面三組。可分批說「三四 三四 五六」。10–19 請說「十、十一」或打 10/11。阿拉伯數字連寫預設逐碼拆解，務必核對。</p><p>外側由門牙向後，完成後說「繞回」。內側反向回門牙。「重來」或「上一顆」清除最近一面，未滿三點則重填當面。可按復原。</p><p>麥克風也可以用空白鍵或能當鍵盤用的腳踏板控制，按「按鍵與提示音」可換鍵、試聽或關掉提示音。外側報完再按麥克風，會直接從內側開始。象限寫入後會留在原處，再按一下才換到下一個。用按鍵寫入的象限會標「未核對」，可在「紀錄管理」按「已核對」。出血只要點有出血的位點，再按「其餘未出血」補完已量的位點。</p><p>「三四出血」或「一六外側近心出血」。外側也可以說頰側、唇側或 buccal，內側也可以說顎側、舌側、palatal 或 lingual，出血也可以說 BOP，沒出血可以說「未出血」。新的一批先說「出血」，會記在前一批最後一點。報完一面可以說「遠心出血」或「都出血」。「不對」後面接新的數字，等於重報最近一面。閒話會放旁邊，不記錄。若數字剛好是目前象限的牙號，例如 Q1 的「一六出血」，會先問是牙號還是深度。打 1/6出血 則直接記為深度。表格 BOP 點一下記成 ● 出血，再點一下回到 ○ 未記。− 是未出血，之後才流血的話點一下就改成 ●。「其餘未出血」只補已量過的位點，最後一面量完未滿 10 秒會先等滿。點牙齒可改分級。例「一七動搖度二」「一六根叉一」。FI 暫開放大臼齒與 14、24。</p><p>Chrome / Edge 語音服務依裝置而異，請勿使用真實病患資料。</p>",
   );
+// Whether to show the first question. While someone speaks it waits for its tone,
+// or half a command would make it flash.
+const settled = () =>
+  !!live?.asks.length && (!rec || announced.has(miscount(live).id));
 function paintStream() {
   const spans = live?.spans || [],
     keys = [...new Set(spans.map((a) => a.n + "-" + a.j))];
@@ -1479,7 +1491,7 @@ function paintStream() {
       : live.warn.length
         ? "請看下方提醒"
         : "PD / AL";
-  if (live.asks.length)
+  if (settled())
     $("suspect").textContent =
       askText(live.asks[0]) + (rec ? "停止後" : "") + "待確認";
   if (rec && last)
