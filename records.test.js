@@ -11,7 +11,7 @@ import {
   readHistory,
   trim,
 } from "./history.js";
-import { fullFile, openFile, today } from "./casefile.js";
+import { fullFile, noExam, openFile, today } from "./casefile.js";
 import { compare, compareHtml, firstOf } from "./compare.js";
 import { deepTeeth, readRecord, rows, standard } from "./record.js";
 import { pack, readFile, unpack } from "./shelf.js";
@@ -79,6 +79,20 @@ test("odd times and unreadable records never stay for ever", () => {
     now,
     "a clock set back does not extend it",
   );
+});
+test("what a shorter time would remove is known before it is chosen", () => {
+  let now = 1e12;
+  const area = memory(),
+    store = recordStore(area, () => now);
+  store.put("a", {});
+  now += 2 * HOUR;
+  store.put("b", {});
+  assert.deepEqual(
+    store.expiredBy(1).map((a) => a.id),
+    ["a"],
+  );
+  assert.equal(store.hours(), KEEP);
+  assert.equal(store.list().length, 2);
 });
 test("clearing takes every record and leaves the settings", () => {
   const area = memory(),
@@ -261,6 +275,10 @@ test("a tooth that is gone does not look like a healed one", () => {
   const r = compare(before, later);
   assert.deepEqual(r.deep, [7, 7]);
   assert.deepEqual(r.gone, [16]);
+  assert.match(
+    compareHtml(r, [noExam(), noExam()]),
+    /後一次缺牙：16（前一次最深 6 mm）/,
+  );
   assert.equal(r.shallower.length, 0);
   clearTooth(before[0], 16, true);
   assert.deepEqual(compare(before, after).returned, [16]);

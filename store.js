@@ -7,6 +7,9 @@ const prefix = "perio.record.",
 // How many hours a record stays after it was last used. The first number is what
 // a device starts with. Change it here, or on screen for one device.
 export const KEEP = 12;
+// After this many minutes without use, the next press first asks whether it is
+// still the same patient. Proposed by an AI in the role of a dentist.
+export const PAUSE = 30;
 export const keeps = [
   [1, "1 小時"],
   [4, "4 小時"],
@@ -54,6 +57,9 @@ export function recordStore(area, clock = Date.now) {
         .filter((a) => a.record)
         .sort((a, b) => b.record.at - a.record.at);
     },
+    // Records that a shorter time would remove at once.
+    expiredBy: (hours) =>
+      api.list().filter(({ record }) => clock() - record.at > hours * HOUR),
     clear: () => api.list().forEach(({ id }) => drop(id)),
     // The other tab that removed a record tells this one with a storage event.
     wasRemoved: (event, id) =>

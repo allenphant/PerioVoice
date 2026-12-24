@@ -2344,9 +2344,15 @@ dialog .keep select {
   #saved .wide {
     display: none;
   }
+  /* Whose record this is has to stay readable, so it gets a line of its own. */
+  #recordBar {
+    flex-wrap: wrap;
+  }
+  #toVoice {
+    margin-left: auto;
+  }
   #saved {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    order: 1;
+    flex-basis: 100%;
   }
 }
