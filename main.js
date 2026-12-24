@@ -2109,6 +2109,8 @@ function showRecord({ all: data, q: quadrant, draft: kept }) {
   input.value = kept.text;
   leftOver = true;
   review();
+  // On a phone the draft is far below the top, where the page opens.
+  showDraft();
 }
 function fileDialog() {
   dialog(
