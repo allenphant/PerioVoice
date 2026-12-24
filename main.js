@@ -1464,6 +1464,8 @@ $("simulate").onclick = () => {
     play(doubt ? "count" : "end");
   };
   unlock();
+  // The demo reads its own numbers, so the practice text would mislead.
+  showReading(false);
   rec = { stop: end };
   presentationAvailable();
   startListening();
