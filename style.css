@@ -103,6 +103,7 @@ button:disabled {
 #mic:hover,
 #send:hover {
   background: #00746e;
+  color: white;
 }
 i,
 svg.lucide {
