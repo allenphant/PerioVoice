@@ -759,7 +759,7 @@ $("sample").onclick = () => {
 // Write the draft. A quadrant that is now complete hands over to the next one.
 function confirmDraft() {
   if (rec || !draft) return;
-  const early = /其餘未出血/.test(draft.source) && bleedingWait();
+  const early = /其[餘余]未出血/.test(draft.source) && bleedingWait();
   if (early) {
     play("count");
     say("出血會晚幾秒出現，請再等 " + early + " 秒再寫入");
