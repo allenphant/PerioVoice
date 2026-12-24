@@ -148,6 +148,20 @@ test("bleeding at a site without a number points to a lost pair", () => {
   assert.equal(miscount(r).kind, "ask");
   assert.deepEqual(values(r.s, "16.0", "bop"), [null, null, true]);
 });
+test("三四出血 is the site just read, with a mark when it may be a tooth", () => {
+  const plain = parse(init(3), "454545 三四出血");
+  assert.deepEqual(values(plain.s, "32.0", "bop"), [true, null, null]);
+  assert.deepEqual(plain.maybeTooth, []);
+  // 36 is measured, and this is the start of a face.
+  const r = parse(init(3), "454545".repeat(6) + " 三六出血 45 45");
+  assert.deepEqual(
+    r.maybeTooth.map(({ n, j, p, tooth }) => [n, j, p, tooth]),
+    [[37, 0, 0, 36]],
+  );
+  const swapped = stop(init(3), r.maybeTooth[0].text);
+  assert.equal(swapped.asks[0].items[0].n, 36);
+  assert.deepEqual(values(swapped.s, "37.0"), [4, 4, null]);
+});
 test("one site is corrected and everything else stays", () => {
   const s = run(init(1), "333333 334455 遠心出血");
   const a = run(s, "11外側遠心改六七");

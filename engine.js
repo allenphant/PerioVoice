@@ -91,11 +91,13 @@ export function parse(state, raw) {
     marked = "",
     starts = new Set(),
     talk = new Set(),
+    commas = new Set(),
     unread = new Map(),
     str = "",
     asks = [],
     aside = [],
-    broken = [];
+    broken = [],
+    maybeTooth = [];
   const unit = unitOf(s),
     pd = unit === 1;
   const tooth = (n) => {
@@ -196,7 +198,16 @@ export function parse(state, raw) {
   // out of the chart, unless the user already said where to start again.
   const halt = (
     at,
-    { label, note, options = [], last = false, partial = false, fill },
+    {
+      label,
+      note,
+      options = [],
+      // The face is known, but earlier ones may not fit either.
+      range = false,
+      open = false,
+      partial = false,
+      fill,
+    },
   ) => {
     const c = openSite(),
       rest = source.slice(at),
@@ -217,18 +228,22 @@ export function parse(state, raw) {
       const run = spans.slice(checked).filter((a) => a.j === c.j),
         first = run[0];
       choices.push({
-        label:
-          c.step || !run.length || label !== "下一顆"
-            ? "從這一面重報"
-            : "從 " + name(c.n, c.j) + " 重報",
+        label: "從這一面重報",
         text: redo(c.n, c.j, at),
       });
-      if (first && (first.n !== c.n || first.j !== c.j))
+      if (range && first && (first.n !== c.n || first.j !== c.j))
         choices.push({
           label: "從 " + name(first.n, first.j) + " 重報",
           text: redo(first.n, first.j, at),
         });
     } else choices.push({ label: "從這裡重報", text: say(0, at) });
+    // A tooth taken for a depth is the first thing to look at.
+    for (const a of c ? maybeTooth : [])
+      if (a.n === c.n && a.j === c.j)
+        choices.push({
+          label: "前面那句是 " + a.tooth + " 號牙，不是深度",
+          text: a.text,
+        });
     asks.push({
       label,
       note,
@@ -236,7 +251,7 @@ export function parse(state, raw) {
       offset: at,
       end: at,
       halt: true,
-      last,
+      open,
       partial,
       at: c && { n: c.n, j: c.j, p: c.p },
       choices: [...choices, ...options],
@@ -277,6 +292,7 @@ export function parse(state, raw) {
         .some((a) => a.n !== c.t.tooth || a.j !== c.j);
     return halt(at, {
       label: word,
+      range: true,
       note:
         name(c.t.tooth, c.j) +
         "還差 " +
@@ -386,11 +402,30 @@ export function parse(state, raw) {
     log.push(name(n, j) + (words === "都" ? "三點" : words) + " " + no + what);
     side = { n, j, said };
   };
+  // "三四出血" is how the SOP says that the site just read bled. While a site is
+  // open, an everyday depth is taken as one, even where 34 is a tooth too.
+  // Someone may look back at a tooth that was measured, but only between faces or
+  // with the first words of a recording.
+  const looksBack = (n) =>
+    (!spans.length || openSite()?.step === 0) &&
+    route(s).some((t) => t.tooth === n && faces(t).some((a) => a.pd !== null));
+  const everyday = (n) => {
+    const pd = Math.floor(n / 10);
+    return pd >= 2 && (n % 10) - pd <= 3;
+  };
   // "16出血" and "16、17出血" can list teeth or give PD/AL. Only the user knows.
   // "16號出血" is a tooth for sure, but still needs its sites.
   const unclear = (offset) => {
     const m = str.match(grammar.signTeeth);
     if (!m) return null;
+    const teeth = pairsOf(m[1]),
+      end = offset + 2 * teeth.length - 2;
+    // Depths read one after another are not a list. A list has 、 in between.
+    if (
+      teeth.some((_, i) => i && !commas.has(offset + 2 * i)) ||
+      (!pd && !certain(end) && openSite() && everyday(+teeth.at(-1)))
+    )
+      return null;
     const items = pairsOf(m[1]).map((n, i) => ({
       n: +n,
       offset: offset + i * 2,
@@ -645,7 +680,11 @@ export function parse(state, raw) {
           [a, b].every((v) => /^(?:1[0-9]|[0-9])$/.test(v)),
           "PD、AL 限 0–19，斜線數值請分組，例如 3/4 10/11。",
         );
-    ({ marked, starts, talk, unread, asks, aside } = settle(raw, s, unit));
+    ({ marked, starts, commas, talk, unread, asks, aside } = settle(
+      raw,
+      s,
+      unit,
+    ));
     str = source = half(marked);
     for (;;) {
       let m,
@@ -662,14 +701,21 @@ export function parse(state, raw) {
         const holes = unread.get(offset);
         if (!holes || jumpTo !== null) continue;
         const [hole, ...rest] = holes;
-        if (hole.talk && !half && !c?.step) {
+        if (hole.talk && !half) {
           aside.push(hole.talk);
+          // Inside a face, or two syllables tight between numbers like 試試 for
+          // 四四, it may have been a pair.
+          if (c && (c.step || hole.tight)) broken.push(c.n + "-" + c.j);
           if (rest.length) unread.set(offset, rest);
           else unread.delete(offset);
           jumpTo = at;
           continue;
         }
-        jumpTo = halt(at, { ...hole, options: hole.choices });
+        jumpTo = halt(at, {
+          ...hole,
+          label: half ? hole.lead + hole.stretch : hole.label,
+          options: hole.choices,
+        });
       }
       if (jumpTo !== null) {
         str = source.slice(jumpTo);
@@ -765,7 +811,7 @@ export function parse(state, raw) {
                         name(c.t.tooth, c.j) +
                         " 沒有對齊。",
                 // Still being said when it reaches the end.
-                last: to === source.length,
+                open: to === source.length,
                 partial: to === source.length && all.length === 1,
                 fill: to === source.length && all.length === 1 ? all[0] : null,
 
@@ -935,25 +981,59 @@ export function parse(state, raw) {
         (m = str.match(grammar.sideless)) &&
         toothLike(at) &&
         // Usually this is the last depth of a side and then where it bled.
-        (certain(at) || unlikelyDepth(+m[1]) || !filledBy(m[2]))
+        (certain(at) ||
+          unlikelyDepth(+m[1]) ||
+          !filledBy(m[2]) ||
+          looksBack(+m[1]))
       ) {
+        // At the end of a side only one side of this tooth has numbers, so that
+        // side bled. A depth right behind other numbers may be one too many.
+        const t = present(m[1]),
+          c = cursor(s),
+          read = [0, 1].filter((j) =>
+            siteWords(m[2]).every((w) => siteAt(t, j, w).pd !== null),
+          ),
+          loose =
+            !certain(at) &&
+            !unlikelyDepth(t.tooth) &&
+            at > 0 &&
+            digit.test(source[at - 1]);
+        if ((!c || c.wait) && read.length === 1 && !loose) {
+          sign(t.tooth, read[0], m[2], m[3] ?? "", m[4]);
+          str = str.slice(m[0].length);
+          continue;
+        }
         const n = present(m[1]).tooth,
           rest = m[2] + (m[3] ?? "") + m[4],
           open = !certain(at) && filledBy(m[2]);
-        choose(at, m[0].length, n + rest, n + " 是哪一側？", [
-          ...[0, 1].map((j) => [
-            n + " 號 " + sideName(j) + rest,
-            sureTooth(String(n)) + sideName(j) + rest,
-          ]),
-          ...(open
-            ? [
-                [
-                  "深度 " + [...String(n)].join("/") + "，再記" + rest,
-                  full(String(n)) + rest,
-                ],
-              ]
-            : []),
-        ]);
+        choose(
+          at,
+          m[0].length,
+          n + rest,
+          c?.wait && loose
+            ? "這一側已經報滿，" + n + " 是牙號，還是前面多報了一組？"
+            : n + " 是哪一側？",
+          [
+            ...[0, 1].map((j) => [
+              n + " 號 " + sideName(j) + rest,
+              sureTooth(String(n)) + sideName(j) + rest,
+            ]),
+            ...(open
+              ? [
+                  [
+                    "深度 " + [...String(n)].join("/") + "，再記" + rest,
+                    full(String(n)) + rest,
+                  ],
+                ]
+              : []),
+          ],
+        );
+        const end = spans.at(-1);
+        if (c?.wait && loose && end)
+          asks.at(-1).choices.unshift({
+            label: "前面多報了一組，從 " + name(end.n, end.j) + " 重報",
+            text: redo(end.n, end.j, at),
+          });
       } else if ((m = str.match(grammar.sign))) {
         const no = m[3] ?? "",
           what = m[4];
@@ -1238,6 +1318,7 @@ export function parse(state, raw) {
             jump =
               aligned(at, 2, n + "號") ??
               halt(at, {
+                range: true,
                 label: n + "號",
                 note:
                   "接下來應該是 " +
@@ -1273,6 +1354,7 @@ export function parse(state, raw) {
           n = c && !c.wait && following(),
           next = str.slice(1).match(grammar.next);
         const jump = halt(at, {
+          range: true,
           label: value(str[0]) + (next ? " 下一顆" : ""),
           note:
             (c && !c.wait ? name(c.t.tooth, c.j) + "的" : "") +
@@ -1325,7 +1407,7 @@ export function parse(state, raw) {
                   "還差 " +
                   lacking(c) +
                   "，後面卻是完整的一面，前面可能少報或多報了。",
-                last: to === source.length,
+                open: to === source.length,
                 options: [
                   ...(n
                     ? [
@@ -1357,9 +1439,32 @@ export function parse(state, raw) {
               });
             if (go(jump)) continue;
           }
+          const n = +str.slice(0, 2),
+            follows = str.slice(2).match(/^未?(?:出血|溢膿)/);
+          if (follows && !settledPair(at) && everyday(n) && looksBack(n))
+            maybeTooth.push({
+              n: c.t.tooth,
+              j: c.j,
+              p: c.p,
+              offset: at,
+              tooth: n,
+              text:
+                say(0, at) +
+                " " +
+                n +
+                "號" +
+                follows[0] +
+                " " +
+                after(at + 2 + follows[0].length),
+            });
           store(c, [value(str[0]), value(str[1])], at, 2);
           m = [str.slice(0, 2)];
         }
+      } else if (unread.size) {
+        // What was read belongs to the command that could not be understood.
+        const hole = [...unread.values()][0][0],
+          jump = halt(at, { ...hole, options: hole.choices });
+        if (go(jump)) continue;
       } else
         throw Error(
           str.startsWith("不對")
@@ -1435,6 +1540,10 @@ export function parse(state, raw) {
       asks,
       aside,
       broken,
+      // Depths that may have been a tooth, with the command that reads them so.
+      maybeTooth: maybeTooth.filter((a) =>
+        spans.some((b) => b.n === a.n && b.j === a.j && b.offset === a.offset),
+      ),
       source,
       marked,
       starts,

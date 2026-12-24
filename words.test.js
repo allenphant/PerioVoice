@@ -258,15 +258,14 @@ test("talk is put aside and the numbers after it still count", () => {
 });
 test("unread words with numbers in them stop, because later sites would shift", () => {
   const s = run(init(1), "34 34 56");
-  const [again, digits, skip] = texts(s, "33 會痛嗎三三二二 44");
+  const [again, skip] = texts(s, "33 無三二二 44");
   // Nothing was read before this face, so nothing is left to say.
   assert.equal(again.trim(), "");
-  assert.deepEqual(run(s, skip), run(s, "33 44"));
-  assert.deepEqual(run(s, digits), run(s, "33 33 22 44"));
-  for (const raw of ["三是 三四", "34 等三四五", "34下一顆"])
+  assert.deepEqual(run(s, skip), run(s, "33 22 44"));
+  for (const raw of ["三是 三四", "34 無三四四", "34下一顆"])
     assert.ok(asks(s, raw).asks[0].choices.length, raw);
-  // The chart stops there. What follows would land on the wrong sites.
-  assert.equal(asks(s, "33 會痛嗎三三二二 44").s.h.length, 4);
+  // The live view stops there, since the rest may belong to another site.
+  assert.equal(asks(s, "33 無三二二 44").s.h.length, 4);
 });
 test("bleeding after a side names its sites without the tooth", () => {
   const s = run(init(1), "34 34 56");
@@ -373,4 +372,44 @@ test("talk in the middle of a face marks that face only", () => {
     [],
   );
   assert.deepEqual(parse(init(1), "會痛嗎 三三").broken, []);
+});
+
+test("text without spaces is cut where it stops making sense", () => {
+  for (const raw of [
+    "三三二二三三四四五五六六二三無六四六",
+    "33223344556623無六46",
+    "三三 二二 三三 四四 五五 六六 二三 無六 四六",
+  ]) {
+    const r = asks(init(1), raw),
+      [ask] = r.asks;
+    assert.deepEqual(ask.at, { n: 13, j: 0, p: 1 }, raw);
+    assert.equal(ask.label, "無六", raw);
+    assert.equal(r.s.h.length, 7, raw);
+    assert.equal(run(init(1), ask.choices[0].text).h.length, 6, raw);
+    assert.equal(run(init(1), ask.choices[1].text).h.length, 8, raw);
+  }
+  // Half a pair goes with the part that could not be read.
+  assert.equal(asks(init(1), "332233五無46").asks[0].label, "五無");
+  assert.equal(asks(init(1), "332233五無46").s.h.length, 3);
+});
+test("talk between whole faces is put aside without spaces too", () => {
+  for (const raw of [
+    "三三二二三三會痛嗎三三二二四四",
+    "332233等一下332244",
+    "332233這顆出血好多喔332244",
+  ]) {
+    const r = parse(init(1), raw);
+    assert.equal(r.s.h.length, 6, raw);
+    assert.equal(r.aside.length, 1, raw);
+    assert.deepEqual(r.broken, [], raw);
+    assert.ok(r.s.h.every((a) => a.n < 13));
+    assert.deepEqual(bleeding(r.s), [], raw);
+  }
+  assert.deepEqual(parse(init(1), "三三二二會痛嗎三三").broken, ["11-0"]);
+  // Behind half a pair it may have been numbers, so it is asked about.
+  assert.equal(asks(init(1), "三三二會痛嗎二三三").asks.length, 1);
+});
+test("a full outer side settles which side bled", () => {
+  const full = run(init(1), "343434".repeat(8));
+  assert.deepEqual(run(full, "一六近心出血"), run(full, "16外側近心出血"));
 });

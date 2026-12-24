@@ -60,8 +60,11 @@ const same = [
   [/(動搖度|根叉)\s*(?:class|grade|degree)/g, "$1"],
   [/(?:其他|其它|其余|剩下)的?/g, "其餘"],
   // Speech may write 顆 as another word with the same sound.
-  [/下[一1]?(?:[顆颗棵課课刻科克]|[個个]牙?)|\bnext(?:\s*tooth)?/g, "下顆"],
-  [/跳过|略過|略过|\bskip\b/g, "跳過"],
+  [
+    /下[一1]?(?:[顆颗棵課课刻科克]|[個个]牙?)|\bnext(?:\s*tooth)?/g,
+    "下顆",
+  ],
+  [/(?:[這这那][一1]?[顆颗]\s*)?(?:跳過|跳过|略過|略过|\bskip\b)/g, "跳過"],
   [/跳至|先量|先報|先报|回到/g, "跳到"],
   [/从/g, "從"],
   [/(?:開始|开始)?(?:重新報|重新报|重报|重唸|重念)/g, "重報"],
@@ -117,7 +120,7 @@ const encode = (text) =>
 const DIGIT = /[0-9①-⑩０-９⑴-⑽]/;
 // Words that carry nothing for the chart, even inside a command.
 const filler =
-  /那個|這個|這[一1]?顆|那[一1]?顆|然後|接下來|再來|接著|剛剛|剛才|也|好|喔|哦|欸|嘛|吧|的|[嗯恩呃啊]/g;
+  /那個|這個|然後|接下來|再來|接著|剛剛|剛才|也|好|喔|哦|欸|嘛|吧|的|[嗯恩呃啊]/g;
 const known =
   /^(?:[0-9①-⑩０-９⑴-⑽]|[MF](?:[0-9dx①-⑩]|(?![^]))|R|d|換內側|換外側|換[上下]顎|外側|內側|近心|正中|遠心|未?出血|未?溢膿|缺牙|繞回|號牙?|都|其餘|不對|下顆|跳過|跳到|從|重報|清空|植體|改|無退縮|退縮|蓋過)+$/;
 // "一點", "一下" and "三十秒" hold a number that is not a depth.
@@ -206,6 +209,11 @@ function unglue(piece, unit) {
       word;
     while (!read(spokenIdiom) && (word = read(spokenWord)))
       [good, i] = [good + word, i + word.length];
+    // 好 in 好痛 is part of the phrase, although it means nothing by itself.
+    if (i < piece.length) {
+      const own = good.match(RegExp("(?:" + filler.source + ")+$"))?.[0] ?? "";
+      [good, bad] = [good.slice(0, good.length - own.length), own];
+    }
     if (good)
       parts.push({ piece: good, code: encode(good.replace(filler, "")) });
     // Unread words end where the next number starts.
@@ -221,8 +229,11 @@ function unglue(piece, unit) {
       // Its other half goes with it. A short run is dropped or kept as one.
       odd = run.slice(0, count),
       few = !count && run.length <= 6 && i + run.length === piece.length;
+    const lead = RegExp(NUMBER + "$").exec(good)?.[0] ?? "";
     parts.push({
       piece: bad,
+      lead,
+      tight: !!lead && !!run && bad.length === 2,
       code: HOLE,
       stretch: bad,
       label: bad + (count ? odd : few ? run : ""),
@@ -230,7 +241,7 @@ function unglue(piece, unit) {
       whole: !!run && !count,
       talk: bad.length > 1 && !count,
       // 上一 may still become 上一顆, while 無六 is complete.
-      last:
+      open:
         !run ||
         (/^[上下這那]$/.test(bad) && run.length < 2 && i + 1 === piece.length),
     });
@@ -335,8 +346,11 @@ export function settle(raw, s, unit = 2) {
       end: 0,
       // Between two faces, a longer phrase with whole numbers behind it is talk.
       talk: part.talk ? say(part.stretch) : null,
+      stretch: part.stretch,
+      lead: part.lead,
+      tight: part.tight,
       // Speech arrives while it is being said, as in 三四出 for 三四出血.
-      last: part.last && !/\S/.test(words(parts.slice(i + 2))),
+      open: part.open && !/\S/.test(words(parts.slice(i + 2))),
     });
   });
   const asks = [];
@@ -357,11 +371,14 @@ export function settle(raw, s, unit = 2) {
 
   // Keep where words began, and where something was put aside, beside the code.
   let marked = "",
-    parted = false;
+    parted = false,
+    listing = false;
   const starts = new Set(),
     talk = new Set(),
+    commas = new Set(),
     unread = new Map();
   for (const c of code) {
+    if (c === "、") listing = true;
     if (c === TALK) talk.add(marked.length);
     if (c === HOLE)
       unread.set(marked.length, [
@@ -372,11 +389,13 @@ export function settle(raw, s, unit = 2) {
       parted = true;
       continue;
     }
+    if (listing) commas.add(marked.length);
+    listing = false;
     if (parted) starts.add(marked.length);
     parted = false;
     marked += c;
   }
-  return { marked, starts, talk, unread, asks, aside };
+  return { marked, starts, commas, talk, unread, asks, aside };
 }
 const isTooth = (s, n) =>
   s.teeth.some((t) => !t.is_missing && String(t.tooth) === n);

@@ -1878,7 +1878,9 @@ button:focus-visible {
     max-width: 38px;
   }
 }
-@media (max-height: 650px) and (max-width: 930px) {
+/* The stop button has to stay in view while recording. Below this height, the
+   tooth picture gives way to the current value, which says the same. */
+@media (max-height: 860px) and (max-width: 930px) {
   body:has(#voice.live) .panMouth,
   body:has(#voice.live) .right .bar {
     display: none;
@@ -2144,6 +2146,19 @@ dialog input {
     min-height: 44px;
   }
 }
+/* On phones, the value just heard stands beside the tooth number. */
+@media (max-width: 930px) {
+  #target .got {
+    order: 1;
+  }
+  #target:has(.got) > div:not([class]) {
+    order: 2;
+    flex-basis: 100%;
+  }
+  #target:has(.got) > button {
+    order: 3;
+  }
+}
 .aside {
   color: var(--muted);
 }
@@ -2169,11 +2184,6 @@ dialog input {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-@media (min-width: 931px) {
-  #setAside {
-    display: none;
-  }
 }
 .chart .bar small#restDone {
   display: block;

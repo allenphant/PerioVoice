@@ -23,9 +23,18 @@ export const askText = ({ at, label }) =>
   "「" +
   label +
   "」";
+// A tooth taken for a depth leaves one pair too many, so point at it first.
+export const maybeText = ({ maybeTooth = [] }) =>
+  maybeTooth.length
+    ? "。" +
+      maybeTooth
+        .map((a) => a.n + " " + sideName(a.j) + "那句可能是 " + a.tooth)
+        .join("、") +
+      " 號牙"
+    : "";
 // Why the numbers do not fit, or null when they do. kind is
 //   ask    something was heard that has to be settled first
-//   late   the same, but the last word may still be incomplete
+//   unsaid the same, but a command may still be going on
 //   extra  more numbers than the side or the quadrant has room for
 //   odd    a number without its partner. PD and AL are said together
 //   short  only whole pairs, but the face is not finished yet
@@ -35,9 +44,13 @@ export function miscount(live) {
     const text = askText(live.asks[0]);
     return {
       // PD alone may stop inside a side, like pairs do.
-      kind: live.asks[0].partial ? "short" : live.asks[0].last ? "late" : "ask",
+      kind: live.asks[0].partial
+        ? "short"
+        : live.asks[0].open
+          ? "unsaid"
+          : "ask",
       id: "ask-" + text,
-      text: text + "待確認",
+      text: text + "待確認" + maybeText(live),
     };
   }
   const c = cursor(live.s),
@@ -53,10 +66,13 @@ export function miscount(live) {
     return {
       // Two digits may be a tooth whose command is still being said.
       kind: route(live.s).some((t) => String(t.tooth) === tail)
-        ? "late"
+        ? "unsaid"
         : "extra",
       id: "extra-" + live.s.h.length,
-      text: (c ? sideName(c.j) : "本象限") + "已經滿了，又多收到數字",
+      text:
+        (c ? sideName(c.j) : "本象限") +
+        "已經滿了，又多收到數字" +
+        maybeText(live),
     };
   if (live.early?.length)
     return {
@@ -83,8 +99,15 @@ export function miscount(live) {
 
 // Stopping in the middle is normal: a patient swallows, a mirror is changed.
 // So a pause gets a soft tone. Half a pair more likely means a lost number.
-// Speech arrives half said: 三四出 comes before 三四出血.
-export const PAUSES = { ask: 0, extra: 0, late: 1500, odd: 4000, short: 6000 };
+// Speech arrives while a command is half said, such as 三四出 for 三四出血. What
+// could still become valid sounds only once it has stopped growing.
+export const PAUSES = {
+  ask: 0,
+  extra: 0,
+  unsaid: 1500,
+  odd: 4000,
+  short: 6000,
+};
 // The tone for a problem after ms without new numbers, or null.
 export function pauseTone(live, ms) {
   const problem = miscount(live);
@@ -158,7 +181,7 @@ export function press({
   if (draft)
     return cursor(draft.s)
       ? "start"
-      : doubt || draft.aside.length || rare(draft)
+      : doubt || draft.aside.length || draft.maybeTooth.length || rare(draft)
         ? "look"
         : "confirm";
   return live && !live.asks?.length && /^[0-9]$/.test(live.tail)

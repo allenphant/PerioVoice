@@ -144,7 +144,6 @@ test("a pair that names a tooth in this quadrant asks before bleeding is stored"
     [1, "343416出血", false],
     [1, "34 34 一、六、出血 34 56", false],
     [1, "34 34 一六未出血", true],
-    [3, "3/4 45 三六出血", false],
   ]) {
     const s = init(q),
       { asks } = unsure(s, raw);
@@ -207,14 +206,14 @@ test("with no open site the question can only be about the tooth", () => {
   }
 });
 test("several unclear pairs are asked in order or settled together as depths", () => {
-  const r = unsure(init(3), "34出血 56 45出血 33未出血 36");
+  const r = unsure(init(3), "38出血 56 45出血 38未出血 36");
   assert.deepEqual(
     r.asks.map((a) => a.label),
-    ["34出血", "33未出血"],
+    ["38出血", "38未出血"],
   );
   assert.deepEqual(
     run(init(3), answer(r, r.asks)),
-    run(init(3), "3/4出血 56 45出血 3/3未出血 36"),
+    run(init(3), "3/8出血 56 45出血 3/8未出血 36"),
   );
   const next = unsure(init(3), answer(r, [r.asks[0]], [["外側近心"]]));
   assert.equal(next.asks.length, 1);
