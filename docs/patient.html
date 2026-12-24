@@ -5,10 +5,10 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <link rel="icon" href="data:," />
     <title>PerioVoice｜牙周紀錄</title>
-    <script type="module" crossorigin src="./assets/index-ClAAY7Ij.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-Bs1KbVFu.css">
+    <script type="module" crossorigin src="./assets/index-qg07iXaA.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-Cd54hBCu.css">
   </head>
-  <body>
+  <body data-mode="read">
     <header>
       <nav>
         <div class="brand">
@@ -47,77 +47,23 @@
         </div>
         <div class="sp"></div>
         <div id="progress"></div>
-        <button id="present" hidden>患者展示</button>
       </section>
-      <section id="recordBar" hidden>
-        <button id="manage">紀錄管理</button
-        ><button id="wipe" class="danger">清除</button><span id="saved"></span>
-        <button id="toVoice">前往報數 ↓</button>
-      </section>
-      <div class="panels">
-        <article class="left">
-          <div class="bar">
-            <h2><i data-lucide="box"></i>3D 牙床</h2>
-            <div class="sp"></div>
-            <div id="quadrants"></div>
-          </div>
-          <div id="views">
-            <button data-view="solid" aria-pressed="true">實體</button
-            ><button id="wire" data-view="wire">線框</button
-            ><button data-view="radio">牙根透視</button
-            ><button data-view="layers">分層</button
-            ><button data-view="dots">點雲</button
-            ><button data-view="pano">全口展開</button>
-          </div>
-          <div id="stage">
-            <div id="scene"></div>
-            <div id="pan" hidden></div>
-            <div class="tools">
-              <button id="plus" aria-label="放大">
-                <i data-lucide="plus"></i></button
-              ><button id="minus" aria-label="縮小">
-                <i data-lucide="minus"></i></button
-              ><button id="reset" aria-label="回正">
-                <i data-lucide="rotate-ccw"></i>
-              </button>
-            </div>
-            <span id="arch"></span><small id="sketch" hidden>解剖示意</small>
-          </div>
-          <section id="clinical" hidden></section>
-          <div id="layers" hidden>
-            <label><input checked type="checkbox" id="crowns" />牙冠</label
-            ><label><input checked type="checkbox" id="roots" />牙根</label
-            ><label><input checked type="checkbox" id="gums" />牙齦</label
-            ><label><input checked type="checkbox" id="bone" />齒槽骨</label
-            ><label><input checked type="checkbox" id="findings" />標記</label>
-          </div>
-          <div id="scale" hidden>
-            <select id="metric" aria-label="著色數值">
-              <option value="pd">PD</option>
-              <option value="al">AL</option>
-            </select>
-            <b>●</b> <span id="range1">0–3</span>　<b>●</b>
-            <span id="range2">4–5</span>　<b>●</b>
-            <span id="range3">≥6</span> mm　<b>◉</b> 出血　× 缺牙<br />　M
-            動搖度 · FI 根叉 · 點牙位看六點數值
-          </div>
-          <div class="legend">
-            <span>目前牙位</span><span>已記錄</span><span>未記錄</span>
-            <div class="sp"></div>
-            <small>拖曳旋轉 · 滾輪縮放</small>
-          </div>
-        </article>
-        <article class="right">
-          <div class="bar">
-            <h2><i data-lucide="audio-lines"></i>語音紀錄</h2>
-            <div class="sp"></div>
-            <select id="asr" aria-label="語音引擎">
-              <option value="web">瀏覽器語音</option>
-              <option value="local">離線語音 · 實驗</option></select
-            ><small id="status">●　待命中</small>
-          </div>
+      <!-- One screen at a time. data-for says which one a part belongs to. -->
+      <div id="modes" role="group" aria-label="畫面">
+        <button data-mode="read" aria-pressed="true">報數</button
+        ><button data-mode="check" aria-pressed="false">核對</button
+        ><button data-mode="show" aria-pressed="false">說明</button>
+      </div>
+      <!-- Whose record this is. There is no name, only the date and the time. -->
+      <p id="saved" hidden></p>
+      <div id="quadrants" role="group" aria-label="象限"></div>
+      <!-- Reading aloud. The tooth stays on top and the microphone at the bottom,
+           and only the part between them scrolls. -->
+      <article class="right" data-for="read" aria-label="報數">
+        <div id="target"></div>
+        <div id="between">
           <div id="broken" role="alert" hidden></div>
-          <div id="target"></div>
+          <section id="talk" role="status" hidden></section>
           <section id="reading" aria-label="照唸練習" hidden>
             <div class="row">
               <small>照著唸 · 練習文字，不是病人資料</small>
@@ -135,51 +81,72 @@
             <small id="setAside" class="aside" hidden></small>
             <div id="faces"></div>
           </div>
+          <div id="preview" aria-live="polite"></div>
+          <div id="replays"></div>
+          <details id="more">
+            <summary>更多：語音引擎、報法、打字、範例</summary>
+            <label class="row"
+              >語音引擎
+              <select id="asr">
+                <option value="web">瀏覽器語音</option>
+                <option value="local">離線語音 · 實驗</option>
+              </select></label
+            >
+            <button id="way"></button>
+            <button id="handsfree"></button>
+            <button id="readingOn" hidden>顯示照唸文字</button>
+            <div class="manual">
+              <input
+                id="words"
+                autocomplete="off"
+                placeholder="或輸入口令，例如 三四 三四 五六"
+                aria-label="口令"
+              /><button id="send" aria-label="解析">
+                <i data-lucide="arrow-right"></i>
+              </button>
+            </div>
+            <div id="quick"></div>
+            <button id="simulate">▷ 試看逐牙報數</button>
+            <div class="bottom">
+              <button id="undo"><i data-lucide="undo-2"></i>復原</button
+              ><button id="back">上一顆</button
+              ><button id="wrap">
+                <i data-lucide="corner-down-left"></i>繞回
+              </button>
+              <div class="sp"></div>
+              <button id="sample"><i data-lucide="play"></i>範例演示</button>
+            </div>
+          </details>
+        </div>
+        <div id="base">
           <div id="voice">
+            <button id="hold" hidden>暫停</button>
             <div class="wave"></div>
             <button id="mic" aria-label="開始語音">
               <i data-lucide="mic"></i>
             </button>
-            <button id="nextFace" hidden>下一顆</button>
             <div class="wave"></div>
+            <button id="nextFace" hidden>下一顆</button>
           </div>
-          <b id="speak">點擊麥克風開始報數</b
-          ><small class="privacy"
+          <b id="speak">點擊麥克風開始報數</b>
+          <small id="status">● 待命中</small>
+          <small class="privacy"
             >中文（台灣） · 語音可能傳至雲端，限模擬資料</small
           >
-          <button id="way"></button>
-          <button id="handsfree"></button>
-          <button id="readingOn" hidden>顯示照唸文字</button>
-          <div id="replays"></div>
-          <div class="manual">
-            <input
-              id="words"
-              autocomplete="off"
-              placeholder="或輸入口令，例如 三四 三四 五六"
-              aria-label="口令"
-            /><button id="send" aria-label="解析">
-              <i data-lucide="arrow-right"></i>
-            </button>
-          </div>
-          <div id="quick"></div>
-          <button id="simulate">▷ 試看逐牙報數</button>
-          <div id="preview" aria-live="polite"></div>
-          <div class="bottom">
-            <button id="undo"><i data-lucide="undo-2"></i>復原</button
-            ><button id="back">上一顆</button
-            ><button id="wrap">
-              <i data-lucide="corner-down-left"></i>繞回
-            </button>
-            <div class="sp"></div>
-            <button id="sample"><i data-lucide="play"></i>範例演示</button>
-          </div>
-        </article>
-      </div>
-      <article class="chart">
+        </div>
+      </article>
+      <!-- Checking what was stored: the numbers, and later their history. -->
+      <section id="recordBar" data-for="check" hidden>
+        <button id="manage">紀錄管理</button
+        ><button id="wipe" class="danger">清除</button>
+      </section>
+      <section id="clinical" data-for="check"></section>
+      <article class="chart" data-for="check">
         <div class="bar">
           <h2><i data-lucide="table-2"></i>牙周紀錄表</h2>
           <small id="qname"></small>
           <div class="sp"></div>
+          <button id="undoChart">復原</button>
           <button id="rest">其餘未出血</button>
           <small id="restDone"></small>
           <small>點選數值可編輯 · 點選圓點標記出血</small>
@@ -187,6 +154,63 @@
           <button id="restNormal">分級其餘正常</button>
         </div>
         <div id="grid"></div>
+      </article>
+      <!-- What belongs to the whole record. shelf.js opens these. -->
+      <section id="records" data-for="check" hidden>
+        <button id="changesNow">修改紀錄</button
+        ><button id="compareNow">前後比較</button>
+      </section>
+      <!-- Explaining to the patient: the pictures. -->
+      <article class="left" data-for="show">
+        <div class="bar">
+          <h2><i data-lucide="box"></i>3D 牙床</h2>
+          <div class="sp"></div>
+          <button id="present" hidden>患者展示</button>
+        </div>
+        <div id="views">
+          <button data-view="solid" aria-pressed="true">實體</button
+          ><button id="wire" data-view="wire">線框</button
+          ><button data-view="radio">牙根透視</button
+          ><button data-view="layers">分層</button
+          ><button data-view="dots">點雲</button
+          ><button data-view="pano">全口展開</button>
+        </div>
+        <div id="stage">
+          <div id="scene"></div>
+          <div id="pan" hidden></div>
+          <div class="tools">
+            <button id="plus" aria-label="放大">
+              <i data-lucide="plus"></i></button
+            ><button id="minus" aria-label="縮小">
+              <i data-lucide="minus"></i></button
+            ><button id="reset" aria-label="回正">
+              <i data-lucide="rotate-ccw"></i>
+            </button>
+          </div>
+          <span id="arch"></span><small id="sketch" hidden>解剖示意</small>
+        </div>
+        <div id="layers" hidden>
+          <label><input checked type="checkbox" id="crowns" />牙冠</label
+          ><label><input checked type="checkbox" id="roots" />牙根</label
+          ><label><input checked type="checkbox" id="gums" />牙齦</label
+          ><label><input checked type="checkbox" id="bone" />齒槽骨</label
+          ><label><input checked type="checkbox" id="findings" />標記</label>
+        </div>
+        <div id="scale" hidden>
+          <select id="metric" aria-label="著色數值">
+            <option value="pd">PD</option>
+            <option value="al">AL</option>
+          </select>
+          <b>●</b> <span id="range1">0–3</span>　<b>●</b>
+          <span id="range2">4–5</span>　<b>●</b>
+          <span id="range3">≥6</span> mm　<b>◉</b> 出血　× 缺牙<br />　M 動搖度
+          · FI 根叉 · 點牙位看六點數值
+        </div>
+        <div class="legend">
+          <span>目前牙位</span><span>已記錄</span><span>未記錄</span>
+          <div class="sp"></div>
+          <small>拖曳旋轉 · 滾輪縮放</small>
+        </div>
       </article>
       <footer>
         研究用原型 · 牙床為示意模型，未經臨床驗證 · 僅限模擬資料 ·
