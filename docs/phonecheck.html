@@ -41,6 +41,7 @@ const states={
  async missing(){$("info").click()},
  async scales(){$("scales").click()},
  async live(){key();await nap(300);SR.last.say("三四 三九 嘴巴再張大一點");await nap(300)},
+ async full(){key();await nap(300);SR.last.say("三四 三九 五六 三四 三九 嘴巴再張大一點");await nap(300);log("報數中 "+f.width+"x"+f.height+" 停止鈕 "+vis($("mic"))+" 剛收到 "+vis(w.document.querySelector(".got"))+" 閒話 "+vis($("setAside")))},
  async top(){w.scrollTo(0,0)}
 }
 const tests={
@@ -56,7 +57,7 @@ const tests={
   $("scales").click();await nap(150);log("分級標準 "+$("modal").textContent.slice(0,400));small("分級");$("modal").close();
   w.scrollTo(0,1e5);await nap(100);key();await nap(300);SR.last.say("三四 三四 嘴巴再張大一點");await nap(300);show("報數中");const c=w.document.querySelector(".got");log("剛收到 "+c?.textContent+" "+vis(c)+" 閒話 "+$("setAside").textContent+" "+vis($("setAside"))+" 草稿 "+vis(w.document.querySelector("#preview .aside")));small("報數中");key();await nap(400);show("停止")},
  // Several screens side by side for one screenshot: &s=aside,table,export
- async gallery(){const all=[];for(const n of P.get("s").split(",")){await open("web");w.SpeechRecognition=w.webkitSpeechRecognition=SR;fakeMic();await states[n]();await nap(200);all.push(f);const g=f.cloneNode();f.parentNode.append(g);g.removeAttribute("src");f=g}document.querySelector("div").style.cssText="display:flex;gap:6px"},
+ async gallery(){const all=[];for(const item of P.get("s").split(",")){const [n,size]=item.split("@");if(size)[f.width,f.height]=size.split("x");await open("web");w.SpeechRecognition=w.webkitSpeechRecognition=SR;fakeMic();await states[n]();await nap(200);all.push(f);const g=f.cloneNode();f.parentNode.append(g);g.removeAttribute("src");f=g}document.querySelector("div").style.cssText="display:flex;gap:6px"},
  async look(){await open("local");show("look")},
  async silence(){await ready();key();await listening();await nap(5000);show("5秒只有提示音");key();await stopped();await nap(300);show("停止");log("tones "+tones)},
  async quadrant(){await ready();type("15、16、17、18缺牙");btn("#preview","確認寫入").click();await nap(300);show("缺牙")
@@ -75,7 +76,7 @@ const tests={
   key();await nap(300);for(let i=0;i<3;i++){SR.last.onend();await nap(350)}show("連續三次沒聲音");type("");key();await nap(200);SR.last.onerror({error:"network"});SR.last.onend();await nap(300);show("斷網");log("tones "+tones+" starts "+SR.n)},
  async ask(){await open("web");w.SpeechRecognition=w.webkitSpeechRecognition=SR;fakeMic();key();await nap(300);SR.last.say("三四 三四 一六出血");await nap(400);show("聽到");key();await nap(600);show("停止");const a=w.document.querySelector(".ask");log("提問 "+vis(a)+" 深度鈕 "+vis(a?.querySelector("button"))+" 記為 "+vis(btn(".ask","記為"))+" 選項 "+[...a.querySelectorAll("button")].map(e=>e.textContent).join("/"));await nap(800);key();await nap(300);show("再按鍵（不可寫入）")}
 }
-const go=document.getElementById("go").onclick=async()=>{for(const t of T){log("== "+t);tones=liveTones=0;try{await tests[t]();log("ok "+t)}catch(e){log("FAIL "+e.message+" @ "+(w?$("speak").textContent:""))}}f.remove();if(T[0]==="gallery")L.textContent="DONE";else log("DONE")}
+const go=document.getElementById("go").onclick=async()=>{for(const t of T){log("== "+t);tones=liveTones=0;try{await tests[t]();log("ok "+t)}catch(e){log("FAIL "+e.message+" @ "+(w?$("speak").textContent:""))}}f.remove();if(T[0]==="gallery")L.textContent=lines.filter(l=>l.startsWith("報數中")).join("\n")+" DONE";else log("DONE")}
 // &auto=1 starts by itself. Only for checks that need no real sound: chart, gallery, ask.
 if(P.get("auto"))setTimeout(go,500)
 </script></html>
