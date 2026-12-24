@@ -51,7 +51,7 @@ test("all quadrants", () => {
   }
 });
 
-import { replaceFace } from "./engine.js";
+import { answer, replaceFace } from "./engine.js";
 test("partial keeps preceding sites without touching the chart", () => {
   const s = init(1);
   assert.throws(
@@ -128,4 +128,183 @@ test("import rejects duplicate, incompatible, partial, discontinuous or missing 
     f(a);
     assert.throws(() => readRecord(a));
   }
+});
+
+const unsure = (s, raw) => {
+  try {
+    parse(s, raw);
+  } catch (e) {
+    if (e.prefix?.asks.length) return e.prefix;
+    throw e;
+  }
+  assert.fail(raw + " should ask");
+};
+test("a pair that names a tooth in this quadrant asks before bleeding is stored", () => {
+  for (const [q, raw, no] of [
+    [1, "34 34 一六出血", false],
+    [1, "34 34 16出血", false],
+    [1, "343416出血", false],
+    [1, "34 34 一、六、出血 34 56", false],
+    [1, "34 34 一六未出血", true],
+    [3, "3/4 45 三六出血", false],
+  ]) {
+    const s = init(q),
+      { asks } = unsure(s, raw);
+    assert.equal(asks.length, 1);
+    assert.equal(asks[0].no, no);
+    assert.deepEqual(
+      asks[0].items.map((a) => [a.n, a.depth]),
+      [[q * 10 + 6, { n: q * 10 + 1, j: 0, p: 2 }]],
+    );
+    assert.deepEqual(s, init(q));
+  }
+});
+test("answering depth keeps the pair in place, also after later edits", () => {
+  const r = unsure(init(1), "10/11 34 一六出血 34 56 10/11");
+  const text = answer(r, r.asks);
+  const a = parse(init(1), text);
+  const t = face(a.s.teeth[0], 0)[2];
+  assert.deepEqual([t.pd, t.al, t.bop], [1, 6, true]);
+  assert.equal(face(a.s.teeth[0], 0)[0].al, 11);
+  assert.equal(face(a.s.teeth[1], 0)[2].al, 11);
+  // A corrected face must not bring the settled question back.
+  const b = parse(init(1), replaceFace(a, 12, 0, "44 55 66", 6));
+  assert.equal(face(b.s.teeth[0], 0)[2].bop, true);
+  assert.equal(face(b.s.teeth[1], 0)[0].pd, 4);
+  const c = parse(init(1), replaceFace(a, 11, 0, "33 44 17", 6));
+  assert.deepEqual(
+    [face(c.s.teeth[0], 0)[2].al, face(c.s.teeth[0], 0)[2].bop],
+    [7, true],
+  );
+});
+test("answering tooth marks only the chosen sites and shifts nothing", () => {
+  let r = unsure(init(1), "34 34 一六出血 56 45");
+  const a = run(init(1), answer(r, r.asks, [["外側遠心", "內側近心"]]));
+  assert.deepEqual(
+    a,
+    run(init(1), "34 34 56 45 16外側遠心出血 16內側近心出血"),
+  );
+  assert.equal(a.teeth[5].measurements.buccal[2].bop, true);
+  assert.equal(a.teeth[5].measurements.lingual[2].bop, true);
+  assert.equal(a.h.length, 4);
+  r = unsure(init(1), "一六未出血");
+  assert.equal(
+    run(init(1), answer(r, r.asks, [["外側正中"]])).teeth[5].measurements
+      .buccal[1].bop,
+    false,
+  );
+});
+test("with no open site the question can only be about the tooth", () => {
+  const outer = run(init(1), "34".repeat(24)),
+    full = run(outer, "繞回" + "45".repeat(24));
+  for (const s of [outer, full]) {
+    const r = unsure(s, "一六出血");
+    assert.equal(r.asks[0].items[0].depth, null);
+    assert.deepEqual(r.s, s);
+    assert.equal(
+      run(s, answer(r, r.asks, [["外側近心"]])).teeth[5].measurements.buccal[0]
+        .bop,
+      true,
+    );
+  }
+});
+test("several unclear pairs are asked in order or settled together as depths", () => {
+  const r = unsure(init(3), "34出血 56 45出血 33未出血 36");
+  assert.deepEqual(
+    r.asks.map((a) => a.label),
+    ["34出血", "33未出血"],
+  );
+  assert.deepEqual(
+    run(init(3), answer(r, r.asks)),
+    run(init(3), "3/4出血 56 45出血 3/3未出血 36"),
+  );
+  const next = unsure(init(3), answer(r, [r.asks[0]], [["外側近心"]]));
+  assert.equal(next.asks.length, 1);
+  assert.deepEqual(next.asks[0].items[0].depth, { n: 31, j: 0, p: 2 });
+});
+test("clear phrases go straight through", () => {
+  for (const [q, raw, n, bop] of [
+    [1, "34 34 1/6出血", 3, true],
+    [1, "34 34 １／６未出血", 3, false],
+    [1, "34 34 56出血", 3, true],
+    [1, "34 34 三四出血", 3, true],
+    [1, "34 34 19出血", 3, true],
+    [1, "16缺牙 34 34 16出血", 3, true],
+    [2, "34 34 16出血", 3, true],
+    [1, "34 34 16 34", 4, null],
+    [1, "34 34 10/11出血", 3, true],
+  ]) {
+    const a = run(init(q), raw);
+    assert.equal(a.h.length, n, raw);
+    assert.equal(face(a.teeth[0], 0)[2].bop, bop, raw);
+  }
+  const a = run(init(1), "34 34 一六外側遠心出血 16動搖度二 16根叉一 56");
+  assert.equal(a.h.length, 3);
+  assert.equal(face(a.teeth[5], 0)[2].bop, true);
+  assert.equal(a.teeth[5].mobility, 2);
+});
+test("the tryout sheet still gives its documented chart", () => {
+  let s = init(1);
+  for (const raw of [
+    "12、14、15、17、18缺牙",
+    "34 34 56出血 23 33 45 45 69 56",
+    "繞回",
+    "67 45 34 34 23 34 45 33 23",
+    "16動搖度二 16根叉一",
+  ])
+    s = run(s, raw);
+  assert.equal(s.phase, 3);
+  assert.equal(s.h.length, 18);
+  assert.equal(face(s.teeth[0], 0)[2].bop, true);
+  assert.deepEqual(
+    face(s.teeth[5], 1).map((x) => [x.pd, x.al]),
+    [
+      [6, 7],
+      [4, 5],
+      [3, 4],
+    ],
+  );
+  assert.deepEqual([s.teeth[5].mobility, s.teeth[5].furcation], [2, 1]);
+});
+
+test("teeth listed together before bleeding are one question that shows them all", () => {
+  const r = unsure(init(1), "34 34 34 一六、一七出血 45");
+  assert.equal(r.asks.length, 1);
+  assert.equal(r.asks[0].label, "16、17出血");
+  const rest = "34 34 34 45 ";
+  for (const [places, same] of [
+    [[], "34 34 34 1/6 1/7出血 45"],
+    [[undefined, ["外側近心"]], "34 34 34 1/6 45 17外側近心出血"],
+    [
+      [["內側遠心"], ["外側近心", "外側遠心"]],
+      rest + "16內側遠心出血 17外側近心出血 17外側遠心出血",
+    ],
+  ]) {
+    const a = parse(init(1), answer(r, r.asks, places));
+    assert.deepEqual(a.s, run(init(1), same));
+    assert.deepEqual(a.warn, []);
+  }
+  // Nothing before the last depth-like pair is dragged into the question.
+  assert.equal(unsure(init(1), "34 56 1/6 一七出血").asks[0].label, "17出血");
+});
+test("a list of teeth is also asked about when few or no sites are open", () => {
+  const done = run(init(1), "34".repeat(24) + "繞回" + "45".repeat(24));
+  let r = unsure(done, "一六、一七未出血");
+  assert.deepEqual(
+    r.asks[0].items.map((a) => a.depth),
+    [null, null],
+  );
+  assert.deepEqual(r.s, done);
+  const s = run(done, answer(r, r.asks, [["外側近心"], ["內側近心"]]));
+  assert.equal(s.teeth[5].measurements.buccal[0].bop, false);
+  assert.equal(s.teeth[6].measurements.lingual[2].bop, false);
+  r = unsure(run(init(1), "34".repeat(23)), "一六、一七出血");
+  assert.deepEqual(r.asks[0].items[0].depth, { n: 18, j: 0, p: 2 });
+  assert.equal(r.asks[0].items[1].depth, null);
+});
+test("a possible tooth before a named site is pointed out without stopping", () => {
+  const a = parse(init(1), "34 34 一六、一七外側近心出血");
+  assert.match(a.warn[0], /^16 記成 PD 1／AL 6/);
+  for (const raw of ["34 34 56 一七外側近心出血", "34 34 1/6 一七外側近心出血"])
+    assert.deepEqual(parse(init(1), raw).warn, []);
 });
