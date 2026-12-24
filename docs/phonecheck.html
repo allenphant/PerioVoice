@@ -176,7 +176,7 @@ Object.assign(tests,{
 })
 states.reopened=async()=>{await write("三四三四五六 下一顆");type("四五四五四五");await nap(700);await web(true)}
 states.list=async()=>{await write("三四三四五六 下一顆");type("四五四五四五");await nap(700);await closeTab();await web(true)}
-states.asked=async()=>{await write("三四三四五六 下一顆");later(40);await press(300)}
+states.asked=async()=>{await write("三四三四五六 下一顆");later(40);await press(300);f.contentWindow.focus();$("resume").focus();w.addEventListener("keydown",e=>L.textContent+=" 真按鍵 "+e.code+" 視窗"+($("modal").open?"還在":"沒了"),true);w.addEventListener("keyup",()=>setTimeout(()=>L.textContent+=" 放開後"+($("modal").open?"還在":"沒了")+(live()?" 錄音中":""),100),true)}
 states.manage=async()=>{await write("三四三四五六 下一顆");await manage();btn("#modal","下一位").click();await nap(500);await write("五五五五五五 下一顆");await manage();$("modal").scrollTop=1e4}
 states.bar=async()=>{await write("三四三四五六 下一顆");w.scrollTo(0,0)}
 states.history=async()=>{await write("三四三四五六 下一顆");await write("一一外側遠心改六七");await manage();$("changes").click()}
