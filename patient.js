@@ -1,4 +1,4 @@
-import { init, face } from "./engine.js";
+import { init, face, quadrants } from "./chart.js";
 import { sideName, siteName, sitesAcross } from "./names.js";
 import { section } from "./patient-section.js";
 import { patientModel } from "./patient-model.js";
@@ -48,7 +48,9 @@ export function example() {
   return all;
 }
 export function present(all, arch, demo = false) {
-  const teeth = all.flatMap((s) => s.teeth).filter((t) => !t.is_missing);
+  const teeth = quadrants(all)
+    .flatMap((s) => s.teeth)
+    .filter((t) => !t.is_missing);
   const measured = teeth.filter((t) =>
     Object.values(t.measurements)
       .flat()
@@ -159,9 +161,9 @@ export function present(all, arch, demo = false) {
                   '" aria-pressed="' +
                   (k === j && p === ix) +
                   '" ' +
-                  (v.pd == null ? "disabled" : "") +
+                  (v.pd == null || v.al == null ? "disabled" : "") +
                   ">" +
-                  (v.pd == null ? "–" : v.pd + " / " + v.al) +
+                  (v.pd == null ? "–" : v.pd + " / " + (v.al ?? "–")) +
                   "</button>"
                 );
               })
@@ -191,7 +193,9 @@ export function present(all, arch, demo = false) {
     const entries = [...face(selected, 0), ...face(selected, 1)];
     const idx = entries.reduce(
       (best, a, k) =>
-        a.pd != null && (best < 0 || a.pd > entries[best].pd) ? k : best,
+        a.pd != null && a.al != null && (best < 0 || a.pd > entries[best].pd)
+          ? k
+          : best,
       -1,
     );
     j = +(idx >= 3);

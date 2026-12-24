@@ -22,7 +22,7 @@ export function question(result, send) {
   const { asks } = result,
     [ask] = asks,
     { items } = ask,
-    word = (ask.no ? "未" : "") + "出血",
+    word = (ask.no ? "未" : "") + (ask.what ?? "出血"),
     all = asks.flatMap((a) => a.items),
     places = [],
     box = document.createElement("section");

@@ -38,6 +38,7 @@ import {
   startTone,
   stopTone,
   startsInner,
+  turning,
   unchecked,
   unrecorded,
   usableKey,
@@ -60,15 +61,31 @@ import {
 } from "lucide";
 import { model } from "./model.js";
 import {
-  init,
   parse,
   face,
   fi,
+  arrange,
+  clearTooth,
   cursor,
+  examined,
+  faces,
+  isSkipped,
+  legs,
+  loss,
+  orderOf,
+  phase,
+  quadrants,
+  reportOf,
   route,
   setGrade,
-  clearTooth,
+  setSite,
+  setSkipped,
+  shownFace,
+  toothOf,
+  unitOf,
 } from "./engine.js";
+import { isRoute } from "./routes.js";
+import { wayDialog, wayName } from "./ways.js";
 import { kinds } from "./scales.js";
 import { spokenWrap } from "./words.js";
 import { odd } from "./limits.js";
@@ -114,9 +131,32 @@ let all = fresh(),
   undo = [],
   draft,
   rec;
-const state = () => all[q - 1],
+// all holds the four quadrants, or one section when the route covers the whole
+// mouth. q is the quadrant on screen either way.
+const whole = () => all.length === 1,
+  part = () => (whole() ? 0 : q - 1),
+  state = () => all[part()],
   names = ["右上", "左上", "左下", "右下"],
   side = ["外側", "內側"];
+const area = (i = part()) => (whole() ? "全口" : names[i]);
+const quadrantOf = (n) => Math.floor(n / 10);
+const pairText = (t, a) =>
+  a.pd == null
+    ? "·"
+    : reportOf(state()) === "pd"
+      ? a.pd + (a.margin_mm === null ? "" : edgeText(a))
+      : a.pd + "/" + a.al;
+// Words, not signs: programs disagree on whether receding is plus or minus.
+const edgeText = (a) =>
+  a.cej === "hidden"
+    ? "看不到"
+    : a.margin_mm === null
+      ? "–"
+      : a.margin_mm > 0
+        ? "退" + a.margin_mm
+        : a.margin_mm < 0
+          ? "蓋" + -a.margin_mm
+          : "平";
 function pickTooth(n) {
   if (live && !rec) {
     const match = live.spans.findLast((a) => a.n === n);
@@ -125,7 +165,7 @@ function pickTooth(n) {
   if (!idle()) return;
   q = Math.floor(n / 10);
   render();
-  detail(state().teeth[(n % 10) - 1]);
+  detail(toothOf(state(), n));
 }
 const arch = model($("scene"), pickTooth);
 let thresholds = [4, 6];
@@ -168,7 +208,7 @@ function idle() {
     }
     notice.textContent = rec
       ? "請先停止錄音。"
-      : "本象限還有草稿，請先確認寫入或取消。";
+      : "還有草稿，請先確認寫入或取消。";
     preview.scrollTop = 0;
     let hint = $("pendingHint");
     if (!hint) {
@@ -189,7 +229,7 @@ function idle() {
 }
 function commit(next) {
   undo.push({ q, s: state() });
-  all[q - 1] = next;
+  all[part()] = next;
   clear();
 }
 function clear() {
@@ -222,26 +262,49 @@ function dialog(html) {
 }
 function detail(t) {
   let n = t.tooth;
+  const filled = examined(t);
   dialog(
     "<h2>" +
       n +
       " 號牙 · " +
-      names[q - 1] +
+      names[quadrantOf(n) - 1] +
+      (t.is_implant ? " · 植體" : "") +
       "</h2>" +
       (t.is_missing
         ? "已標記缺牙"
         : '<div id="grades"></div><button class="solid" id="save">儲存分級</button>') +
-      (state().phase === 0
-        ? '<button id="missing">' +
-          (t.is_missing ? "恢復牙位" : "標記缺牙") +
-          "</button>"
-        : "<p>測量開始後，缺牙設定已鎖定。</p>"),
+      '<div class="row"><button id="missing">' +
+      (t.is_missing
+        ? "恢復牙位"
+        : filled
+          ? "標記缺牙，清掉這顆的資料"
+          : "標記缺牙") +
+      "</button>" +
+      (t.is_missing
+        ? ""
+        : '<button id="implant">' +
+          (t.is_implant ? "改回自然牙" : "標成植體") +
+          "</button>") +
+      "</div>" +
+      [0, 1]
+        .filter((j) => isSkipped(t, j))
+        .map(
+          (j) =>
+            '<button data-unskip="' +
+            j +
+            '">' +
+            side[j] +
+            "已留白，改回要報</button>",
+        )
+        .join(""),
   );
   if (!t.is_missing) {
     let table = document.createElement("table");
     table.style.minWidth = "0";
     table.innerHTML =
-      "<tr><th>位點</th><th>PD</th><th>AL</th><th>BOP</th></tr>" +
+      "<tr><th>位點</th><th>PD</th><th>" +
+      (t.is_implant && t.report === "pair" ? "第二個數字" : "AL") +
+      "</th><th>BOP</th></tr>" +
       [0, 1]
         .map((j) =>
           face(t, j)
@@ -252,10 +315,12 @@ function detail(t) {
                 pos[j ? 2 - p : p] +
                 "</td><td>" +
                 (a.pd ?? "–") +
+                (a.margin_mm === null && !a.cej ? "" : " " + edgeText(a)) +
                 "</td><td>" +
-                (a.al ?? "–") +
+                ((t.is_implant ? a.al : loss(t, a)) ?? "–") +
                 "</td><td>" +
                 (a.bop == null ? "–" : a.bop ? "出血" : "未出血") +
+                (a.pus ? "、溢膿" : "") +
                 "</td></tr>",
             )
             .join(""),
@@ -274,78 +339,108 @@ function detail(t) {
       table.before(card);
     }
   }
-  if ($("missing"))
-    $("missing").onclick = () =>
-      change((s) => clearTooth(s, (n % 10) - 1, !t.is_missing));
+  $("missing").onclick = () => change((s) => clearTooth(s, n, !t.is_missing));
+  modal
+    .querySelectorAll("[data-unskip]")
+    .forEach(
+      (b) =>
+        (b.onclick = () =>
+          change((s) => setSkipped(toothOf(s, n), +b.dataset.unskip, false))),
+    );
   if (t.is_missing) return;
+  $("implant").onclick = () =>
+    change((s) => {
+      const tooth = toothOf(s, n);
+      tooth.is_implant = !t.is_implant;
+      // An implant has no furcation.
+      if (tooth.is_implant) setGrade(tooth, "furcation", null);
+    });
   const picked = gradeFields($("grades"), t);
   $("save").onclick = () => {
     const grades = picked();
     change((s) => {
       for (const [kind, grade] of Object.entries(grades))
-        setGrade(s.teeth[(n % 10) - 1], kind, grade);
+        setGrade(toothOf(s, n), kind, grade);
     });
   };
 }
-function edit(i, j, p, bop) {
-  let t = state().teeth[i],
-    a = face(t, j)[p],
-    c = cursor(state());
+// Any site can be filled or corrected here. Nothing else moves.
+function edit(n, j, p, bop) {
+  let t = toothOf(state(), n),
+    a = face(t, j)[p];
   if (bop)
     return change(
       (s) =>
-        (face(s.teeth[i], j)[p].bop =
+        (face(toothOf(s, n), j)[p].bop =
           // Bleeding can show late, so it replaces 未出血 with one tap.
           a.bop ? null : true),
     );
-  if (a.pd === null && (!c || c.wait || c.t !== t || c.j !== j || c.p !== p)) {
-    dialog(
-      "<h2>尚未到達此位點</h2>請依綠框順序輸入，或於外側完成後說「繞回」。",
-    );
-    return;
-  }
+  const pd = t.report === "pd",
+    number = (id, label) =>
+      label +
+      ' <input type="number" required min="0" max="19" id="' +
+      id +
+      '" value="' +
+      (a[id] ?? "") +
+      '">',
+    edge = (v, label) =>
+      '<option value="' +
+      v +
+      '"' +
+      (String(a.cej ?? a.margin_mm ?? "") === String(v) ? " selected" : "") +
+      ">" +
+      label +
+      "</option>",
+    far = Array.from({ length: 15 }, (_, i) => i + 1);
   dialog(
     "<h2>" +
-      t.tooth +
+      n +
       " " +
       side[j] +
       pos[j ? 2 - p : p] +
       '（mm）</h2><form><div class="row">' +
-      ["pd", "al"]
-        .map(
-          (k) =>
-            k.toUpperCase() +
-            ' <input type="number" required min="0" max="19" id="' +
-            k +
-            '" value="' +
-            (a[k] ?? "") +
-            '">',
-        )
-        .join("") +
-      '</div><p id="second" class="warn" role="status"></p><button class="solid">確認</button></form>',
+      number("pd", "PD") +
+      (pd
+        ? '牙齦邊緣 <select id="edge">' +
+          edge("", "沒量") +
+          edge(0, "和 CEJ 齊平") +
+          far.map((v) => edge(v, "退縮 " + v)).join("") +
+          far.map((v) => edge(-v, "蓋過 " + v)).join("") +
+          edge("hidden", "看不到 CEJ") +
+          "</select>"
+        : number("al", t.is_implant ? "第二個數字" : "AL")) +
+      '</div><label><input type="checkbox" id="pus"' +
+      (a.pus ? " checked" : "") +
+      '/> 溢膿</label><p id="second" class="warn" role="status"></p><button class="solid">確認</button></form>',
   );
   let asked = "";
   $("pd").focus();
   modal.querySelector("form").onsubmit = (e) => {
     e.preventDefault();
-    let pd = +$("pd").value,
-      al = +$("al").value;
-    const doubt = odd(
-      face(t, j).map((v, k) => (k === p ? { pd, al } : v)),
-      p,
-    );
-    if (doubt && asked !== pd + "/" + al) {
-      asked = pd + "/" + al;
+    const value = { pd: +$("pd").value, al: pd ? null : +$("al").value },
+      rim = pd ? $("edge").value : "",
+      margin_mm = rim === "" || rim === "hidden" ? null : +rim,
+      cej = rim === "hidden" ? "hidden" : null,
+      key = [value.pd, value.al, rim].join();
+    if (margin_mm !== null && value.pd + margin_mm < 0) {
+      $("second").textContent = "算出來 AL 會小於 0，有一個量錯了，請重量。";
+      return;
+    }
+    const next = { ...t, measurements: structuredClone(t.measurements) };
+    Object.assign(face(next, j)[p], value, { margin_mm, cej });
+    const doubt = odd(shownFace(next, j), p);
+    if (doubt && asked !== key) {
+      asked = key;
       $("second").textContent =
         doubt + "，數值少見。確定的話再按一次就會記錄。";
       return;
     }
-    if (a.pd === null) {
-      modal.close();
-      load(pd + "/" + al);
-      return;
-    }
-    change((s) => Object.assign(face(s.teeth[i], j)[p], { pd, al }));
+    const pus = $("pus").checked || (a.pus === null ? null : false);
+    change((s) => {
+      const tooth = toothOf(s, n);
+      setSite(s, tooth, j, p, value);
+      Object.assign(face(tooth, j)[p], { margin_mm, cej, pus });
+    });
   };
 }
 let live = null,
@@ -392,7 +487,12 @@ $("metric").onchange = (e) => {
 };
 function presentationAvailable() {
   $("present").hidden =
-    !!rec || !!input.value.trim() || !all.some((s) => s.h.length);
+    !!rec ||
+    !!input.value.trim() ||
+    // The page explains AL, so it needs at least one.
+    !all.some((s) =>
+      route(s).some((t) => faces(t).some((a) => loss(t, a) !== null)),
+    );
 }
 $("present").onclick = () => {
   if (idle()) present(all, arch);
@@ -400,13 +500,17 @@ $("present").onclick = () => {
 function render() {
   syncTab();
   presentationAvailable();
-  const shown = all.slice();
-  if (live) shown[q - 1] = live.s;
-  let s = shown[q - 1],
+  const now = all.slice();
+  if (live) now[part()] = live.s;
+  // Charts draw four quadrants. s is the section being read.
+  const shown = quadrants(now),
+    page = shown[q - 1],
+    pd = reportOf(now[0]) === "pd";
+  let s = now[part()],
     c = cursor(s),
     n = c?.t.tooth,
-    total = shown.reduce((v, a) => v + route(a).length * 6, 0),
-    done = shown.reduce((v, a) => v + a.h.length, 0);
+    total = now.reduce((v, a) => v + route(a).length * 6, 0),
+    done = now.reduce((v, a) => v + a.h.length, 0);
   $("progress").innerHTML =
     (live ? "含草稿 <b>" : "全口進度 <b>") +
     done +
@@ -448,14 +552,14 @@ function render() {
     const focus =
       last && (!c || c.j === last.j)
         ? last
-        : !c && entry === "sample" && !s.teeth[5].is_missing
+        : !c && entry === "sample" && !page.teeth[5].is_missing
           ? { n: q * 10 + 6, j: 0 }
           : null;
     if (view === "pano")
       paintClinical(
-        s,
-        focus?.n ?? n ?? s.h.at(-1)?.n ?? q * 10 + 1,
-        focus?.j ?? c?.j ?? s.h.at(-1)?.j ?? 0,
+        page,
+        focus?.n ?? n ?? page.h.at(-1)?.n ?? q * 10 + 1,
+        focus?.j ?? c?.j ?? page.h.at(-1)?.j ?? 0,
         c,
         !!live,
       );
@@ -472,30 +576,54 @@ function render() {
       high,
     );
   } else arch.update(q, shown, n, view, metric, layerState());
+  const gaps = c?.gaps ?? [];
   $("target").innerHTML = c
     ? "<strong>" +
       n +
       "</strong><div><b>" +
       (live && !c.wait ? "下一點 · " : "") +
-      names[q - 1] +
+      names[quadrantOf(n) - 1] +
       " · " +
       side[c.j] +
       " · " +
-      (c.wait ? "等待繞回" : pos[c.j ? 2 - c.p : c.p]) +
-      "</b><br><small>" +
-      (s.phase === 0
-        ? "可先宣告缺牙，或直接報數"
+      (gaps.length
+        ? "還有 " + gaps.length + " 面沒報"
         : c.wait
-          ? "說「繞回」切換至" + side[1]
-          : (c.j ? "遠心 → 正中 → 近心" : "近心 → 正中 → 遠心") +
-            "　PD / AL · 綠框" +
-            (movesLeft(q, c.j) ? "往左 ←" : "往右 →")) +
+          ? "等待繞回"
+          : pos[c.j ? 2 - c.p : c.p]) +
+      "</b><br><small>" +
+      (gaps.length
+        ? [...new Set(gaps.map((f) => f.t.tooth + " " + side[f.j]))].join(
+            "、",
+          ) +
+          "。說「跳到 " +
+          gaps[0].t.tooth +
+          "」回去報"
+        : c.wait
+          ? "說「繞回」切換至" + legs(s)[c.leg + 1].name
+          : phase(s) === 0
+            ? "可先宣告缺牙，或直接報數"
+            : c.order.map((p) => pos[c.j ? 2 - p : p]).join(" → ") +
+              (pd ? "　只報 PD" : "　PD / AL") +
+              " · 綠框" +
+              (movesLeft(quadrantOf(n), c.j, c.order) ? "往左 ←" : "往右 →") +
+              // Offline speech only knows digits.
+              (engines[mode.value].digitsOnly
+                ? ""
+                : " · 每面說完接「下一顆」")) +
       "</small></div>" +
       heardLast() +
       '<div class="sp"></div><button id="info">' +
-      (s.phase ? "牙位詳情" : "設定缺牙") +
+      (phase(s) ? "牙位詳情" : "設定缺牙") +
       "</button>"
-    : "<b>本象限已完成 · 可補註或切換象限</b>" + heardLast();
+    : "<b>" +
+      (whole() ? "全口" : "本象限") +
+      "已完成 · 可補註" +
+      (whole() ? "" : "或切換象限") +
+      "</b>" +
+      heardLast();
+  $("way").textContent = "報法：" + wayName(now);
+  $("way").disabled = !!rec;
   if (live && view === "pano" && live.spans.length) {
     const label = document.querySelector("#magnify .readings b");
     if (label) label.prepend("草稿 · ");
@@ -503,12 +631,12 @@ function render() {
   if (c)
     $("info").onclick = () => {
       if (!idle()) return;
-      if (s.phase) return detail(c.t);
+      if (phase(s)) return detail(toothOf(state(), n));
       dialog(
         "<h2>設定缺牙 · " +
           names[q - 1] +
           '</h2>選取缺牙牙位<div class="opts">' +
-          teethAcross(s)
+          teethAcross(page)
             .map(
               (t) =>
                 '<button data-tooth="' +
@@ -527,18 +655,18 @@ function render() {
       $("save").onclick = () =>
         change((a) =>
           opts.forEach((b) => {
-            const i = (b.dataset.tooth % 10) - 1;
-            if (b.classList.contains("solid")) clearTooth(a, i, true);
-            else a.teeth[i].is_missing = false;
+            const n = +b.dataset.tooth,
+              gone = b.classList.contains("solid");
+            if (gone !== toothOf(a, n).is_missing) clearTooth(a, n, gone);
           }),
         );
     };
   $("undo").disabled = !undo.length || !!rec || !!input.value.trim();
   $("back").disabled = !s.h.length;
   paintRest();
-  $("wrap").disabled = !c?.wait;
+  $("wrap").disabled = !turning(s);
   $("qname").textContent = names[q - 1] + " Q" + q;
-  const cols = (fn) => teethAcross(s).map(fn).join("");
+  const cols = (fn) => teethAcross(page).map(fn).join("");
   let html =
     '<tr><th colspan="2">牙位 FDI</th>' +
     cols(
@@ -549,13 +677,31 @@ function render() {
         (t.tooth % 10) +
         '">' +
         t.tooth +
-        (t.is_missing ? " 缺牙" : "") +
+        (t.is_missing ? " 缺牙" : t.is_implant ? " 植體" : "") +
         "</th>",
     ) +
     "</tr>";
+  const lines = ["pd", ...(pd ? ["margin_mm"] : []), "al", "bop"];
+  if (page.teeth.some((t) => faces(t).some((a) => a.pus !== null)))
+    lines.push("pus");
+  const heading = { margin_mm: "邊緣", pus: "溢膿" };
+  const cellText = (t, j, p, k) => {
+    const a = face(t, j)[p];
+    if (k === "margin_mm") return a.pd === null ? "–" : edgeText(a);
+    if (k === "bop" || k === "pus")
+      return a[k] ? "●" : a[k] === false ? "−" : "○";
+    // The second number of an implant is kept, but it is not an AL.
+    if (k === "al" && t.is_implant && !pd) {
+      const kept = face(toothOf(s, t.tooth), j)[p].al;
+      return kept === null ? "–" : "(" + kept + ")";
+    }
+    return a[k] ?? "–";
+  };
   for (let j of [0, 1]) {
     html +=
-      '<tr><th rowspan="4">' +
+      '<tr><th rowspan="' +
+      (lines.length + 1) +
+      '">' +
       side[j] +
       "</th><th>位點</th>" +
       cols(() =>
@@ -564,43 +710,41 @@ function render() {
           .join(""),
       ) +
       "</tr>";
-    for (let k of ["pd", "al", "bop"])
+    for (let k of lines)
       html +=
         "<tr><th>" +
-        k.toUpperCase() +
+        (heading[k] ?? k.toUpperCase()) +
         "</th>" +
         cols((t) =>
           t.is_missing
             ? '<td colspan="3">×</td>'
             : sitesAcross(q, j)
-                .map((p) => [face(t, j)[p], p])
-                .map(
-                  ([a, p]) =>
+                .map((p) => {
+                  const a = face(t, j)[p],
+                    doubt = k === "pd" || k === "al" ? odd(face(t, j), p) : "",
+                    here =
+                      c && !c.wait && t.tooth === n && j === c.j && p === c.p;
+                  return (
                     '<td class="' +
-                    (t === c?.t && !c.wait && j === c.j && p === c.p
-                      ? "cursor"
-                      : "") +
+                    (here ? "cursor" : "") +
                     '"><button class="' +
-                    (k === "bop" && a.bop
+                    ((k === "bop" || k === "pus") && a[k]
                       ? "red"
                       : a[k] != null
                         ? "filled"
                         : "") +
-                    (k !== "bop" && odd(face(t, j), p)
-                      ? ' odd" title="請再確認：' + odd(face(t, j), p)
-                      : "") +
+                    (doubt
+                      ? ' odd" title="請再確認：' + doubt
+                      : k === "al" && t.is_implant && !pd
+                        ? '" title="植體的第二個數字，不是 AL'
+                        : "") +
                     '" data-edit="' +
-                    [(t.tooth % 10) - 1, j, p, +(k === "bop")].join() +
+                    [t.tooth, j, p, +(k === "bop")].join() +
                     '">' +
-                    (k === "bop"
-                      ? a.bop
-                        ? "●"
-                        : a.bop === false
-                          ? "−"
-                          : "○"
-                      : (a[k] ?? "–")) +
-                    "</button></td>",
-                )
+                    cellText(t, j, p, k) +
+                    "</button></td>"
+                  );
+                })
                 .join(""),
         ) +
         "</tr>";
@@ -608,7 +752,7 @@ function render() {
   for (let k of kinds)
     html +=
       '<tr><th colspan="2">' +
-      gradeHeading(s, k) +
+      gradeHeading(page, k) +
       "</th>" +
       cols(
         (t) =>
@@ -634,7 +778,9 @@ function render() {
   $("grid")
     .querySelectorAll("[data-i]")
     .forEach(
-      (b) => (b.onclick = () => idle() && detail(s.teeth[b.dataset.i - 1])),
+      (b) =>
+        (b.onclick = () =>
+          idle() && detail(toothOf(state(), q * 10 + +b.dataset.i))),
     );
   $("grid")
     .querySelectorAll("[data-edit]")
@@ -645,12 +791,13 @@ function render() {
     );
   $("qname").textContent += live ? " · 未寫入" : s.unchecked ? " · 未核對" : "";
   paintStream();
-  let examples =
-    s.phase === 0
-      ? [q + "4、" + q + "8缺牙", "三四 三四 五六", "三四出血"]
-      : s.phase === 3
-        ? [q + "7動搖度二", q + "6根叉一"]
-        : ["三四 三四 五六", "三四出血", "重來"];
+  const said = pd ? "三二三" : "三四 三四 五六";
+  let examples = {
+    0: [q + "4、" + q + "8缺牙", said, "下一顆"],
+    1: [said, "下一顆", pd ? "退縮一二一" : "遠心出血", "重來"],
+    3: [q + "7動搖度二", q + "6根叉一"],
+  };
+  examples = examples[phase(s) === 2 ? 1 : phase(s)];
   $("quick").innerHTML = examples
     .map((x) => "<button>" + x + "</button>")
     .join("");
@@ -664,8 +811,9 @@ function heardLast() {
   const last = live?.spans.at(-1);
   if (!last) return "";
   const { n, j, p } = last,
-    values = face(live.s.teeth[(n % 10) - 1], j),
-    a = values[p];
+    t = toothOf(live.s, n),
+    values = shownFace(t, j),
+    a = face(t, j)[p];
   return (
     '<div class="got' +
     (odd(values, p) ? " odd" : "") +
@@ -675,9 +823,7 @@ function heardLast() {
     side[j] +
     pos[j ? 2 - p : p] +
     "</small><b>" +
-    a.pd +
-    "/" +
-    a.al +
+    pairText(t, a) +
     (a.bop ? '<i class="red">●</i>' : "") +
     "</b></div>"
   );
@@ -717,6 +863,7 @@ function review() {
     live = draft = parse(state(), input.value);
     timeReading();
     line(draft.log.join("　"));
+    const unit = unitOf(state()) === 1 ? " 個數字" : " 組";
     if (draft.s.h.length > state().h.length) {
       const c = cursor(draft.s);
       line(
@@ -724,22 +871,30 @@ function review() {
           (draft.s.h.length - state().h.length) +
           " 點 · " +
           (!c
-            ? "本象限完成"
+            ? (whole() ? "全口" : "本象限") + "完成"
             : c.wait
-              ? side[0] + "完成"
+              ? c.gaps.length
+                ? "還有 " + c.gaps.length + " 面沒報"
+                : side[c.j] + "完成"
               : "下一點 " +
                 c.t.tooth +
                 " " +
                 side[c.j] +
                 pos[c.j ? 2 - c.p : c.p]),
       );
-      if (c && !c.wait && c.p)
-        line("本面尚差 " + (3 - c.p) + " 組，請確認有無漏報。", "warn");
+      if (c && !c.wait && c.left < 3)
+        line("本面尚差 " + c.left + unit + "，請確認有無漏報。", "warn");
     }
     draft.warn.forEach((w) => line(w, "warn"));
+    if (draft.early.length)
+      line(
+        draft.early.join("、") + "還沒有深度就先記了，前面可能漏報，請核對。",
+        "warn",
+      );
     for (const { n, j, p } of draft.spans) {
-      const values = face(draft.s.teeth[(n % 10) - 1], j),
-        a = values[p],
+      const t = toothOf(draft.s, n),
+        values = shownFace(t, j),
+        a = face(t, j)[p],
         reason = odd(values, p);
       if (reason)
         line(
@@ -749,9 +904,7 @@ function review() {
             side[j] +
             pos[j ? 2 - p : p] +
             " " +
-            a.pd +
-            "/" +
-            a.al +
+            pairText(t, a) +
             "：" +
             reason +
             "。沒錯就直接寫入。",
@@ -759,6 +912,7 @@ function review() {
         );
     }
     if (
+      unitOf(state()) === 2 &&
       draft.spans.some(({ offset }) =>
         /^1[0-9]/.test(draft.marked.slice(offset, offset + 2)),
       )
@@ -783,6 +937,11 @@ function review() {
       "放旁邊沒有記錄：" + live.aside.map((a) => "「" + a + "」").join("、"),
       "aside",
     );
+  // With the whole mouth in one section, the chart follows the numbers.
+  if (whole() && live) {
+    const n = live.spans.at(-1)?.n ?? cursor(live.s)?.t.tooth;
+    if (n) q = quadrantOf(n);
+  }
   render();
   if (!rec && draft && flagged.size)
     line("語音曾修訂已完成的牙面，請先核對橘框。", "warn");
@@ -804,7 +963,7 @@ function review() {
     b.disabled = !!rec;
     b.onclick = () => confirmDraft();
     row.append(b);
-    if (cursor(draft.s)?.wait && !rec) {
+    if (turning(draft.s) && !rec) {
       const wrap = document.createElement("button");
       wrap.textContent = "接續繞回";
       wrap.onclick = () => load(input.value + " 繞回 ");
@@ -828,8 +987,8 @@ $("undo").onclick = () => {
     let a = undo.pop();
     if (!a) return;
     q = a.q;
-    all[q - 1] = a.s;
     if (a.all) all = a.all;
+    else all[part()] = a.s;
     clear();
     render();
   }
@@ -846,20 +1005,36 @@ $("sample").onclick = () => {
     dialog("<h2>本象限全數缺牙</h2>請切換象限。");
     return;
   }
-  let s = state(),
-    a = "三四 三四 五六",
-    b = "四五 三四 三三";
-  if (!s.phase && !s.teeth.some((t) => t.is_missing))
-    load(q + "4、" + q + "8缺牙 " + a + "出血");
-  else if (!cursor(s)) load((route(s).at(-1)?.tooth ?? q + "7") + "動搖度二");
-  else if (cursor(s).wait) load("繞回 " + b);
-  else
+  const s = state(),
+    pd = unitOf(s) === 1,
+    a = pd ? "三二三" : "三四 三四 五六",
+    b = pd ? "四三四" : "四五 三四 三三",
+    c = cursor(s);
+  if (!phase(s) && !s.teeth.some((t) => t.is_missing))
+    load(q + "4、" + q + "8缺牙 " + (whole() ? a : a + "出血"));
+  else if (!c) load((route(s).at(-1)?.tooth ?? q + "7") + "動搖度二");
+  else if (turning(s)) load("繞回 " + b);
+  else if (c.wait) load("跳到" + c.gaps[0].t.tooth + "號" + side[c.gaps[0].j]);
+  else {
+    // The rest of this side, starting inside a face when one was begun.
+    const rest = legs(s)[c.leg].faces,
+      open = rest
+        .slice(rest.findIndex((f) => f.t === c.t))
+        .filter((f) => face(f.t, f.j).every((v) => v.pd === null)).length,
+      words = c.j ? b : a;
     load(
-      Array.from(
-        { length: route(s).length * (s.phase === 2 ? 6 : 3) - s.h.length },
-        (_, i) => (s.phase === 2 ? b : a).split(" ")[i % 3],
-      ).join(" "),
+      [
+        c.left < 3
+          ? pd
+            ? [...words].slice(-c.left).join("")
+            : words.split(" ").slice(-c.left).join(" ")
+          : "",
+        ...Array(open).fill(words),
+      ]
+        .filter(Boolean)
+        .join(pd ? " " : " 下一顆 "),
     );
+  }
 };
 // 其餘未出血 in a draft waits until bleeding had time to show, then it is written.
 let writeTimer;
@@ -890,7 +1065,7 @@ function confirmDraft(byKey = false) {
   picked = null;
   commit(draft.s);
   play("saved");
-  if (finished) sayNext(names[q - 1] + "已寫入。");
+  if (finished) sayNext(area() + "已寫入。");
 }
 function sayNext(done) {
   const next = nextOpen(all, q);
@@ -909,14 +1084,14 @@ let measured = {},
   restTimer;
 function timeReading() {
   const count = live?.s.h.length ?? 0;
-  if (count > state().h.length && measured[q]?.count !== count)
-    measured[q] = { count, at: performance.now() };
+  if (count > state().h.length && measured[part()]?.count !== count)
+    measured[part()] = { count, at: performance.now() };
 }
 const bleedingWait = () =>
-  measured[q]
+  measured[part()]
     ? Math.max(
         0,
-        Math.ceil((measured[q].at + BLEEDING - performance.now()) / 1000),
+        Math.ceil((measured[part()].at + BLEEDING - performance.now()) / 1000),
       )
     : 0;
 function cancelRest() {
@@ -937,7 +1112,7 @@ function paintRest() {
 function fillRest() {
   const s = structuredClone(state()),
     count = restNotBleeding(s),
-    name = names[q - 1];
+    name = area();
   if (!count) return;
   commit(s);
   play("saved");
@@ -1144,8 +1319,8 @@ function showBreak(message) {
           " " +
           side[last.j] +
           "第 " +
-          (last.p + 1) +
-          " 組。"
+          (last.step + 1) +
+          (unitOf(state()) === 1 ? " 個數字。" : " 組。")
         : "這次還沒有收到數字。") +
         (c && !c.wait
           ? "請從 " +
@@ -1254,7 +1429,7 @@ async function begin() {
         say("語音停了一下，請等提示音再繼續");
         // Numbers may be lost here, so an unfinished face needs a look.
         const c = live && cursor(live.s);
-        if (c && !c.wait && (c.p || live.tail))
+        if (c && !c.wait && (c.left < 3 || live.tail))
           missed.add(c.t.tooth + "-" + c.j);
         paintStream();
       },
@@ -1411,8 +1586,18 @@ $("handsfree").onclick = () => {
 $("scales").onclick = () => {
   if (idle())
     scaleDialog(dialog, all, (next) => {
-      undo.push({ q, s: state(), all });
+      undo.push({ q, all });
       all = next;
+      modal.close();
+      clear();
+    });
+};
+$("way").onclick = () => {
+  if (idle())
+    wayDialog(dialog, all, (next) => {
+      undo.push({ q, all });
+      all = next;
+      if (whole()) q = quadrantOf(cursor(all[0])?.t.tooth ?? q * 10);
       modal.close();
       clear();
     });
@@ -1469,16 +1654,23 @@ function paintStream() {
   if (!live) return;
   const c = cursor(live.s);
   const last = spans.at(-1);
-  const partial = last && last.p !== 2;
+  const partial = last && !last.done,
+    pd = unitOf(live.s) === 1;
   $("streamLabel").textContent =
-    "即時草稿 · " + keys.length + " 面 · " + (rec ? "辨識中" : "點牙位核對");
+    "即時草稿 · " +
+    keys.length +
+    " 面 · " +
+    (rec ? "辨識中" : "點牙位核對") +
+    (live.loose.length > 1 ? " · " + live.loose.length + " 面還沒對齊" : "");
   $("suspect").textContent = live.tail
     ? "核對 " + (last?.n ?? c?.t.tooth ?? "") + " 附近"
     : partial
-      ? "尚差 " + (2 - last.p) + " 組"
+      ? "尚差 " + (2 - last.step) + (pd ? " 個數字" : " 組")
       : live.warn.length
         ? "請看下方提醒"
-        : "PD / AL";
+        : pd
+          ? "PD"
+          : "PD / AL";
   if (live.asks.length)
     $("suspect").textContent =
       askText(live.asks[0]) + (rec ? "停止後" : "") + "待確認";
@@ -1489,7 +1681,9 @@ function paintStream() {
   for (const key of keys) {
     const [n, j] = key.split("-").map(Number),
       b = document.createElement("button");
-    const values = face(live.s.teeth[(n % 10) - 1], j);
+    const t = toothOf(live.s, n),
+      order = orderOf(live.s, n, j),
+      values = shownFace(t, j);
     const signature = values.map((a) => a.pd + "/" + a.al).join(" ");
     if (rec && values.every((a) => a.pd != null)) {
       if (lastValues.has(key) && lastValues.get(key) !== signature)
@@ -1514,12 +1708,10 @@ function paintStream() {
       " " +
       side[j] +
       "</b><small>" +
-      (j ? "遠 → 近" : "近 → 遠") +
+      [order[0], order[2]].map((p) => pos[j ? 2 - p : p][0]).join(" → ") +
       "</small><span>" +
-      values
-        .map((a) =>
-          a.pd == null ? "·" : a.pd + "/" + a.al + (a.bop ? "●" : ""),
-        )
+      order
+        .map((p) => pairText(t, face(t, j)[p]) + (values[p].bop ? "●" : ""))
         .join("　") +
       "</span>";
     b.dataset.tooth = n;
@@ -1543,18 +1735,22 @@ let heard = new Set(),
   lastValues = new Map();
 function correct(n, j) {
   const entries = live.spans.filter((a) => a.n === n && a.j === j);
-  if (!entries.length || entries[0].p !== 0)
+  if (!entries.length || entries[0].step !== 0)
     return dialog("<h2>跨批次位點</h2>請核對原文，確認後點表格修正。");
   const start = entries[0].offset;
+  const unit = unitOf(live.s),
+    many = unit === 1 ? "三個數字，例如 323" : "三組，例如 34 34 56";
   const count =
-    entries.length * 2 +
-    (entries.at(-1).offset + 2 === live.source.length - 1 &&
+    entries.length * unit +
+    (unit === 2 &&
+    entries.at(-1).offset + 2 === live.source.length - 1 &&
     /^[0-9]$/.test(live.tail)
       ? 1
       : 0);
-  const values = face(live.s.teeth[(n % 10) - 1], j)
-    .map((a) => (a.pd == null ? "–" : a.pd + "/" + a.al))
-    .join("　");
+  const t = toothOf(live.s, n),
+    values = orderOf(live.s, n, j)
+      .map((p) => pairText(t, face(t, j)[p]))
+      .join("　");
   dialog(
     "<h2>" +
       n +
@@ -1573,7 +1769,9 @@ function correct(n, j) {
             "</option>",
         )
         .join("") +
-      '</select> 碼</label> <small id="range"></small><input id="fix" placeholder="重新報三組，例如 34 34 56" aria-label="重填數值"><div class="row"><button id="redo">重錄這一面</button><button id="replace" class="solid">更新草稿</button></div><div id="issue" class="warn"></div>',
+      '</select> 碼</label> <small id="range"></small><input id="fix" placeholder="重新報' +
+      many +
+      '" aria-label="重填數值"><div class="row"><button id="redo">重錄這一面</button><button id="replace" class="solid">更新草稿</button></div><div id="issue" class="warn"></div>',
   );
   const a = segment(n + "-" + j);
   if (a) {
@@ -1672,7 +1870,8 @@ function correct(n, j) {
 }
 $("simulate").onclick = () => {
   if (!idle()) return;
-  const c = cursor(state());
+  const c = cursor(state()),
+    pd = unitOf(state()) === 1;
   if (!c || c.wait) {
     dialog("<h2>請先繞回或切換象限</h2>");
     return;
@@ -1687,7 +1886,13 @@ $("simulate").onclick = () => {
     "六七",
     "二三",
     "三四",
-  ].slice(0, route(state()).length * (c.j ? 6 : 3) - state().h.length);
+  ].slice(
+    0,
+    legs(state())
+      [c.leg].faces.flatMap((f) => face(f.t, f.j))
+      .filter((a) => a.pd === null).length,
+  );
+  if (pd) values = values.map((v, i) => v[0] + (i % 3 === 2 ? v.slice(2) : ""));
   let i = 0;
   const end = () => {
     clearInterval(timer);
@@ -1707,7 +1912,13 @@ $("simulate").onclick = () => {
   $("status").textContent = "示範中";
   say("模擬報數 · 點麥克風停止");
   const timer = setInterval(() => {
-    load(values.slice(0, ++i).join(" "));
+    i++;
+    load(
+      values
+        .slice(0, i)
+        .map((v, k) => v + (pd ? (k % 3 === 2 ? " " : "") : " "))
+        .join(""),
+    );
     hear();
     if (i === values.length) end();
   }, 650);
@@ -1735,7 +1946,8 @@ function syncTab() {
     : JSON.stringify({
         data,
         q,
-        wrapped: all.map((s) => s.phase === 2),
+        route: all[0].route,
+        places: all.map(({ leg, at }) => ({ leg, at })),
         unchecked: all.map((s) => !!s.unchecked),
       });
   if (savedCopy === value) return;
@@ -1762,17 +1974,17 @@ function paintUnchecked() {
         done = document.createElement("button");
       row.className = "row warn";
       look.textContent = "去看";
-      look.dataset.jump = s.q;
+      look.dataset.jump = s.q || 1;
       done.textContent = "已核對";
       done.onclick = () => {
         const from = q;
-        q = s.q;
+        if (!whole()) q = s.q;
         commit({ ...structuredClone(state()), unchecked: false });
         q = from;
         render();
         jump();
       };
-      row.append(names[s.q - 1] + "還沒核對", look, done);
+      row.append((s.q ? names[s.q - 1] : "全口") + "還沒核對", look, done);
       return row;
     }),
   );
@@ -1810,7 +2022,10 @@ function fileDialog() {
       if (f.size > 500000) throw Error("檔案超過 500 KB。");
       const raw = await f.text();
       if (!picker.isConnected || picker.files[0] !== f) return;
-      const imported = readRecord(JSON.parse(raw), [], preferred());
+      const imported = arrange(
+        readRecord(JSON.parse(raw), [], preferred()),
+        all[0].route,
+      );
       const a = overview(imported);
       $("candidate").innerHTML =
         "<p>已測 " +
@@ -1826,7 +2041,12 @@ function fileDialog() {
         '<p>匯入會取代這份紀錄與復原歷史。標準版未包含 BOP，匯入後會顯示未記。外側剛完成時請重新下達繞回。</p><button class="solid" id="acceptFile">確認取代並匯入</button>';
       for (const s of imported) s.unchecked = !isBlank(s);
       $("acceptFile").onclick = () =>
-        resetTo(imported, imported.find((s) => cursor(s))?.q ?? 1);
+        resetTo(
+          imported,
+          imported.length === 1
+            ? quadrantOf(cursor(imported[0])?.t.tooth ?? 11)
+            : (imported.find((s) => cursor(s))?.q ?? 1),
+        );
     } catch (e) {
       if (picker.isConnected && picker.files[0] === f)
         $("loadError").textContent =
@@ -1868,7 +2088,12 @@ function initTab() {
     savedCopy = sessionStorage.getItem(scratchKey) || "";
     if (!savedCopy) return;
     const old = JSON.parse(savedCopy);
-    const restored = readRecord(old.data, old.wrapped, preferred());
+    const old4 = readRecord(old.data, [], preferred()),
+      restored = arrange(
+        old4,
+        isRoute(old.route) ? old.route : "sop",
+        old.places ?? old.wrapped?.map((v) => (v ? { leg: 1 } : null)),
+      );
     const a = overview(restored);
     if (!Number.isInteger(old.q) || old.q < 1 || old.q > 4) throw Error();
     restored.forEach((s, i) => (s.unchecked = !!old.unchecked?.[i]));

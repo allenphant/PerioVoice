@@ -1,5 +1,14 @@
 // Screens for mobility and furcation grades.
-import { init, fi, setGrade, ungraded, restNormal } from "./engine.js";
+import {
+  arrange,
+  fi,
+  init,
+  restNormal,
+  setGrade,
+  setReport,
+  ungraded,
+} from "./chart.js";
+import { preferredWay } from "./ways.js";
 import { defaults, kinds, labels, scaleOf, scales } from "./scales.js";
 const storeKey = "perio.scales";
 // The scales this device starts a new chart with.
@@ -28,7 +37,8 @@ export function fresh() {
   const chosen = preferred(),
     states = [1, 2, 3, 4].map((q) => init(q));
   for (const kind of kinds) applyScale(states, kind, chosen[kind]);
-  return states;
+  const way = preferredWay();
+  return arrange(setReport(states, way.report), way.route);
 }
 const meaning = (t, kind) => {
   const scale = scaleOf(kind, t[kind + "_scale"]);
@@ -41,6 +51,21 @@ const meaning = (t, kind) => {
     "）"
   );
 };
+const entranceNames = {
+  buccal: "外側",
+  lingual: "內側",
+  mesial: "近心",
+  distal: "遠心",
+};
+// Where each furcation grade was found, as far as someone said so.
+export const entranceText = (t) =>
+  t.furcation === null
+    ? ""
+    : t.furcation_sites
+      ? Object.entries(t.furcation_sites)
+          .map(([k, v]) => entranceNames[k] + " " + v + " 級")
+          .join("、")
+      : "入口未記";
 // The scale's name stays beside the row, since the numbers mean little without it.
 export function gradeHeading(s, kind) {
   const key = s.teeth[0][kind + "_scale"];
@@ -55,18 +80,24 @@ export function gradeHeading(s, kind) {
 }
 // Attributes and text for a chart button, up to its closing tag.
 export function gradeText(t, kind) {
-  if (t.is_missing || (kind === "furcation" && !fi(t)))
+  if (t.is_missing || (kind === "furcation" && (!fi(t) || t.is_implant)))
     return ' title="不適用">—';
   if (t.unsure?.includes(kind))
     return ' class="unsure" title="舊檔寫 0，看不出有沒有檢查">0？';
   if (t[kind] === null) return ' title="未記">未記';
-  return ' class="filled" title="' + meaning(t, kind) + '">' + t[kind];
+  return (
+    ' class="filled" title="' +
+    meaning(t, kind) +
+    (kind === "furcation" ? "。" + entranceText(t) : "") +
+    '">' +
+    t[kind]
+  );
 }
 // Fill host with one menu per grade. Returns a reader for the changed ones only.
 export function gradeFields(host, t) {
   const menus = new Map();
   for (const kind of kinds) {
-    if (kind === "furcation" && !fi(t)) continue;
+    if (kind === "furcation" && (!fi(t) || t.is_implant)) continue;
     const scale = scaleOf(kind, t[kind + "_scale"]),
       label = document.createElement("label"),
       menu = document.createElement("select");
@@ -84,6 +115,12 @@ export function gradeFields(host, t) {
       hint.textContent = "舊檔寫 0，看不出有沒有檢查，請確認。";
       host.append(hint);
     }
+    if (kind === "furcation" && t.furcation !== null)
+      host.append(
+        Object.assign(document.createElement("small"), {
+          textContent: entranceText(t) + "。說「16 外側根叉二」可以記入口。",
+        }),
+      );
     menus.set(kind, menu);
   }
   return () => {
@@ -224,8 +261,8 @@ export function restDialog(dialog, s, done) {
   const options = left.map(([kind]) => [kind]);
   if (left.length > 1) options.push(kinds);
   dialog(
-    "<h2>其餘正常 · Q" +
-      s.q +
+    "<h2>其餘正常 · " +
+      (s.q ? "Q" + s.q : "全口") +
       "</h2><p>只有真的檢查過而且正常的牙才能補成 0。沒檢查的請留著「未記」。</p>" +
       left
         .map(

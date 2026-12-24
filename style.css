@@ -1946,19 +1946,22 @@ button:focus-visible {
 #broken[hidden] {
   display: none;
 }
-#handsfree {
+#handsfree,
+#way {
   align-self: center;
   margin: 0 0 12px;
   min-height: 44px;
   font-size: 14px;
 }
-body:has(#voice.live) #handsfree {
+body:has(#voice.live) #handsfree,
+body:has(#voice.live) #way {
   display: none;
 }
 .right.spoken
   > :is(
     .privacy,
     #handsfree,
+    #way,
     #readingOn,
     #replays,
     .manual,
@@ -2177,4 +2180,24 @@ dialog input {
 }
 .chart .bar small#restDone:empty {
   display: none;
+}
+#way {
+  max-width: 100%;
+  white-space: normal;
+}
+dialog .way {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  min-height: 44px;
+  padding: 8px 0;
+}
+dialog .way input {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  margin-top: 2px;
+}
+dialog .way small {
+  display: block;
 }

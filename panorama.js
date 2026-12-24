@@ -154,7 +154,7 @@ export function panorama(container, select) {
             .map((p) => [arr[p], p])
             .map(
               ([a, p]) =>
-                `<span class="${a.bop ? "bleeding" : ""} ${current && !current.wait && current.t.tooth === n && current.j === k && current.p === p ? "nextSite" : ""}" style="color:${ink(a[metric], low, high)}">${a.pd == null ? "–" : a.pd + " / " + a.al}</span>`,
+                `<span class="${a.bop ? "bleeding" : ""} ${current && !current.wait && current.t.tooth === n && current.j === k && current.p === p ? "nextSite" : ""}" style="color:${ink(a[metric], low, high)}">${a.pd == null ? "–" : a.pd + " / " + (a.al ?? "–")}</span>`,
             )
             .join("") +
           "</div>",
