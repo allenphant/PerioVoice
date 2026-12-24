@@ -1273,7 +1273,8 @@ $("readingOff").onclick = () => setPractice(false);
 $("readingOn").onclick = () => setPractice(true);
 showReading(false);
 // Turn the numbers of spoken digits into the tooth faces they were read as. kept
-// holds the other marks. A face that was read again since then has none.
+// holds the other marks. A face that was read again since then has none, and
+// neither has one whose count was already checked: a lost number would have shown.
 function markMissed(spoken, suspects, kept) {
   if (!live) return;
   const before = [...missed].join(),
@@ -1286,7 +1287,8 @@ function markMissed(spoken, suspects, kept) {
         digits[first + i] >= offset &&
         digits[first + i] < offset + unitOf(live.s),
     );
-    if (a) missed.add(a.n + "-" + a.j);
+    const key = a && a.n + "-" + a.j;
+    if (live.loose.includes(key)) missed.add(key);
   }
   if ([...missed].join() !== before) paintStream();
 }
