@@ -2229,5 +2229,6 @@ dialog .way small {
 #useWay {
   position: sticky;
   bottom: 0;
+  width: 100%;
   box-shadow: 0 0 0 10px white;
 }
