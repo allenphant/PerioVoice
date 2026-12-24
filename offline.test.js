@@ -2,6 +2,7 @@ import test, { after, before } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { DIGITS, GRAMMAR, stretched } from "./digits.js";
+import { TONES, VOLUME, span } from "./sound.js";
 import { compare, loadModel, readWav, recognize } from "./bench/vosk-node.mjs";
 
 const clips = JSON.parse(fs.readFileSync("bench/neural/result.json"));
@@ -104,4 +105,39 @@ test("only a long vowel-only digit is flagged", () => {
   line[2] = ["四", 0.5];
   assert.deepEqual(stretched(words(line)), []);
   assert.deepEqual(stretched(words([["五", 0.9]])), []);
+});
+
+// The tones play while the microphone is open. They must not turn into digits,
+// neither in a silent room nor right after the digits of a face.
+test("tones are not heard as digits", async () => {
+  const rate = 16000,
+    tone = (kind) => {
+      const out = new Float32Array(Math.ceil((span(kind) + 0.6) * rate));
+      for (const [f, start, length] of TONES[kind].notes)
+        for (let i = 0; i < length * rate; i++)
+          out[Math.floor(start * rate) + i] +=
+            Math.sin((2 * Math.PI * f * i) / rate) * VOLUME;
+      return out;
+    },
+    join = (...parts) => {
+      const out = new Float32Array(parts.reduce((n, p) => n + p.length, 0));
+      parts.reduce((at, p) => (out.set(p, at), at + p.length), 0);
+      return out;
+    },
+    heard = async (samples) =>
+      (await recognize(model, samples, GRAMMAR))
+        .flat()
+        .map((w) => w.word)
+        .join(""),
+    gap = new Float32Array(0.3 * rate);
+  const kinds = Object.keys(TONES);
+  assert.equal(await heard(join(...kinds.flatMap((k) => [gap, tone(k)]))), "");
+  const { file, expected } = clips[1],
+    speech = readWav("bench/neural/" + file);
+  for (const kind of kinds)
+    assert.equal(
+      await heard(join(tone(kind), speech, gap, tone(kind), speech)),
+      expected + expected,
+      kind,
+    );
 });

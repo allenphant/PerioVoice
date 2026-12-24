@@ -12,7 +12,22 @@ import {
 } from "./audio.js";
 import { replaceFace } from "./engine.js";
 import { question } from "./ask.js";
-import { prepare, listen } from "./offline.js";
+import { engines } from "./speech.js";
+import { TONES, isMuted, mute, play, unlock } from "./sound.js";
+import {
+  SPACE,
+  keyName,
+  miscount,
+  nextOpen,
+  nextUnrecorded,
+  press,
+  received,
+  restNotBleeding,
+  sameKey,
+  startsInner,
+  unrecorded,
+  usableKey,
+} from "./flow.js";
 import {
   createIcons,
   Box,
@@ -138,6 +153,7 @@ function commit(next) {
 }
 function clear() {
   $("pendingHint")?.remove();
+  showBreak();
   resetAudio();
   live = null;
   flagged.clear();
@@ -289,7 +305,8 @@ function edit(i, j, p, bop) {
     change((s) => Object.assign(face(s.teeth[i], j)[p], { pd, al }));
   };
 }
-let live = null;
+let live = null,
+  doubt = false;
 let view = "pano",
   metric = "pd";
 const layerState = () =>
@@ -469,6 +486,9 @@ function render() {
     };
   $("undo").disabled = !undo.length || !!rec || !!input.value.trim();
   $("back").disabled = !s.h.length;
+  const open = unrecorded(state()).length;
+  $("rest").disabled = !open || !!rec || !!input.value.trim();
+  $("rest").textContent = open ? "其餘 " + open + " 點未出血" : "其餘未出血";
   $("wrap").disabled = !c?.wait;
   $("qname").textContent = names[q - 1] + " Q" + q;
   const cols = (fn) => s.teeth.map(fn).join("");
@@ -597,18 +617,22 @@ function review() {
   preview.replaceChildren();
   draft = null;
   live = null;
+  doubt = false;
   if (!input.value.trim()) {
     if (!rec) showReading(false);
     render();
     return;
   }
-  const line = (str, cls = "") =>
+  const line = (str, cls = "") => {
+    // Passing a tooth the user marked as missing is expected, not a doubt.
+    if (cls && !/缺牙，請確認本組屬於/.test(str)) doubt = true;
     preview.append(
       Object.assign(document.createElement("div"), {
         textContent: str,
         className: cls,
       }),
     );
+  };
   try {
     live = draft = parse(state(), input.value);
     line(draft.log.join("　"));
@@ -645,6 +669,7 @@ function review() {
       line("請核對分組，兩位數請用 10/11 或「十、十一」。", "warn");
   } catch (e) {
     live = e.prefix || null;
+    doubt = true;
     if (!rec && live?.asks.length)
       preview.append(
         question(live, (text) => {
@@ -671,9 +696,7 @@ function review() {
     b.className = "solid";
     b.textContent = "確認寫入";
     b.disabled = !!rec;
-    b.onclick = () => {
-      if (!rec && draft) commit(draft.s);
-    };
+    b.onclick = confirmDraft;
     row.append(b);
     if (cursor(draft.s)?.wait && !rec) {
       const wrap = document.createElement("button");
@@ -731,10 +754,53 @@ $("sample").onclick = () => {
       ).join(" "),
     );
 };
+// Write the draft. A quadrant that is now complete hands over to the next one.
+function confirmDraft() {
+  if (rec || !draft) return;
+  const from = q,
+    finished = cursor(state()) && !cursor(draft.s);
+  commit(draft.s);
+  play("saved");
+  if (!finished) return;
+  const next = nextOpen(all, q),
+    open = unrecorded(all[from - 1]).length;
+  if (next) q = next;
+  render();
+  const name = names[from - 1];
+  say(
+    next
+      ? name + "已寫入，換到" + names[next - 1]
+      : all.some((s) => unrecorded(s).length)
+        ? "全口都量完了。請在表格點有出血的位置，再按「其餘未出血」"
+        : "全口都量完了",
+  );
+  if (!next || !open) return;
+  const back = document.createElement("button");
+  back.textContent = "回" + name + "補出血";
+  back.onclick = () => {
+    if (!idle()) return;
+    q = from;
+    preview.replaceChildren();
+    render();
+    document.querySelector(".chart").scrollIntoView({ block: "start" });
+  };
+  preview.replaceChildren(back);
+}
+$("rest").onclick = () => {
+  if (!idle()) return;
+  const s = structuredClone(state()),
+    count = restNotBleeding(s),
+    name = names[q - 1];
+  if (!count) return;
+  commit(s);
+  // Go on measuring first, then to the next chart that still needs bleeding.
+  if (!cursor(s)) q = nextOpen(all, q) ?? nextUnrecorded(all, q) ?? q;
+  render();
+  say(name + "其餘 " + count + " 點記為未出血，可按復原");
+};
 const mode = $("asr"),
   notice = document.querySelector(".privacy");
 const webNotice = notice.textContent;
-let ready = false;
 if (location.protocol === "file:") mode.options[1].disabled = true;
 if (
   "serviceWorker" in navigator &&
@@ -759,7 +825,9 @@ function voiceHint() {
     ? "只唸 0–9 單碼，口令與兩位數請手填 · 限模擬資料"
     : webNotice;
   $("speak").textContent =
-    local && !ready ? "點麥克風載入離線包（約 50 MB）" : "點擊麥克風開始報數";
+    local && !engines.local.ready()
+      ? "點麥克風載入離線包（約 50 MB）"
+      : "點擊麥克風開始報數";
 }
 try {
   if (
@@ -824,135 +892,321 @@ function markMissed(spoken, suspects) {
   }
   if (missed.size !== before) paintStream();
 }
-async function localMic() {
-  showReading(true);
+const say = (text) => ($("speak").textContent = text);
+// What the listener has heard in this recording.
+let announced = new Set(),
+  settling,
+  resting,
+  endedAt = 0,
+  wake;
+const PAUSE = 4000;
+function startListening() {
+  heard.clear();
+  announced = new Set(received(live));
+  recordingLayout(true);
+  // A screen that turns off can stop the microphone.
+  wake = navigator.wakeLock?.request("screen").catch(() => {});
+}
+function stopListening() {
+  clearTimeout(settling);
+  clearTimeout(resting);
+  stopCapture();
+  rec = null;
+  endedAt = performance.now();
+  mode.disabled = input.disabled = $("mic").disabled = false;
+  recordingLayout(false);
+  $("status").textContent = "● 待命中";
+  wake?.then((lock) => lock?.release());
+  wake = null;
+}
+// Partial results change while someone speaks. Wait for them to settle, then
+// sound once for every face, and once when the count does not fit.
+function hear() {
+  clearTimeout(settling);
+  clearTimeout(resting);
+  settling = setTimeout(() => {
+    if (!rec) return;
+    const fresh = [...new Set(received(live))].filter((k) => !announced.has(k));
+    fresh.forEach((k) => announced.add(k));
+    if (fresh.length) play("face", fresh.length);
+    warnCount(miscount(live)?.extra);
+  }, 300);
+  resting = setTimeout(() => rec && warnCount(true), PAUSE);
+}
+function warnCount(now) {
+  const problem = now && miscount(live);
+  if (!problem) return;
+  $("suspect").textContent = problem.text;
+  if (announced.has(problem.id)) return;
+  announced.add(problem.id);
+  play("count");
+}
+function showBreak(message) {
+  const box = $("broken");
+  box.hidden = !message;
+  box.replaceChildren();
+  if (!message) return;
+  const last = live?.spans.at(-1),
+    c = live && cursor(live.s);
+  for (const [tag, text] of [
+    ["b", "語音中斷：" + message],
+    [
+      "span",
+      (last
+        ? "最後收到 " +
+          last.n +
+          " " +
+          side[last.j] +
+          "第 " +
+          (last.p + 1) +
+          " 組。"
+        : "這次還沒有收到數字。") +
+        (c && !c.wait
+          ? "請從 " +
+            c.t.tooth +
+            " " +
+            side[c.j] +
+            pos[c.j ? 2 - c.p : c.p] +
+            "繼續。"
+          : ""),
+    ],
+  ])
+    box.append(
+      Object.assign(document.createElement(tag), { textContent: text }),
+    );
+}
+async function loadEngine(engine) {
   const button = $("mic");
   button.disabled = mode.disabled = true;
-  if (!ready) {
-    $("speak").textContent = "正在載入中文模型…";
-    try {
-      await prepare();
-      ready = true;
-      $("speak").textContent = "離線模型就緒，再點一次開始報數";
-    } catch {
-      showReading(false);
-      $("speak").textContent = "模型載入失敗，請確認網路與裝置空間";
-    } finally {
-      mode.disabled = button.disabled = false;
-    }
+  say("正在載入中文模型…");
+  try {
+    await engine.load();
+    say("離線模型就緒，再點一次開始報數");
+    play("saved");
+  } catch {
+    showReading(false);
+    say("模型載入失敗，請確認網路與裝置空間");
+    play("count");
+  } finally {
+    mode.disabled = button.disabled = false;
+  }
+}
+// The one way to start reading, whichever engine is chosen.
+async function begin() {
+  const engine = engines[mode.value],
+    button = $("mic");
+  if (button.disabled) return;
+  unlock();
+  showBreak();
+  if (!engine.available()) {
+    say("瀏覽器不支援語音，請使用文字或範例");
+    play("count");
     return;
   }
-  const base = input.value;
-  input.disabled = true;
-  rec = { stop() {} };
+  showReading(true);
+  if (!engine.ready()) return loadEngine(engine);
+  const typed = input.value,
+    inner = startsInner(state(), typed, draft),
+    base = inner ? typed + " 繞回" : typed;
+  let said = "",
+    cancelled = false,
+    over = false;
+  mode.disabled = input.disabled = button.disabled = true;
+  rec = { stop: () => (cancelled = true) };
   presentationAvailable();
+  load(base);
   review();
-  function done(error) {
-    stopCapture();
-    rec = null;
-    mode.disabled = input.disabled = button.disabled = false;
-    recordingLayout(false);
-    $("status").textContent = "● 待命中";
-    $("speak").textContent = error || "請逐點核對離線辨識結果";
+  say("正在啟動麥克風…");
+  function finish(note, broken) {
+    if (over) return;
+    over = true;
+    stopListening();
+    if (!said) input.value = typed;
     review();
+    if (broken) {
+      showBreak(note);
+      play("alarm");
+    } else play(doubt || !said ? "count" : "end");
+    say(
+      note ||
+        (!said
+          ? "沒有收到語音，請重試或改用文字。"
+          : engine.digitsOnly
+            ? "請逐點核對離線辨識結果"
+            : "請核對後寫入"),
+    );
   }
   try {
-    $("speak").textContent = "正在啟動麥克風…";
-    const session = await listen(
-      (t, suspects) => {
-        load(base + " " + t);
-        markMissed(t, suspects);
+    const session = await engine.start({
+      text(text, suspects) {
+        said = text.trim();
+        // Someone may still say the command that this press already gave.
+        if (inner) text = text.replace(/^\s*(?:繞回|绕回|繞迴)/, "");
+        load(base + " " + text);
+        if (suspects.length) markMissed(text, suspects);
+        hear();
       },
-      done,
+      ended: (note) => finish(note),
+      broken: (message) => finish(message, true),
+      paused(planned) {
+        if (!planned) play("lost");
+        // Android may not let playback recording and recognition share the
+        // microphone. If nothing was heard, go on without playback.
+        if (!said && /Android/i.test(navigator.userAgent)) stopCapture();
+        $("status").textContent = "● 接回中";
+        say("語音停了一下，請等提示音再繼續");
+        // Numbers may be lost here, so an unfinished face needs a look.
+        const c = live && cursor(live.s);
+        if (c && !c.wait && (c.p || live.tail))
+          missed.add(c.t.tooth + "-" + c.j);
+        paintStream();
+      },
+      resumed() {
+        play("ready");
+        $("status").textContent = "● 聆聽中";
+        say("已接回，請繼續報數");
+      },
       capture,
-    );
-    if (!rec) {
-      session.stop();
-      return;
-    }
+    });
+    if (over) return;
     rec = {
       stop() {
         button.disabled = true;
-        $("speak").textContent = "正在處理剩餘語音…";
+        say("正在處理剩餘語音…");
         session.stop();
       },
     };
+    if (cancelled) return rec.stop();
     button.disabled = false;
-    recordingLayout(true);
+    startListening();
     $("status").textContent = "● 聆聽中";
-    $("speak").textContent = "離線報數中，再點一次停止";
+    say(
+      engine.digitsOnly
+        ? "離線報數中，再點一次停止"
+        : "再次點擊停止，核對後寫入",
+    );
+    play("ready");
   } catch {
-    done("無法使用離線語音，請確認麥克風權限");
+    finish("無法啟動語音，請確認麥克風權限", true);
   }
 }
-$("mic").onclick = () => {
-  if (rec) {
-    rec.stop();
-    return;
-  }
-  if (mode.value === "local") return localMic();
-  let SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SR) {
-    $("speak").textContent = "瀏覽器不支援語音，請使用文字或範例";
-    return;
-  }
-  showReading(true);
-  const r = (rec = new SR()),
-    base = input.value;
-  mode.disabled = true;
-  presentationAvailable();
-  r.lang = "zh-TW";
-  r.continuous = true;
-  r.interimResults = true;
-  let err = "",
-    finalText = base;
-  r.onresult = (e) => {
-    if (rec !== r) return;
-    const parts = Array.from(e.results);
-    finalText =
-      base +
-      " " +
-      parts
-        .filter((x) => x.isFinal)
-        .map((x) => x[0].transcript)
-        .join(" ");
-    load(base + " " + parts.map((x) => x[0].transcript).join(" "));
-  };
-  r.onerror = (e) => (err = "語音未完成（" + e.error + "），請核對或改用文字");
-  r.onend = () => {
-    if (rec !== r) return;
-    stopCapture();
-    mode.disabled = false;
-    if (!input.value.trim()) err = err || "沒有收到語音，請重試或改用文字。";
-    if (input.value !== finalText.trim())
-      err = err || "保留未定稿語音，請逐點核對";
-    else input.value = finalText.trim();
-    rec = null;
-    input.disabled = false;
-    recordingLayout(false);
-    $("status").textContent = "●　待命中";
-    $("speak").textContent = err || "點擊麥克風開始報數";
-    review();
-  };
-  input.disabled = true;
-  recordingLayout(true);
-  $("speak").textContent = "再次點擊停止，核對後寫入";
-  $("status").textContent = "●　聆聽中";
-  review();
-  try {
-    r.start();
-    navigator.mediaDevices
-      ?.getUserMedia({ audio: true })
-      .then((stream) => {
-        if (rec === r) capture(stream, true);
-        else stream.getTracks().forEach((t) => t.stop());
-      })
-      .catch(() => {
-        $("speak").textContent = "無法回放，仍可進行辨識";
+$("mic").onclick = () => (rec ? rec.stop() : begin());
+
+// One key does the whole round, so a foot pedal that sends a key is enough.
+let pedal = SPACE,
+  pressedAt = -1000,
+  pointer = true;
+try {
+  const saved = JSON.parse(localStorage.getItem("perio.key"));
+  if (saved?.key) pedal = saved;
+} catch {}
+const paintKey = () =>
+  ($("handsfree").textContent =
+    "按鍵與提示音（" +
+    keyName(pedal) +
+    "，聲音" +
+    (isMuted() ? "關" : "開") +
+    "）");
+paintKey();
+function pedalPress() {
+  const now = performance.now();
+  // Pedals can bounce, and a second press must not confirm an unseen draft.
+  if (now - pressedAt < 400) return;
+  pressedAt = now;
+  const action = press({
+    recording: !!rec,
+    typed: input.value,
+    state: state(),
+    draft,
+    live,
+    doubt,
+    digitsOnly: engines[mode.value].digitsOnly,
+  });
+  if (action === "stop") return rec.stop();
+  if (action === "start") return begin();
+  if (action === "confirm") return now - endedAt < 700 || confirmDraft();
+  play("count");
+  if (action === "full") return say("這個象限已經量完，請切換象限");
+  say("還有提醒要看，請核對後點確認寫入");
+  preview.scrollIntoView({ block: "center" });
+}
+addEventListener("pointerdown", () => (pointer = true), true);
+addEventListener(
+  "keydown",
+  (e) => {
+    if (e.key === "Tab") pointer = false;
+    if (!sameKey(pedal, e) || $("patient").open) return;
+    const at = document.activeElement;
+    // The same key still types in a field, and still presses a control that was
+    // reached with Tab.
+    if (at?.matches("input:not([type=checkbox])") && /^(.|Enter)$/.test(e.key))
+      return;
+    if (!pointer && at?.matches("button,a,select,input")) return;
+    if (modal.open && !$("redo")) return;
+    e.preventDefault();
+    e.stopPropagation();
+    swallow = true;
+    if (e.repeat) return;
+    if (modal.open) return $("redo").disabled || $("redo").click();
+    pedalPress();
+  },
+  true,
+);
+// Without this the browser would also press the button that was tapped last.
+let swallow = false;
+addEventListener(
+  "keyup",
+  (e) => {
+    if (swallow && sameKey(pedal, e)) e.preventDefault();
+    swallow = false;
+  },
+  true,
+);
+$("handsfree").onclick = () => {
+  if (rec) return;
+  dialog(
+    '<h2>按鍵與提示音</h2><p>一個鍵就能報完一個象限：按一下開始，再按一下停止。外側報完再按，會直接從內側開始。整個象限報完且沒有提醒時，再按一下就寫入並換到下一個象限。能當鍵盤用的腳踏板也可以。</p><div class="row"><b id="keyNow"></b><button id="learn">換一個鍵</button></div><p id="learnNote" role="status"></p><label><input type="checkbox" id="soundOn" /> 播放提示音</label><p>關掉後，語音中斷時還是會出聲。</p><div id="tones"></div>',
+  );
+  const show = () => ($("keyNow").textContent = "目前是 " + keyName(pedal));
+  show();
+  $("learn").onclick = () => {
+    $("learnNote").textContent = "請踩踏板，或按一下要用的鍵";
+    const learn = (e) => {
+      if (!modal.open || !$("learn")) return stop();
+      if (e.key === "Escape") return stop();
+      if (!usableKey(e)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      // Releasing the key must not press the focused button.
+      addEventListener("keyup", (up) => up.preventDefault(), {
+        capture: true,
+        once: true,
       });
-  } catch {
-    err = "無法啟動語音，請改用手動輸入";
-    r.onend();
+      pedal = { key: e.key || e.code, code: e.code || "" };
+      try {
+        localStorage.setItem("perio.key", JSON.stringify(pedal));
+      } catch {}
+      stop();
+      show();
+      paintKey();
+      $("learnNote").textContent = "已改成 " + keyName(pedal);
+    };
+    const stop = () => {
+      removeEventListener("keydown", learn, true);
+      if ($("learnNote")) $("learnNote").textContent = "";
+    };
+    addEventListener("keydown", learn, true);
+  };
+  $("soundOn").checked = !isMuted();
+  $("soundOn").onchange = () => {
+    mute(!$("soundOn").checked);
+    paintKey();
+  };
+  for (const [kind, { name }] of Object.entries(TONES)) {
+    const b = document.createElement("button");
+    b.textContent = "▷ " + name;
+    b.onclick = () => play(kind, 1, true);
+    $("tones").append(b);
   }
 };
 $("export").onclick = () => {
@@ -989,7 +1243,7 @@ $("export").onclick = () => {
 };
 $("help").onclick = () =>
   dialog(
-    "<h2>操作指南 · SOP v3.0</h2><p>確認寫入後，按「患者展示」以唯讀方式查看已量測的牙面。每顆牙先顯示探診深度最深的已測點，點其他格即可切換。選「牙根透視」看牙根，點同一按鈕可回正。點雲由牙面等高線上的點組成。象限判讀表顯示 PD 數字、獨立 BOP 與 AL 藍線。AL 向下遞增，缺測處斷線。可左右滑動並切換內外側，PD 門檻同步調整全口展開的 PD 彩點及判讀表，僅供視覺提示。M、FI 是單牙級別。全口展開依 FDI 排列上下顎，報數時放大最近一顆。內外側數字都以近心、正中、遠心顯示。<br/>「試看逐牙報數」模擬逐點即時更新。停止後點草稿上的牙位可回放與重錄，錄音在確認、取消或重整時清除。回放依辨識回傳時間粗估。若漏碼，請核對重錄取代的碼數，避免後面錯位。</p><p>線框、X 光感、分層可切換 PD／AL，以毫米區間著色，僅為量測分布示意。紅圈表示出血，× 表示缺牙。點牙位核對數值。</p><p>瀏覽器語音可能送至雲端。離線數字模式首次需連線載入約 50 MB，僅支援逐碼念 0–9，請分外側、內側錄音。口令及 10 以上數值請手填。若瀏覽器清除快取，需重新連線載入。</p><p>連按「範例演示」和「確認寫入」，逐步體驗缺牙、外側、繞回、內側與補註。每次只處理目前象限。</p><p>先說「一四、一八缺牙」。每點先 PD 後 AL，每面三組。可分批說「三四 三四 五六」。10–19 請說「十、十一」或打 10/11。阿拉伯數字連寫預設逐碼拆解，務必核對。</p><p>外側由門牙向後，完成後說「繞回」。內側反向回門牙。「重來」或「上一顆」清除最近一面，未滿三點則重填當面。可按復原。</p><p>「三四出血」或「一六外側近心出血」。若數字剛好是目前象限的牙號，例如 Q1 的「一六出血」，會先問是牙號還是深度。打 1/6出血 則直接記為深度。表格 BOP 點選循環 ○ 未記、● 出血、− 未出血。點牙齒可改分級。例「一七動搖度二」「一六根叉一」。FI 暫開放大臼齒與 14、24。</p><p>Chrome / Edge 語音服務依裝置而異，請勿使用真實病患資料。</p>",
+    "<h2>操作指南 · SOP v3.0</h2><p>確認寫入後，按「患者展示」以唯讀方式查看已量測的牙面。每顆牙先顯示探診深度最深的已測點，點其他格即可切換。選「牙根透視」看牙根，點同一按鈕可回正。點雲由牙面等高線上的點組成。象限判讀表顯示 PD 數字、獨立 BOP 與 AL 藍線。AL 向下遞增，缺測處斷線。可左右滑動並切換內外側，PD 門檻同步調整全口展開的 PD 彩點及判讀表，僅供視覺提示。M、FI 是單牙級別。全口展開依 FDI 排列上下顎，報數時放大最近一顆。內外側數字都以近心、正中、遠心顯示。<br/>「試看逐牙報數」模擬逐點即時更新。停止後點草稿上的牙位可回放與重錄，錄音在確認、取消或重整時清除。回放依辨識回傳時間粗估。若漏碼，請核對重錄取代的碼數，避免後面錯位。</p><p>線框、X 光感、分層可切換 PD／AL，以毫米區間著色，僅為量測分布示意。紅圈表示出血，× 表示缺牙。點牙位核對數值。</p><p>瀏覽器語音可能送至雲端。離線數字模式首次需連線載入約 50 MB，僅支援逐碼念 0–9，請分外側、內側錄音。口令及 10 以上數值請手填。若瀏覽器清除快取，需重新連線載入。</p><p>連按「範例演示」和「確認寫入」，逐步體驗缺牙、外側、繞回、內側與補註。每次只處理目前象限。</p><p>先說「一四、一八缺牙」。每點先 PD 後 AL，每面三組。可分批說「三四 三四 五六」。10–19 請說「十、十一」或打 10/11。阿拉伯數字連寫預設逐碼拆解，務必核對。</p><p>外側由門牙向後，完成後說「繞回」。內側反向回門牙。「重來」或「上一顆」清除最近一面，未滿三點則重填當面。可按復原。</p><p>麥克風也可以用空白鍵或能當鍵盤用的腳踏板控制，按「按鍵與提示音」可換鍵、試聽或關掉提示音。外側報完再按麥克風，會直接從內側開始。象限寫入後會自動換到下一個。出血只要點有出血的位點，再按「其餘未出血」補完已量的位點。</p><p>「三四出血」或「一六外側近心出血」。若數字剛好是目前象限的牙號，例如 Q1 的「一六出血」，會先問是牙號還是深度。打 1/6出血 則直接記為深度。表格 BOP 點選循環 ○ 未記、● 出血、− 未出血。點牙齒可改分級。例「一七動搖度二」「一六根叉一」。FI 暫開放大臼齒與 14、24。</p><p>Chrome / Edge 語音服務依裝置而異，請勿使用真實病患資料。</p>",
   );
 function paintStream() {
   const spans = live?.spans || [],
@@ -1113,10 +1367,12 @@ function correct(n, j) {
     }
   };
   let session,
+    broke,
     ended = false;
   function finish(msg) {
     session = null;
     if (ended) return;
+    $("redo").disabled = false;
     $("redo").textContent = "重錄這一面";
     $("replace").disabled = false;
     $("fix").disabled = false;
@@ -1135,6 +1391,7 @@ function correct(n, j) {
     }
     a?.pause();
     $("issue").textContent = "";
+    broke = false;
     $("redo").textContent = "停止";
     $("replace").disabled = true;
     $("fix").disabled = true;
@@ -1145,28 +1402,35 @@ function correct(n, j) {
         ? "有一碼拖得較長，可能是重複的數字少聽到一次，請核對。"
         : "";
     };
+    unlock();
+    const engine = engines[mode.value];
     try {
-      if (mode.value === "local") {
-        $("redo").disabled = true;
-        await prepare();
-        if (ended) return;
-        session = await listen(update, finish);
-        if (ended) session.stop();
-        else $("redo").disabled = false;
-      } else {
-        const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-        session = new SR();
-        session.lang = "zh-TW";
-        session.interimResults = true;
-        session.continuous = true;
-        session.onresult = (e) =>
-          update(Array.from(e.results, (x) => x[0].transcript).join(" "));
-        session.onerror = () => {
-          if (!ended) $("issue").textContent = "辨識未完成，請手動修正";
-        };
-        session.onend = () => finish();
-        session.start();
-      }
+      $("redo").disabled = true;
+      if (!engine.available()) throw Error();
+      if (!engine.ready()) await engine.load();
+      if (ended) return;
+      const started = await engine.start({
+        text: update,
+        ended: finish,
+        broken(message) {
+          if (!ended) play("alarm");
+          broke = true;
+          finish("語音中斷：" + message);
+        },
+        paused(planned) {
+          if (!planned) play("lost");
+          if (!ended) $("issue").textContent = "語音停了一下，請等提示音";
+        },
+        resumed() {
+          play("ready");
+          if (!ended) $("issue").textContent = "已接回，請繼續";
+        },
+      });
+      if (broke) return;
+      session = started;
+      if (ended) return session.stop();
+      $("redo").disabled = false;
+      play("ready");
     } catch {
       if (!ended) $("redo").disabled = false;
       finish("無法啟動重錄，請手動修正");
@@ -1193,32 +1457,25 @@ $("simulate").onclick = () => {
   ].slice(0, route(state()).length * (c.j ? 6 : 3) - state().h.length);
   let i = 0;
   const end = () => {
-    recordingLayout(false);
     clearInterval(timer);
-    rec = null;
-    mode.disabled = input.disabled = false;
-    $("status").textContent = "● 待命中";
+    stopListening();
     voiceHint();
     review();
+    play(doubt ? "count" : "end");
   };
+  unlock();
   rec = { stop: end };
   presentationAvailable();
-  recordingLayout(true);
+  startListening();
   mode.disabled = input.disabled = true;
   $("status").textContent = "示範中";
-  $("speak").textContent = "模擬報數 · 點麥克風停止";
+  say("模擬報數 · 點麥克風停止");
   const timer = setInterval(() => {
     load(values.slice(0, ++i).join(" "));
+    hear();
     if (i === values.length) end();
   }, 650);
 };
-$("mic").addEventListener(
-  "click",
-  () => {
-    heard.clear();
-  },
-  true,
-);
 const entry = location.pathname.split("/").pop().split(".")[0];
 if (entry === "sample") {
   all = fullCase();
