@@ -60,7 +60,9 @@ test("one key starts, stops, goes on to the inner side and confirms", () => {
 test("the key never writes a draft with a reminder", () => {
   assert.equal(act(full, { doubt: true }), "look");
   assert.equal(act("一六出血"), "look");
-  assert.equal(act("看不懂"), "look");
+  assert.equal(act("跳過"), "look");
+  // Talk that was put aside leaves no reminder, so listening goes on.
+  assert.equal(act("會痛嗎"), "start");
   assert.equal(act(side + "3434"), "look");
 });
 

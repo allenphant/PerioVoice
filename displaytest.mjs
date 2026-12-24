@@ -76,7 +76,7 @@ try {
     assert.equal(await p.locator(".zoomTooth").getAttribute("data-fdi"), "41");
     assert.match(
       await p.locator(".siteRow").last().innerText(),
-      /8 \/ 9.*7 \/ 8.*6 \/ 5/s,
+      /6 \/ 5.*7 \/ 8.*8 \/ 9/s,
     );
     assert.deepEqual(errs, []);
     console.log("ok", width);
