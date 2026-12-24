@@ -162,6 +162,9 @@ async function local(options) {
     createScriptProcessor: () => (env.node = { connect() {}, disconnect() {} }),
   };
   class KaldiRecognizer {
+    constructor() {
+      globalThis.recognizer = this;
+    }
     on(name, f) {
       this[name] = f;
     }
@@ -195,7 +198,7 @@ async function local(options) {
   await prepare();
   env.done = [];
   env.session = await listen(
-    (text) => (env.text = text),
+    (text, suspects) => Object.assign(env, { text, suspects }),
     (note) => env.done.push(note),
     undefined,
     options,
@@ -241,6 +244,31 @@ test("offline speech reports a lost microphone, sound and recognizer", async () 
   assert.equal(e.done.length, 1);
 });
 
+test("offline speech keeps pauses, commands and which digit may be missing", async () => {
+  const e = await local({}),
+    word = (word, i, length = 0.2) => ({ word, start: i, end: i + length });
+  const result = (list) =>
+    globalThis.recognizer.result({
+      result: { text: list.map((w) => w.word).join(" "), result: list },
+    });
+  e.speak();
+  assert.equal(e.text, "三四");
+  result(["三", "四", "下", "一颗"].map((w, i) => word(w, i)));
+  assert.equal(e.text, "三四 下一顆");
+  e.speak();
+  assert.equal(e.text, "三四 下一顆 三四");
+  result([
+    word("三", 0),
+    word("四", 1),
+    word("出血", 2, 0.6),
+    word("五", 3, 0.4),
+    word("三", 4),
+  ]);
+  assert.equal(e.text, "三四 下一顆 三四 出血 五三");
+  // The fifth digit, not counting the 一 in 下一顆.
+  assert.deepEqual(e.suspects, [4]);
+  e.session.stop();
+});
 test("offline speech that is stopped does not report a break", async () => {
   const e = await local({ silence: 20, grace: 5 });
   e.speak();

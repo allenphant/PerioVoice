@@ -121,6 +121,34 @@ test("a pause shows a lost pair even when nobody says 下一顆", () => {
   assert.equal(run(init(1), "3322 44 332244 33").h.length, 7);
   assert.equal(run(init(1), "33 22 44 33 22 44").h.length, 6);
 });
+test("重來 right after a stop reads only that face again", () => {
+  const good = run(init(1), "333333 下一顆 332244 下一顆 556677");
+  for (const said of ["3322 下一顆", "33224 下一顆", "3322445 下一顆"])
+    assert.deepEqual(
+      run(init(1), "333333 下一顆 " + said + " 重來 332244 下一顆 556677")
+        .teeth,
+      good.teeth,
+      said,
+    );
+  // The next face was begun before the tone was heard.
+  assert.deepEqual(
+    run(init(1), "333333 下一顆 3322 下一顆 5566 重來 332244 下一顆 556677")
+      .teeth,
+    good.teeth,
+  );
+  // Not after another whole face, and not when an earlier face is in doubt.
+  // Both teeth could be meant.
+  for (const raw of [
+    "333333 下一顆 3322 下一顆 556677 重來 556677 下一顆",
+    "333333 33224 下一顆 重來 332244 下一顆",
+    "333333 下一顆 33224455 下一顆 重來 332244 下一顆",
+  ])
+    stop(init(1), raw);
+  // Going on after a stop counts, so that the tone sounds again.
+  const since = (raw) => stop(init(1), raw).asks[0].since;
+  assert.equal(since("333333 下一顆 3322 下一顆"), 0);
+  assert.equal(since("333333 下一顆 3322 下一顆 556677 下一顆"), 1);
+});
 test("下一顆 with nothing in between may be a lost face", () => {
   const raw = "333333 下一顆 下一顆 445566";
   assert.match(stop(init(1), raw).asks[0].note, /12 外側還沒有數字/);

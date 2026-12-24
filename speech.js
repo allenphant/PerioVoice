@@ -6,7 +6,8 @@
 //   start(on)    begin, resolves to { stop() }
 //
 // The engine reports back through on:
-//   text(all, suspects)  everything heard since start()
+//   text(all, suspects)  everything heard since start(). suspects tell which
+//                        digits, counted from 0, may stand for two
 //   ended(note)          finished because stop() was called
 //   broken(message)      stopped by itself and will not continue
 //   paused(planned)      stopped by itself, reconnecting. Speech now is lost
@@ -15,8 +16,9 @@
 // Exactly one of ended or broken is called, once.
 import { listen, loaded, prepare } from "./offline.js";
 
+// fewWords: understands digits and the commands in digits.js, nothing else.
 export const offline = {
-  digitsOnly: true,
+  fewWords: true,
   available: () => true,
   ready: loaded,
   load: prepare,
@@ -47,7 +49,7 @@ const recognition = () =>
   globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition;
 
 export const web = {
-  digitsOnly: false,
+  fewWords: false,
   available: () => !!recognition(),
   ready: () => true,
   load: async () => {},

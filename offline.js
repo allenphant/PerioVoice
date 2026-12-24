@@ -1,5 +1,6 @@
-import { GRAMMAR, stretched } from "./digits.js";
+import { digitCount, GRAMMAR, phrase, stretched } from "./digits.js";
 
+const join = (a, b) => [a, b].filter(Boolean).join(" ");
 let model;
 export const loaded = () => !!model;
 export async function prepare() {
@@ -21,8 +22,9 @@ export async function prepare() {
     new Promise((_, reject) => (limit = setTimeout(reject, 120000))),
   ]).finally(() => clearTimeout(limit));
 }
-// update(text, suspects): suspects are indexes in text where a repeated digit
-// may have been heard only once.
+// update(text, suspects): suspects tell which digits of text, counted from 0 and
+// without the commands, may be a repeated digit that was heard only once. A space
+// marks a pause.
 // done(note) runs once, also when the microphone or the recognizer gives up.
 export async function listen(
   update,
@@ -95,13 +97,16 @@ export async function listen(
       if (ended) return;
       pending--;
       alive();
-      const value = text.replace(/\s/g, "");
-      if (words)
-        suspects = suspects.concat(
-          stretched(words).map((i) => finalText.length + i),
-        );
-      update(finalText + value, suspects);
-      if (words) finalText += value;
+      const all = join(
+        finalText,
+        phrase(text.split(/\s+/).filter(Boolean), !words),
+      );
+      if (words) {
+        const before = digitCount(finalText);
+        suspects = suspects.concat(stretched(words).map((i) => before + i));
+        finalText = all;
+      }
+      update(all, suspects);
       if (stopped && pending === 0) finish();
     }
     recognizer.on("partialresult", (m) => result(m.result.partial));
@@ -227,10 +232,10 @@ export async function recognizeClip(url) {
       }
       r.on("partialresult", next);
       r.on("result", (m) => {
-        suspects.push(
-          ...stretched(m.result.result || []).map((i) => raw.length + i),
-        );
-        raw += m.result.text.replace(/\s/g, "");
+        const words = m.result.result || [],
+          before = digitCount(raw);
+        suspects.push(...stretched(words).map((i) => before + i));
+        raw = join(raw, phrase(words.map((w) => w.word)));
         next();
       });
       r.on("error", () => {

@@ -88,6 +88,7 @@ import {
 import { isRoute } from "./routes.js";
 import { wayDialog, wayName } from "./ways.js";
 import { kinds } from "./scales.js";
+import { digitCount } from "./digits.js";
 import { spokenWrap } from "./words.js";
 import { odd } from "./limits.js";
 import {
@@ -608,10 +609,7 @@ function render() {
               (pd ? "　只報 PD" : "　PD / AL") +
               " · 綠框" +
               (movesLeft(quadrantOf(n), c.j, c.order) ? "往左 ←" : "往右 →") +
-              // Offline speech only knows digits.
-              (engines[mode.value].digitsOnly
-                ? ""
-                : " · 每面說完接「下一顆」")) +
+              " · 每面說完接「下一顆」") +
       "</small></div>" +
       heardLast() +
       '<div class="sp"></div><button id="info">' +
@@ -946,6 +944,10 @@ function review() {
       "放旁邊沒有記錄：" + live.aside.map((a) => "「" + a + "」").join("、"),
       "aside",
     );
+  // Offline speech can mishear the tooth number, and nothing else checks it.
+  const jumps = live?.log.filter((a) => /^跳到 \d/.test(a)) ?? [];
+  if (jumps.length && engines[mode.value].fewWords)
+    line("離線語音聽到「" + jumps.join("、") + "」，請核對牙號。", "warn");
   // With the whole mouth in one section, the chart follows the numbers.
   if (whole() && live) {
     const n = live.spans.at(-1)?.n ?? cursor(live.s)?.t.tooth;
@@ -1266,14 +1268,17 @@ function setPractice(on) {
 $("readingOff").onclick = () => setPractice(false);
 $("readingOn").onclick = () => setPractice(true);
 showReading(false);
-// Turn positions in the spoken digits into the tooth faces they were read as.
+// Turn the numbers of spoken digits into the tooth faces they were read as.
 function markMissed(spoken, suspects) {
   if (!live) return;
   const before = missed.size,
-    start = live.source.length - spoken.length;
+    digits = [...live.source.matchAll(/[0-9]/g)].map((m) => m.index),
+    first = digits.length - digitCount(spoken);
   for (const i of suspects) {
     const a = live.spans.find(
-      ({ offset }) => start + i >= offset && start + i < offset + 2,
+      ({ offset }) =>
+        digits[first + i] >= offset &&
+        digits[first + i] < offset + unitOf(live.s),
     );
     if (a) missed.add(a.n + "-" + a.j);
   }
@@ -1402,7 +1407,7 @@ async function begin() {
   if (!engine.ready()) return loadEngine(engine);
   const typed = input.value;
   if (!typed.trim()) {
-    const next = startIn(all, q, { picked, digitsOnly: engine.digitsOnly });
+    const next = startIn(all, q, { picked, fewWords: engine.fewWords });
     if (next !== q) {
       q = next;
       clear();
@@ -1435,7 +1440,7 @@ async function begin() {
       note ||
         (!said
           ? "沒有收到語音，請重試或改用文字。"
-          : engine.digitsOnly
+          : engine.fewWords
             ? "請逐點核對離線辨識結果"
             : "請核對後寫入"),
     );
@@ -1487,9 +1492,7 @@ async function begin() {
     startListening();
     $("status").textContent = "● 聆聽中";
     say(
-      engine.digitsOnly
-        ? "離線報數中，再點一次停止"
-        : "再次點擊停止，核對後寫入",
+      engine.fewWords ? "離線報數中，再點一次停止" : "再次點擊停止，核對後寫入",
     );
     play(startTone(inner));
   } catch {
@@ -1526,7 +1529,7 @@ function pedalPress() {
     draft,
     live,
     doubt,
-    digitsOnly: engines[mode.value].digitsOnly,
+    fewWords: engines[mode.value].fewWords,
     more: nextOpen(all, q),
   });
   if (action === "stop") return rec.stop();
@@ -1674,7 +1677,7 @@ $("export").onclick = () => {
 };
 $("help").onclick = () =>
   dialog(
-    "<h2>操作指南 · SOP v3.0</h2><p>確認寫入後，按「患者展示」以唯讀方式查看已量測的牙面。每顆牙先顯示探診深度最深的已測點，點其他格即可切換。選「牙根透視」看牙根，點同一按鈕可回正。點雲由牙面等高線上的點組成。象限判讀表顯示 PD 數字、獨立 BOP 與 AL 藍線。AL 向下遞增，缺測處斷線。可左右滑動並切換內外側，PD 門檻同步調整全口展開的 PD 彩點及判讀表，僅供視覺提示。M、FI 是單牙級別，紀錄表的「分級標準」寫出每一級的意思，也可以換標準。沒檢查的動搖度和根叉是「未記」，0 代表檢查過而且正常，都檢查完可按「分級其餘正常」一次補上。全口展開依 FDI 排列上下顎，報數時放大最近一顆。全站的牙位都像面對患者，左邊是患者的右側。報數順序由綠框的移動表示，畫面不會跟著改排列。只有即時草稿的小卡照報的順序排，方便和聽到的話對照。橘色虛框是少見的數值，請再確認一次，不會擋下寫入。<br/>「試看逐牙報數」模擬逐點即時更新。停止後點草稿上的牙位可回放與重錄，錄音在確認、取消或重整時清除。回放依辨識回傳時間粗估。若漏碼，請核對重錄取代的碼數，避免後面錯位。</p><p>線框、X 光感、分層可切換 PD／AL，以毫米區間著色，僅為量測分布示意。紅圈表示出血，× 表示缺牙。點牙位核對數值。</p><p>瀏覽器語音可能送至雲端。離線數字模式首次需連線載入約 50 MB，僅支援逐碼念 0–9，請分外側、內側錄音。口令及 10 以上數值請手填。若瀏覽器清除快取，需重新連線載入。</p><p>連按「範例演示」和「確認寫入」，逐步體驗缺牙、外側、繞回、內側與補註。每次只處理目前象限。</p><p>先說「一四、一八缺牙」，量到一半才發現也可以說「一二缺牙」。每點先 PD 後 AL，每面三組。每面說完接「下一顆」，數量不對時會停在那一顆，不會往後錯。可分批說「三四 三四 五六」。10–19 請說「十、十一」或打 10/11。阿拉伯數字連寫預設逐碼拆解，務必核對。</p><p>外側由門牙向後，完成後說「繞回」。內側反向回門牙。「重來」或「上一顆」清除最近一面，未滿三點則重填當面。可按復原。「一一外側遠心改四四」只改一點。「跳到一六」先報別顆，「跳過」留白，「從一三重報」清掉 13 之後的同一側再報。表格任何一格都可以直接點來填。空著的牙面會在換邊時列出來。</p><p>「三六植體」標成植體，第二個數字照存但不當成 AL。「一六外側根叉二」記下入口。「一六內側遠心溢膿」和出血分開記。</p><p>「報法」按鈕可以改成全顎路線，或每點只報 PD。只報 PD 時一面三個數字，有退縮再說「退縮一二一」或「正中退縮二」，牙齦蓋過牙冠說「蓋過三三三」，AL 由程式算。沒報邊緣時 AL 留空。</p><p>麥克風也可以用空白鍵或能當鍵盤用的腳踏板控制，按「按鍵與提示音」可換鍵、試聽或關掉提示音。外側報完再按麥克風，會直接從內側開始。象限寫入後會留在原處，再按一下才換到下一個。用按鍵寫入的象限會標「未核對」，可在「紀錄管理」按「已核對」。出血只要點有出血的位點，再按「其餘未出血」補完已量的位點。</p><p>「三四出血」或「一六外側近心出血」。外側也可以說頰側、唇側或 buccal，內側也可以說顎側、舌側、palatal 或 lingual，出血也可以說 BOP，沒出血可以說「未出血」。新的一批先說「出血」，會記在前一批最後一點。報完一面可以說「遠心出血」或「都出血」。「不對」後面接新的數字，等於重報最近一面。閒話會放旁邊，不記錄。若數字剛好是目前象限的牙號，例如 Q1 的「一六出血」，會先問是牙號還是深度。打 1/6出血 則直接記為深度。表格 BOP 點一下記成 ● 出血，再點一下回到 ○ 未記。− 是未出血，之後才流血的話點一下就改成 ●。「其餘未出血」只補已量過的位點，最後一面量完未滿 10 秒會先等滿。點牙齒可改分級。例「一七動搖度二」「一六根叉一」。「三四出血」是剛報的那一點，若也可能是量過的牙號會標橘框。FI 暫開放大臼齒與 14、24。</p><p>Chrome / Edge 語音服務依裝置而異，請勿使用真實病患資料。</p>",
+    "<h2>操作指南 · SOP v3.0</h2><p>確認寫入後，按「患者展示」以唯讀方式查看已量測的牙面。每顆牙先顯示探診深度最深的已測點，點其他格即可切換。選「牙根透視」看牙根，點同一按鈕可回正。點雲由牙面等高線上的點組成。象限判讀表顯示 PD 數字、獨立 BOP 與 AL 藍線。AL 向下遞增，缺測處斷線。可左右滑動並切換內外側，PD 門檻同步調整全口展開的 PD 彩點及判讀表，僅供視覺提示。M、FI 是單牙級別，紀錄表的「分級標準」寫出每一級的意思，也可以換標準。沒檢查的動搖度和根叉是「未記」，0 代表檢查過而且正常，都檢查完可按「分級其餘正常」一次補上。全口展開依 FDI 排列上下顎，報數時放大最近一顆。全站的牙位都像面對患者，左邊是患者的右側。報數順序由綠框的移動表示，畫面不會跟著改排列。只有即時草稿的小卡照報的順序排，方便和聽到的話對照。橘色虛框是少見的數值，請再確認一次，不會擋下寫入。<br/>「試看逐牙報數」模擬逐點即時更新。停止後點草稿上的牙位可回放與重錄，錄音在確認、取消或重整時清除。回放依辨識回傳時間粗估。若漏碼，請核對重錄取代的碼數，避免後面錯位。</p><p>線框、X 光感、分層可切換 PD／AL，以毫米區間著色，僅為量測分布示意。紅圈表示出血，× 表示缺牙。點牙位核對數值。</p><p>瀏覽器語音可能送至雲端。離線語音首次需連線載入約 50 MB，只聽得懂 0–9 和六個口令：「下一顆」「出血」「重來」「返回」（就是繞回）「前往一六」（就是跳到 16）「跳過」。每面說完請接「下一顆」，數量不對會響低音，說「重來」再把那一面報一次就好。沒有出血不要用說的，可能聽成出血，最後按「其餘未出血」。10 以上數值請手填。若瀏覽器清除快取，需重新連線載入。</p><p>連按「範例演示」和「確認寫入」，逐步體驗缺牙、外側、繞回、內側與補註。每次只處理目前象限。</p><p>先說「一四、一八缺牙」，量到一半才發現也可以說「一二缺牙」。每點先 PD 後 AL，每面三組。每面說完接「下一顆」，數量不對時會停在那一顆，不會往後錯。可分批說「三四 三四 五六」。10–19 請說「十、十一」或打 10/11。阿拉伯數字連寫預設逐碼拆解，務必核對。</p><p>外側由門牙向後，完成後說「繞回」。內側反向回門牙。「重來」或「上一顆」清除最近一面，未滿三點則重填當面。可按復原。「一一外側遠心改四四」只改一點。「跳到一六」先報別顆，「跳過」留白，「從一三重報」清掉 13 之後的同一側再報。表格任何一格都可以直接點來填。空著的牙面會在換邊時列出來。</p><p>「三六植體」標成植體，第二個數字照存但不當成 AL。「一六外側根叉二」記下入口。「一六內側遠心溢膿」和出血分開記。</p><p>「報法」按鈕可以改成全顎路線，或每點只報 PD。只報 PD 時一面三個數字，有退縮再說「退縮一二一」或「正中退縮二」，牙齦蓋過牙冠說「蓋過三三三」，AL 由程式算。沒報邊緣時 AL 留空。</p><p>麥克風也可以用空白鍵或能當鍵盤用的腳踏板控制，按「按鍵與提示音」可換鍵、試聽或關掉提示音。外側報完再按麥克風，會直接從內側開始。象限寫入後會留在原處，再按一下才換到下一個。用按鍵寫入的象限會標「未核對」，可在「紀錄管理」按「已核對」。出血只要點有出血的位點，再按「其餘未出血」補完已量的位點。</p><p>「三四出血」或「一六外側近心出血」。外側也可以說頰側、唇側或 buccal，內側也可以說顎側、舌側、palatal 或 lingual，出血也可以說 BOP，沒出血可以說「未出血」。新的一批先說「出血」，會記在前一批最後一點。報完一面可以說「遠心出血」或「都出血」。「不對」後面接新的數字，等於重報最近一面。閒話會放旁邊，不記錄。若數字剛好是目前象限的牙號，例如 Q1 的「一六出血」，會先問是牙號還是深度。打 1/6出血 則直接記為深度。表格 BOP 點一下記成 ● 出血，再點一下回到 ○ 未記。− 是未出血，之後才流血的話點一下就改成 ●。「其餘未出血」只補已量過的位點，最後一面量完未滿 10 秒會先等滿。點牙齒可改分級。例「一七動搖度二」「一六根叉一」。「三四出血」是剛報的那一點，若也可能是量過的牙號會標橘框。FI 暫開放大臼齒與 14、24。</p><p>Chrome / Edge 語音服務依裝置而異，請勿使用真實病患資料。</p>",
   );
 // Whether to show the first question. While someone speaks it waits for its tone,
 // or half a command would make it flash.

@@ -76,6 +76,10 @@ const grammar = {
   noMargin: re("(" + T + ")?(外側|內側)?(" + SITE + ")?無退縮"),
 };
 const RESTART = RegExp("從(" + T + ")(外側|內側)?重報");
+// 重來 right after a stop, with less than one more face said in between.
+const RETRY = RegExp(
+  "^(?:" + D + "\\s*(?=下顆))?(?:下顆)?((?:" + D + "|\\s)*)(?:下顆)?\\s*R",
+);
 const heard = /[0-9①-⑩]/,
   digit = /[0-9①-⑩⑴-⑽]/,
   sideOf = (word) => +(word === "內側"),
@@ -223,6 +227,16 @@ export function parse(state, raw) {
         return at + restart.index;
       }
     }
+    // Saying the last face again is enough when nothing before it is in doubt.
+    const retry = rest.match(RETRY),
+      doubted = new Set(spans.slice(checked).map((a) => a.n + "-" + a.j));
+    if (retry && doubted.size === 1 && retry[1].replace(/\s/g, "").length < 6) {
+      const to = at + retry[0].length - 1;
+      log.push("放棄後面沒對齊的內容");
+      for (const offset of [...unread.keys()])
+        if (offset <= to) unread.delete(offset);
+      return to;
+    }
     const choices = [];
     if (c) {
       const run = spans.slice(checked).filter((a) => a.j === c.j),
@@ -251,6 +265,8 @@ export function parse(state, raw) {
       offset: at,
       end: at,
       halt: true,
+      // Commands said since then, by someone who may not know about the stop.
+      since: rest.slice(1).match(/下顆|R/g)?.length ?? 0,
       open,
       partial,
       at: c && { n: c.n, j: c.j, p: c.p },

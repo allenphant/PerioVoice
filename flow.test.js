@@ -93,8 +93,8 @@ test("a depth that may be a tooth blocks the key and leads the reminder of an ex
 });
 test("offline digits do not start on a finished quadrant", () => {
   const state = parse(init(1), full).s;
-  assert.equal(act("", { state, digitsOnly: true }), "full");
-  assert.equal(act("", { state, digitsOnly: false }), "start");
+  assert.equal(act("", { state, fewWords: true }), "full");
+  assert.equal(act("", { state, fewWords: false }), "start");
 });
 
 test("a press while the outer side is full starts the inner side", () => {
@@ -218,7 +218,7 @@ test("a finished quadrant hands over unless it was picked for remarks", () => {
   all[0] = parse(init(1), full).s;
   assert.equal(startIn(all, 1), 2);
   assert.equal(startIn(all, 1, { picked: 1 }), 1);
-  assert.equal(startIn(all, 1, { picked: 1, digitsOnly: true }), 2);
+  assert.equal(startIn(all, 1, { picked: 1, fewWords: true }), 2);
   for (const q of [2, 3, 4]) all[q - 1] = parse(init(q), full).s;
   assert.equal(startIn(all, 1), 1);
 });

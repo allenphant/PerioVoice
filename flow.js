@@ -41,7 +41,8 @@ export function miscount(live) {
         : live.asks[0].open
           ? "unsaid"
           : "ask",
-      id: "ask-" + text,
+      // Sounds again when the user goes on, because nothing is stored any more.
+      id: "ask-" + text + "-" + (live.asks[0].since ?? 0),
       text: text + "待確認" + (maybe && "。" + maybe),
     };
   }
@@ -122,10 +123,10 @@ const after = (all, q) =>
 export const nextOpen = (all, q) =>
   after(all, q).find((n) => cursor(all[n - 1])) ?? null;
 // Where a new recording belongs. A finished quadrant hands over to the next open
-// one, unless the user picked it to add remarks. Offline speech has only digits,
-// so it can add nothing there.
-export const startIn = (all, q, { picked, digitsOnly } = {}) =>
-  cursor(all[q - 1] ?? all[0]) || (picked === q && !digitsOnly)
+// one, unless the user picked it to add remarks. Offline speech knows too few
+// words to add any there.
+export const startIn = (all, q, { picked, fewWords } = {}) =>
+  cursor(all[q - 1] ?? all[0]) || (picked === q && !fewWords)
     ? q
     : (nextOpen(all, q) ?? q);
 // Measured sites without a bleeding result.
@@ -164,12 +165,12 @@ export function press({
   draft,
   live,
   doubt,
-  digitsOnly,
+  fewWords,
   more,
 }) {
   if (recording) return "stop";
   if (!typed.trim())
-    return digitsOnly && !cursor(state) && !more ? "full" : "start";
+    return fewWords && !cursor(state) && !more ? "full" : "start";
   if (draft)
     return cursor(draft.s)
       ? "start"

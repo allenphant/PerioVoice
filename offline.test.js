@@ -1,7 +1,8 @@
 import test, { after, before } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { DIGITS, GRAMMAR, stretched } from "./digits.js";
+import { digitCount, DIGITS, GRAMMAR, phrase, stretched } from "./digits.js";
+import { cursor, init, parse } from "./engine.js";
 import { TONES, VOLUME, span } from "./sound.js";
 import { compare, loadModel, readWav, recognize } from "./bench/vosk-node.mjs";
 
@@ -12,13 +13,18 @@ after(() => model.close());
 
 test("grammar favours no digit and no pair", () => {
   const pairs = {},
-    ends = {};
-  for (const phrase of JSON.parse(GRAMMAR)) {
-    const words = phrase.split(" ");
+    ends = {},
+    commands = {};
+  for (const text of JSON.parse(GRAMMAR)) {
+    const words = text.split(" ");
+    for (const w of words)
+      if (!DIGITS.includes(w)) commands[w] = (commands[w] || 0) + 1;
     for (const k of ["^" + words[0], words.at(-1) + "$"])
       ends[k] = (ends[k] || 0) + 1;
     for (let i = 1; i < words.length; i++) {
       const k = words[i - 1] + words[i];
+      if (k.length > 2 || !DIGITS.includes(k[0]) || !DIGITS.includes(k[1]))
+        continue;
       pairs[k] = (pairs[k] || 0) + 1;
     }
   }
@@ -26,6 +32,38 @@ test("grammar favours no digit and no pair", () => {
   assert.equal(new Set(Object.values(pairs)).size, 1);
   assert.equal(Object.keys(ends).length, 2 * DIGITS.length);
   assert.equal(new Set(Object.values(ends)).size, 1);
+  assert.deepEqual(new Set(Object.values(commands)), new Set([10]));
+});
+test("the model's words become commands that the chart understands", () => {
+  const text = (words, partial) => phrase(words.split(" "), partial);
+  assert.equal(text("三 四 下 一颗 二 三"), "三四 下一顆 二三");
+  // Half of it is enough, but the first half may still be followed by the rest.
+  assert.equal(text("三 四 一颗 二"), "三四 下一顆 二");
+  assert.equal(text("三 四 下 二"), "三四 下一顆 二");
+  assert.equal(text("三 四 下", true), "三四");
+  assert.equal(text("三 四 下"), "三四 下一顆");
+  assert.equal(
+    text("返回 前往 一 六 跳过 重来 出血"),
+    "繞回 跳到 一六 跳過 重來 出血",
+  );
+  assert.equal(text("[unk] 三"), "三");
+  assert.equal(digitCount("三四 下一顆 一二 出血"), 4);
+
+  const s = parse(
+    init(1),
+    text(
+      "三 四 三 四 三 四 出血 下 一颗 三 四 三 四 下 一颗 重来 二 三 二 三 二 三 下 一颗 前往 一 六 三 三 三 三 三 三 下 一颗",
+    ),
+  ).s;
+  assert.deepEqual(
+    [0, 1, 5].map((i) => s.teeth[i].measurements.buccal.map((a) => a.pd)),
+    [
+      [3, 3, 3],
+      [2, 2, 2],
+      [3, 3, 3],
+    ],
+  );
+  assert.equal(cursor(s).t.tooth, 17);
 });
 
 // Before the change both paths heard 92 of the 96 digits.

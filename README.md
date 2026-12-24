@@ -30,11 +30,19 @@ chart.js 用牙號、側、位點存資料。下一個數字要放哪裡，由�
 - 停頓後說的是完整的一面，但前一面還沒滿，也會停下來。整側黏在一起、又沒說「下一顆」時，要到換邊才看得出來。
 - 說「從一三重報」就從那顆接著報，前面沒對齊的不收。
 
+停下來之後說「重來」，再把那一面報一次，就會接著收。只有前面都核對過，而且停下來後還沒報滿另一面時才這樣接，不然要在畫面上選。停著的時候每說一次「下一顆」或「重來」，低音會再響一次。
+
 其他口令：「11 外側遠心改 4/4」只改一點，「跳到16」「跳過」「16號重報」，「12缺牙」在中途也可以說，已有數字會先問。「36植體」「16外側根叉二」「16內側遠心溢膿」。
 
 routes.js 是報數的順序，ways.js 是「報法」視窗。預設是 SOP v3.0 的分象限和每點 PD、AL。另外可以選兩種全顎路線，或每點只報 PD，有退縮才說「退縮121」「正中退縮2」「蓋過333」，AL 由程式算。沒有報牙齦邊緣時 AL 留空，不拿 PD 代替。已有數字後不能換報什麼，順序可以隨時換。這兩個選項由 AI 提出，尚未由牙醫確認。
 
 完整版匯出多了 is_implant、report、skipped、furcation_sites，每點多了 margin_mm（退縮為正，蓋過為負）、cej、pus。舊檔照樣可以匯入。標準版不變。植體的第二個數字在標準版仍放在 al，因為原本沒有別的欄位。
+
+## 離線語音的口令
+
+digits.js 的字典只有 0–9 和六個口令：下一顆、出血、重來、返回（等於繞回）、前往（等於跳到，後面接牙號）、跳過。只聽到「下」或「一顆」也算「下一顆」，所以不能再放「上一顆」。「未出血」沒有放，因為會被聽成出血，請用「其餘未出血」。前往的牙號可能聽錯，草稿會提醒核對，也不能只靠按鍵寫入。
+
+選詞和辨識率來自 claude/measure-offline-commands-d6m4rq 的 bench/commands，全部是合成語音，沒有真人。相同數字連在一起時常會少聽一個，所以離線時會常常停在某一面。
 
 ## 分級標準
 
@@ -93,7 +101,7 @@ speech.js 讓瀏覽器語音和離線語音用同一組動作：開始、停止�
 
 ## 手機與透視版
 
-使用 npm run build，dist 可由 HTTPS 網站的根目錄或子路徑提供，或在同一台電腦執行 python -m http.server 3000 --directory dist 以 localhost 試用。Web Speech 依瀏覽器服務而定。選「離線數字」後再按麥克風才會載入 Vosk WASM 與模型。離線模式只提供單碼數字辨識，指令和十以上數值需手填，分外內側錄音。頁面與模型快取依賴瀏覽器儲存空間，可被清除。僅保存引擎選擇與程式資源，重新整理會清除紀錄。單檔 HTML 不包含 Vosk。手機瀏覽器需允許麥克風、WebAssembly 與網站儲存空間。
+使用 npm run build，dist 可由 HTTPS 網站的根目錄或子路徑提供，或在同一台電腦執行 python -m http.server 3000 --directory dist 以 localhost 試用。Web Speech 依瀏覽器服務而定。選「離線語音」後再按麥克風才會載入 Vosk WASM 與模型。離線模式只聽得懂 0–9 和下面的六個口令，十以上數值需手填。頁面與模型快取依賴瀏覽器儲存空間，可被清除。僅保存引擎選擇與程式資源，重新整理會清除紀錄。單檔 HTML 不包含 Vosk。手機瀏覽器需允許麥克風、WebAssembly 與網站儲存空間。
 
 透視模式的色帶對應目前選用的 PD 或 AL，單位為毫米，並非診斷分級。紅圈代表 BOP 陽性，灰色框與叉號代表缺牙，M 和 FI 為非零的分級。資料為已確認紀錄。點選牙位可查看詳細資料。
 
@@ -153,6 +161,6 @@ PD 預設 4 mm 橘、6 mm 紅，門檻僅供提示，可在當頁調整，連動
 
 匯出含 BOP 版本可完整保留 32 顆牙和已記數值。標準版沒有 BOP，匯入時視為未記。兩版均不含游標或繞回指令，只能依測量資料還原進度。若剛完成外側而未填任何內側數值，請再次繞回。匯入僅接受按 SOP 連續量測的資料，重複牙號、異常分級、缺牙仍有資料或中斷的位點會被拒絕，必須明確確認才會取代資料。
 
-執行 npm run build，再執行 python3 portable.py 產生電腦離線包。解壓後執行 python3 launch.py --no-browser 啟動 127.0.0.1:37641。離線包停用瀏覽器雲端語音，只提供 Vosk 數字和手動輸入。從專案執行 node portable-test.mjs，以阻擋外部網站請求的 Chromium 驗證虛擬麥克風及 Piper 重播。
+執行 npm run build，再執行 python3 portable.py 產生電腦離線包。解壓後執行 python3 launch.py --no-browser 啟動 127.0.0.1:37641。離線包停用瀏覽器雲端語音，只提供離線語音和手動輸入。從專案執行 node portable-test.mjs，以阻擋外部網站請求的 Chromium 驗證虛擬麥克風及 Piper 重播。
 
 主站以 python3 -m http.server 3000 --directory dist 啟動後，執行 npm test 及 node acceptance.mjs 驗證四象限、重整、缺牙、BOP、JSON 及患者展示。分開執行 node livecheck.mjs、node navigation.mjs、node regress.mjs、node clinical-test.mjs、node case-export-test.mjs、node patient-test.mjs、node localtest.mjs 檢查其他流程。自動化使用 Linux Chromium 模擬視窗和虛擬音訊，未驗證真人、診間噪音及手機硬體。

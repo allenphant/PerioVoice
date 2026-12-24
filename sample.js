@@ -102,7 +102,8 @@ export function lab() {
     $("heardClip").textContent = "";
     $("maybe").textContent = "";
     try {
-      const { text, suspects } = await recognizeClip(c.url);
+      const { text: heard, suspects } = await recognizeClip(c.url),
+        text = heard.replace(/[^零一二三四五六七八九]/g, "");
       $("heardClip").textContent = "辨識　" + (text || "無輸出");
       $("score").textContent =
         "辨識 " + text.length + " 碼 · 編輯距離 " + edits(c.expected, text);
