@@ -1268,12 +1268,14 @@ function setPractice(on) {
 $("readingOff").onclick = () => setPractice(false);
 $("readingOn").onclick = () => setPractice(true);
 showReading(false);
-// Turn the numbers of spoken digits into the tooth faces they were read as.
-function markMissed(spoken, suspects) {
+// Turn the numbers of spoken digits into the tooth faces they were read as. kept
+// holds the other marks. A face that was read again since then has none.
+function markMissed(spoken, suspects, kept) {
   if (!live) return;
-  const before = missed.size,
+  const before = [...missed].join(),
     digits = [...live.source.matchAll(/[0-9]/g)].map((m) => m.index),
     first = digits.length - digitCount(spoken);
+  missed = new Set(kept);
   for (const i of suspects) {
     const a = live.spans.find(
       ({ offset }) =>
@@ -1282,7 +1284,7 @@ function markMissed(spoken, suspects) {
     );
     if (a) missed.add(a.n + "-" + a.j);
   }
-  if (missed.size !== before) paintStream();
+  if ([...missed].join() !== before) paintStream();
 }
 const say = (text) => ($("speak").textContent = text);
 // What the listener has heard in this recording.
@@ -1416,6 +1418,7 @@ async function begin() {
   }
   const inner = startsInner(state(), typed, draft),
     base = inner ? typed + " 繞回" : typed;
+  const kept = new Set(missed);
   let said = "",
     cancelled = false,
     over = false;
@@ -1454,7 +1457,7 @@ async function begin() {
         // Someone may still say the command that this press already gave.
         if (inner) text = text.replace(spokenWrap, "");
         load(base + " " + text);
-        if (suspects.length) markMissed(text, suspects);
+        markMissed(text, suspects, kept);
         if (changed) hear();
       },
       ended: (note) => finish(note),
@@ -1469,7 +1472,7 @@ async function begin() {
         // Numbers may be lost here, so an unfinished face needs a look.
         const c = live && cursor(live.s);
         if (c && !c.wait && (c.left < 3 || live.tail))
-          missed.add(c.t.tooth + "-" + c.j);
+          for (const list of [kept, missed]) list.add(c.t.tooth + "-" + c.j);
         paintStream();
       },
       resumed() {
