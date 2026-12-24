@@ -806,6 +806,7 @@ function review() {
       swap.onclick = () => {
         lastValues.clear();
         load(text);
+        showDraft();
       };
       preview.append(swap);
     }

@@ -2012,7 +2012,7 @@ body:has(#voice.live) #readingOn {
     display: none;
   }
 }
-@media (max-height: 650px) and (max-width: 930px) {
+@media (max-height: 860px) and (max-width: 930px) {
   body:has(#voice.live):has(#reading:not([hidden])) .left {
     display: none;
   }
