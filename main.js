@@ -939,6 +939,29 @@ function review() {
         "warn",
       );
   }
+  if (live && !live.asks.length)
+    for (const { n, j, p, tooth, text } of live.maybeTooth) {
+      line(
+        n +
+          " " +
+          side[j] +
+          pos[j ? 2 - p : p] +
+          " 先記成深度，也可能是 " +
+          tooth +
+          " 號牙。沒錯就直接寫入。",
+        "warn",
+      );
+      if (rec) continue;
+      const swap = document.createElement("button");
+      swap.className = "swap";
+      swap.textContent = "改成 " + tooth + " 號牙";
+      swap.onclick = () => {
+        lastValues.clear();
+        load(text);
+        showDraft();
+      };
+      preview.append(swap);
+    }
   if (live?.aside.length)
     line(
       "放旁邊沒有記錄：" + live.aside.map((a) => "「" + a + "」").join("、"),
@@ -956,29 +979,6 @@ function review() {
   render();
   if (!rec && draft && flagged.size)
     line("語音曾修訂已完成的牙面，請先核對橘框。", "warn");
-  // Said as a depth, though it may be someone looking back at that tooth.
-  if (!rec)
-    for (const { n, j, p, tooth, text } of live?.maybeTooth ?? []) {
-      const row = document.createElement("div"),
-        swap = document.createElement("button");
-      row.className = "row aside";
-      swap.className = "swap";
-      swap.textContent = "改成 " + tooth + " 號牙";
-      swap.onclick = () => load(text);
-      row.append(
-        n +
-          " " +
-          side[j] +
-          pos[j ? 2 - p : p] +
-          " 記成 " +
-          [...String(tooth)].join("/") +
-          "，也可能是 " +
-          tooth +
-          " 號牙。沒錯就直接寫入。",
-        swap,
-      );
-      preview.append(row);
-    }
   if (!rec && live?.broken.length)
     line("橘框旁有聽不懂的話，可能少了一組，請先核對。", "warn");
   if (!rec && live && missed.size)
