@@ -398,6 +398,28 @@ input {
 #preview .row {
   margin-top: 10px;
 }
+#preview:has(.ask) {
+  max-height: none;
+}
+.ask {
+  display: grid;
+  gap: 8px;
+}
+.ask button {
+  min-height: 44px;
+}
+.askSites {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.askSites button {
+  padding: 6px 4px;
+}
+.askSites button[aria-pressed="true"] {
+  background: var(--teal);
+  color: white;
+}
 .warn {
   color: #a14a17;
 }
@@ -1868,26 +1890,4 @@ button:focus-visible {
   .live .wave div {
     animation: none;
   }
-}
-#preview:has(.ask) {
-  max-height: none;
-}
-.ask {
-  display: grid;
-  gap: 8px;
-}
-.ask button {
-  min-height: 44px;
-}
-.askSites {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 6px;
-}
-.askSites button {
-  padding: 6px 4px;
-}
-.askSites button[aria-pressed="true"] {
-  background: var(--teal);
-  color: white;
 }
