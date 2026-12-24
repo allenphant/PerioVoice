@@ -272,7 +272,8 @@ async function local(options) {
 }
 
 test("offline speech reports a lost microphone, sound and recognizer", async () => {
-  const fast = { silence: 40, grace: 10 };
+  // Only the last part waits for silence. A busy machine must not reach it sooner.
+  const fast = { silence: 5000, grace: 10 };
   let e = await local(fast);
   e.speak();
   e.track.onended();
@@ -295,15 +296,15 @@ test("offline speech reports a lost microphone, sound and recognizer", async () 
   await wait(15);
   assert.match(e.done[0], /暫停/);
 
-  e = await local(fast);
+  e = await local({ silence: 200, grace: 10 });
   for (let i = 0; i < 4; i++) {
     e.speak();
-    await wait(15);
+    await wait(70);
   }
   assert.deepEqual(e.done, [], "answers keep it alive");
   e.answer = false;
   e.speak();
-  await wait(60);
+  await wait(300);
   assert.match(e.done[0], /沒有回應/);
   assert.equal(e.done.length, 1);
 });
