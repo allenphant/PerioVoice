@@ -101,7 +101,7 @@ test("round trip all cursor boundaries with gaps from missing teeth", () => {
         states.map((a) => phase(a) === 2),
       );
       // Which faces were checked is kept in the tab, not in files.
-      const { loose, ...kept } = s;
+      const { loose, straddled, ...kept } = s;
       assert.deepEqual(loaded[q - 1], kept);
     }
     assert.equal(overview(states).positive, 18);

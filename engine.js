@@ -142,9 +142,13 @@ export function parse(state, raw) {
     // The words just before this one showed that the count fits. moved means the
     // user chose where to go on, so passing over other teeth is no surprise.
     settledHere = false,
-    moved = false,
-    // The last stretch of words held whole faces but began inside one.
-    straddled = false;
+    moved = false;
+  // Whether the last stretch of words held whole faces but began inside one. The
+  // section keeps it, because every face may be a recording of its own.
+  const straddle = (on) => {
+    if (on) s.straddled = true;
+    else delete s.straddled;
+  };
   // A tooth said with 號, or right before a side or a grade, is certain. A bare
   // pair that names a present tooth, such as 16, could be PD 1 and AL 6 as well.
   const certain = (at) => /^[₀-₉]{2}/.test(marked.slice(at));
@@ -413,7 +417,7 @@ export function parse(state, raw) {
   const settleHere = () => {
     setLoose(s, []);
     settledHere = true;
-    straddled = false;
+    straddle(false);
   };
   // Teeth named in front of a command, and how many of the first ones could also
   // be the depths read just before it.
@@ -1285,7 +1289,7 @@ export function parse(state, raw) {
             " 重報" +
             (had.length > 1 ? "，清掉 " + had.length + " 面" : ""),
         );
-        straddled = false;
+        straddle(false);
         moved = true;
         settledHere = false;
         last = side = null;
@@ -1301,7 +1305,8 @@ export function parse(state, raw) {
           ),
           n,
         );
-        settledHere = straddled = false;
+        settledHere = false;
+        straddle(false);
         moved = true;
         log.push("重填 " + name(n, j));
         last = side = null;
@@ -1536,8 +1541,8 @@ export function parse(state, raw) {
               size % 6 === 0 &&
               heard.test(marked[at + split]) &&
               (split || c.left < 3),
-            twice = whole && (split || straddled);
-          if (begins) straddled = whole;
+            twice = whole && (split || s.straddled);
+          if (begins) straddle(whole);
           if (twice) {
             const n = following(),
               tail = after(at + split),

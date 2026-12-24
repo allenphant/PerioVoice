@@ -107,6 +107,8 @@ test("pauses show a lost pair even when nobody says 下一顆", () => {
   // Two stretches in a row that hold whole faces but begin inside one.
   for (const first of ["3322", "33224455"])
     stop(run(init(1), "333333"), first + " 445566 334455");
+  // Also when each stretch was written on its own.
+  stop(run(run(init(1), "3322"), "445566"), "334455");
   // Half a pair before the pause is enough.
   stop(run(init(1), "333333"), "33224 445566");
   // One such stretch is what a rest inside a face looks like.
