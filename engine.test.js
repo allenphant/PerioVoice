@@ -100,7 +100,9 @@ test("round trip all cursor boundaries with gaps from missing teeth", () => {
         rows(states),
         states.map((a) => phase(a) === 2),
       );
-      assert.deepEqual(loaded[q - 1], s);
+      // Which faces were checked is kept in the tab, not in files.
+      const { loose, ...kept } = s;
+      assert.deepEqual(loaded[q - 1], kept);
     }
     assert.equal(overview(states).positive, 18);
     assert.equal(overview(states).checked, 18);
@@ -349,11 +351,9 @@ test("a site named after a full outer side is recorded there unless it may be a 
   const pick = (word) =>
     run(init(3), r.asks[0].choices.find((c) => c.label.includes(word)).text);
   assert.equal(face(pick("34 號 外側").teeth[3], 0)[2].bop, true);
-  // Reading the last face again keeps the seven teeth in front of it.
-  assert.deepEqual(
-    pick("多報了一組").teeth.slice(0, 7),
-    run(init(3), side).teeth.slice(0, 7),
-  );
+  // Any face on this side can hold the extra pair.
+  assert.equal(r.asks[0].choices[0].label, "前面多報了一組，從 31 外側 重報");
+  assert.equal(r.asks[0].choices[0].text.trim(), "");
 });
 test("depths said in a row before bleeding are not a list of teeth", () => {
   assert.deepEqual(

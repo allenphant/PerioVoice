@@ -84,7 +84,10 @@ test("the export names the scale and reads back unchanged", () => {
       (t) => t.mobility_scale === "nhi" && t.furcation_scale === "glickman",
     ),
   );
-  assert.deepEqual(readRecord(data), states);
+  assert.deepEqual(
+    readRecord(data),
+    states.map(({ loose, ...s }) => s),
+  );
   for (const spoil of [
     (a) => (a[3].mobility_scale = "miller"),
     (a) => a.forEach((t) => (t.mobility_scale = "toString")),

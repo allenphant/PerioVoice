@@ -6,7 +6,9 @@
 // A site       pd, al, margin_mm, cej, bop, pus. null means not measured.
 // A tooth      is_missing, is_implant, grades with their scales, report, and
 //              skipped, the sides someone chose to leave empty.
-// A section    the teeth one walk covers: a quadrant, or the whole mouth.
+// A section    the teeth one walk covers: a quadrant, or the whole mouth. loose
+//              names the faces read since the count was last known to fit. When it
+//              stops fitting, any of them can be wrong. Kept with the values.
 import { defaults } from "./scales.js";
 import { legsOf } from "./routes.js";
 export const sides = ["buccal", "lingual"],
@@ -160,6 +162,16 @@ export function clearFace(s, t, j) {
   for (const a of face(t, j)) Object.assign(a, blankSite);
   setSkipped(t, j, false);
   s.h = s.h.filter((a) => a.n !== t.tooth || a.j !== j);
+  setLoose(
+    s,
+    looseOf(s).filter((k) => k !== faceKey(t.tooth, j)),
+  );
+}
+export const faceKey = (n, j) => n + "-" + j;
+export const looseOf = (s) => s.loose ?? [];
+export function setLoose(s, list) {
+  if (list.length) s.loose = [...new Set(list)];
+  else delete s.loose;
 }
 export function setSkipped(t, j, on) {
   const list = sides.filter((k, i) => (i === j ? on : isSkipped(t, i)));
@@ -224,6 +236,10 @@ export function clearTooth(s, n, missing) {
     is_missing: missing,
   });
   s.h = s.h.filter((a) => a.n !== +n);
+  setLoose(
+    s,
+    looseOf(s).filter((k) => !k.startsWith(n + "-")),
+  );
   if (s.at === +n) s.at = null;
 }
 export function setReport(states, report) {
@@ -271,6 +287,12 @@ export function arrange(states, key, places = []) {
       teeth: list,
     };
     if (unchecked(list)) s.unchecked = true;
+    setLoose(
+      s,
+      states
+        .flatMap(looseOf)
+        .filter((k) => list.some((t) => k.startsWith(t.tooth + "-"))),
+    );
     return resume(s, places[i]);
   });
 }

@@ -119,7 +119,7 @@ const DIGIT = /[0-9①-⑩０-９⑴-⑽]/;
 const filler =
   /那個|這個|然後|接下來|再來|接著|剛剛|剛才|也|好|喔|哦|欸|嘛|吧|的|[嗯恩呃啊]/g;
 const known =
-  /^(?:[0-9①-⑩０-９⑴-⑽]|[MF](?:[0-9dx①-⑩]|(?![^]))|R|d|換內側|換外側|換[上下]顎|外側|內側|近心|正中|遠心|未?出血|未?溢膿|缺牙|繞回|號牙?|都|其餘|不對|下顆|跳過|跳到|從|重報|清空|植體|改|無退縮|退縮|蓋過)+$/;
+  /^(?:[0-9①-⑩０-９⑴-⑽]|[MF](?:[0-9dx①-⑩]|(?![^]))|R|d|換內側|換外側|換[上下]顎|外側|內側|近心|正中|遠心|未?出血|未?溢膿|缺牙|繞回|號牙?|都|其餘|不對|下顆|跳過|跳到|從|重報|清空|植體|改|無退縮|退縮|蓋過|[⊖⊕⊟⊞])+$/;
 // "一點", "一下" and "三十秒" hold a number that is not a depth.
 const idiom =
   /1(?:點|下|會|起|直|樣|定|邊|些|半)|(?:[0-9]?[①-⑩]|[0-9])(?:秒|分鐘|個|次|天|週|歲|年|遍)/g;
@@ -135,7 +135,7 @@ const NUMBER = "[零〇一二兩三四五六七八九幺十0-9０-９⑴-⑽]",
   spokenWord = RegExp(
     "(?:動搖度|根叉)(?:其餘正常|正常|未檢查|沒檢查|沒有檢查|未記|d|" +
       NUMBER +
-      "[度級级]?)?|換內側|換外側|換[上下]顎|外側|內側|近心|正中|遠心|未?出血|未?溢膿|缺牙|繞回|號牙?|都|其餘|不對|下顆|跳過|跳到|從|重報|清空|植體|改|無退縮|退縮|蓋過|上一顆|重來|" +
+      "[度級级]?)?|換內側|換外側|換[上下]顎|外側|內側|近心|正中|遠心|未?出血|未?溢膿|缺牙|繞回|號牙?|都|其餘|不對|下顆|跳過|跳到|從|重報|清空|植體|改|無退縮|退縮|蓋過|[⊖⊕⊟⊞]|上一顆|重來|" +
       filler.source +
       "|" +
       NUMBER,
@@ -246,13 +246,48 @@ function unglue(piece, unit) {
   return parts;
 }
 const short = (text) => (text.length > 42 ? text.slice(0, 40) + "…" : text);
+// Charts disagree on what a sign in front of a gum margin means, so it must never
+// get lost. Each one keeps its own mark, to be shown again as it was said.
+const SIGNS = { "⊖": "負", "⊕": "正", "⊟": "減", "⊞": "加" },
+  spokenSign = {
+    負: "⊖",
+    负: "⊖",
+    "-": "⊖",
+    "−": "⊖",
+    "－": "⊖",
+    minus: "⊖",
+    正: "⊕",
+    "+": "⊕",
+    "＋": "⊕",
+    plus: "⊕",
+    減: "⊟",
+    减: "⊟",
+    加: "⊞",
+  };
+const markSigns = (text) =>
+  text.replace(
+    RegExp(
+      "(minus|plus|[負负正減减加]|[-−－+＋])(?=[\\s、,，]*" + NUMBER + ")",
+      "g",
+    ),
+    (_, sign, at, all) =>
+      // 3-2-3 typed for one side has separators, unless it follows 退縮 or 蓋過.
+      /[-−－+＋]/.test(sign) &&
+      /[0-9０-９]$/.test(all.slice(0, at)) &&
+      !RegExp("(?:退縮|蓋過)(?:" + NUMBER + "|[-+\\s⊖⊕⊟⊞])*$").test(
+        all.slice(0, at),
+      )
+        ? sign
+        : spokenSign[sign],
+  );
 const settled = (v) => (v >= 10 ? typedTen(+v) : full(String(+v)));
 const SLASH = "(1[0-9]|[0-9])\\s*/\\s*(1[0-9]|[0-9])";
 
 // s is the section being read, unit how many numbers one site has.
 export function settle(raw, s, unit = 2) {
   const say = (code) => spell(code, unit),
-    text = canonical(narrow(raw).replaceAll("／", "/")).replace(
+    plain = canonical(narrow(raw).replaceAll("／", "/")),
+    text = (unit === 1 ? markSigns(plain) : plain).replace(
       unit === 1
         ? /(?:1[0-9]|[0-9])(?:\s*\/\s*(?:1[0-9]|[0-9]))+/g
         : RegExp(SLASH, "g"),
@@ -564,5 +599,6 @@ export function spell(code, unit = 2) {
     .replaceAll("下顆", " 下一顆 ")
     .replaceAll("M", "動搖度")
     .replaceAll("F", "根叉")
+    .replace(/[⊖⊕⊟⊞]/g, (c) => SIGNS[c])
     .replace(/[\u0001\u0002]/g, " ");
 }

@@ -103,23 +103,81 @@ test("saying where to start again settles the mistake by voice", () => {
   const t = run(init(1), "333333 33 無六 44 從一二重報 334455");
   assert.deepEqual(values(t, "12.0"), [3, 4, 5]);
 });
-test("a pause shows a lost pair even when nobody says 下一顆", () => {
-  for (const [first, then] of [
-    ["3322", "445566"],
-    ["33224", "445566"],
-    ["33224455", "445566"],
-  ])
-    stop(run(init(1), "333333"), first + " " + then);
-  // Also when the pause fell between two recordings.
-  stop(run(init(1), "3322"), "445566");
-  assert.deepEqual(
-    values(pick(init(1), "3322 445566", "從 12 照收"), "12.0"),
-    [4, 5, 6],
-  );
-  assert.equal(pick(init(1), "3322 445566", "照順序收").h.length, 5);
+test("pauses show a lost pair even when nobody says 下一顆", () => {
+  // Two stretches in a row that hold whole faces but begin inside one.
+  for (const first of ["3322", "33224455"])
+    stop(run(init(1), "333333"), first + " 445566 334455");
+  // Half a pair before the pause is enough.
+  stop(run(init(1), "333333"), "33224 445566");
+  // One such stretch is what a rest inside a face looks like.
+  assert.equal(run(init(1), "3344 556633 44 556677").h.length, 9);
+  assert.equal(pick(init(1), "3322 445566 334455", "照順序收").h.length, 8);
   // Resting inside a face is normal.
   assert.equal(run(init(1), "3322 44 332244 33").h.length, 7);
   assert.equal(run(init(1), "33 22 44 33 22 44").h.length, 6);
+});
+test("a wrong count starts again behind the last face that was checked", () => {
+  const first = (s, raw) => stop(s, raw).asks[0].choices[0];
+  // 11 had a pair too many, which only shows at 12.
+  const extra = first(init(1), "33333333 下一顆 334455 下一顆");
+  assert.equal(extra.label, "從 11 外側 重報");
+  assert.equal(extra.text.trim(), "");
+  assert.equal(
+    first(init(1), "333333 下一顆 33333333 下一顆").label,
+    "從 12 外側 重報",
+  );
+  // Nothing before it is in doubt.
+  assert.equal(
+    first(init(1), "333333 下一顆 3333 下一顆").label,
+    "從這一面重報",
+  );
+  // The faces in doubt are kept when they are written, also in between.
+  const s = run(run(init(1), "333333 下一顆 3344"), "55 66 ".repeat(4));
+  assert.deepEqual(s.loose, ["12-0", "13-0", "14-0", "15-0"]);
+  const again = first(s, "下一顆");
+  assert.equal(again.label, "從 12 外側 重報");
+  assert.equal(next(run(s, again.text)), "12.0");
+  assert.equal(run(s, again.text).h.length, 3);
+  assert.equal(run(s, again.text).loose, undefined);
+  // Checked faces further on keep their numbers.
+  const jumped = run(init(1), "333333 下一顆 跳到14 445566 下一顆"),
+    back = run(jumped, "跳到12 333333 3344"),
+    { text } = first(back, "下一顆");
+  assert.deepEqual(values(run(back, text), "14.0"), [4, 5, 6]);
+  assert.equal(next(run(back, text)), "12.0");
+  // A whole face can be lost too.
+  const { asks } = stop(init(1), "333333".repeat(7) + " 繞回");
+  assert.deepEqual(
+    asks[0].choices.map((c) => c.label),
+    ["從 11 外側 重報", "回去報 18 外側", "這幾面留白，換邊"],
+  );
+  assert.equal(run(init(1), "333333".repeat(8) + " 繞回").loose, undefined);
+  // Starting later than that is allowed, but it is pointed out.
+  assert.match(
+    parse(init(1), "33333333 334 下一顆 從十二重報 334455").warn.join(),
+    /11 外側 沒有對齊過/,
+  );
+});
+test("a sign in front of a margin is asked about and never dropped", () => {
+  for (const [raw, label] of [
+    ["324 退縮負一二一", "退縮負121"],
+    ["324 退縮-1-2-1", "退縮負1負2負1"],
+    ["324 正中退縮減二", "正中退縮減2"],
+    ["324 蓋過 加一", "蓋過 加1"],
+    ["324 -121", "負121"],
+  ]) {
+    const { asks, s } = stop(setReport([init(1)], "pd")[0], raw);
+    assert.equal(asks[0].label.replace(/ +/g, " "), label, raw);
+    assert.equal(asks[0].choices.length, 1);
+    assert.ok(values(s, "11.0", "margin_mm").every((v) => v === null));
+  }
+  const pd = setReport([init(1)], "pd")[0];
+  assert.equal(pick(pd, "324 退縮負121 434", "先不收").h.length, 6);
+  assert.deepEqual(values(run(pd, "324 正中退縮二"), "11.0", "margin_mm"), [
+    null,
+    2,
+    null,
+  ]);
 });
 test("重來 right after a stop reads only that face again", () => {
   const good = run(init(1), "333333 下一顆 332244 下一顆 556677");

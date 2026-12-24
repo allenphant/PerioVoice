@@ -73,6 +73,9 @@ import {
   faces,
   isSkipped,
   legs,
+  sideFull,
+  setLoose,
+  looseOf,
   loss,
   orderOf,
   phase,
@@ -1742,7 +1745,9 @@ function paintStream() {
     keys.length +
     " 面 · " +
     (rec ? "辨識中" : "點牙位核對") +
-    (live.loose.length > 1 ? " · " + live.loose.length + " 面還沒對齊" : "");
+    (live.loose.length > 1 && !sideFull(live.s)
+      ? " · " + live.loose.length + " 面還沒對齊"
+      : "");
   $("suspect").textContent = live.tail
     ? "核對 " + (last?.n ?? c?.t.tooth ?? "") + " 附近"
     : partial
@@ -2033,6 +2038,7 @@ function syncTab() {
         route: all[0].route,
         places: all.map(({ leg, at }) => ({ leg, at })),
         unchecked: all.map((s) => !!s.unchecked),
+        loose: all.map(looseOf),
       });
   if (savedCopy === value) return;
   try {
@@ -2180,7 +2186,10 @@ function initTab() {
       );
     const a = overview(restored);
     if (!Number.isInteger(old.q) || old.q < 1 || old.q > 4) throw Error();
-    restored.forEach((s, i) => (s.unchecked = !!old.unchecked?.[i]));
+    restored.forEach((s, i) => {
+      s.unchecked = !!old.unchecked?.[i];
+      setLoose(s, old.loose?.[i] ?? []);
+    });
     all = restored;
     q = old.q;
     $("saved").textContent = "已復原本分頁的確認資料";
