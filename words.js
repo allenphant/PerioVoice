@@ -112,12 +112,18 @@ const spokenTooth = RegExp(
     "|[2-4]?[②-⑨])(?:號牙?)?)*(?:號| *(?:外側|內側|缺牙|M|F)))",
   "g",
 );
+const bleedingJoined = RegExp(
+  "(?<![0-9])" + T + "(?: *、 *" + T + ")+(?=[ 、]*未?出血)",
+  "g",
+);
 const teethJoined = RegExp(
   "(?<![0-9])((?:" + T + " *、 *)+)(?=[₁-₄][₁-₈])",
   "g",
 );
 // As a depth, 16 would be PD 1 and AL 6. Nobody expects a gap that wide.
 export const unlikelyDepth = (n) => (n % 10) - Math.floor(n / 10) >= 4;
+// Bleeding with PD 1 is rare too, so 11出血 may well be about tooth 11.
+export const likelyDepth = (n) => n >= 20 && !unlikelyDepth(n);
 
 // Speech often comes without spaces. These tokens cut such text where it stops
 // making sense, so that what was read before that point is kept.
@@ -170,6 +176,10 @@ const unread = (t) => ["other", "idiom", "cut", "later"].includes(t?.type);
 const takesTooth =
   /^(?:[頰頬颊夾唇顎腭齶鄂舌外內内近遠远正中缺動动搖摇根分植溢流]|[a-z])/;
 
+// Filler that makes a word with the syllable behind it or in front of it.
+const before = /^[好也的]$/,
+  behind = /^[好的啊喔哦欸嘛吧]$/;
+
 // Cut a piece that can not be read as a whole. odd tells that a number without
 // its partner came before it. Returns parts that are read, put aside or lost.
 function cut(piece, s, odd) {
@@ -203,15 +213,25 @@ function cut(piece, s, odd) {
         lost.some((t) => t.type === "later" || t.type === "cut") ||
         /^[a-z]/.test(words);
     // Whole pairs before it, and more than one syllable: that was talk. A single
-    // one next to numbers is more likely a number that was misheard.
+    // one next to numbers is more likely a number that was misheard. 好痛 and
+    // 痛啊 are two, though 好 and 啊 are filler elsewhere.
+    const lead = before.test(run.at(-1)?.text) ? run.at(-1).text : "",
+      trail = behind.test(list[end]?.text) ? list[end].text : "",
+      talk = lead + words + trail;
     if (
       !command &&
       !odd &&
-      words.length > 1 &&
+      talk.length > 1 &&
       (!next || next.type === "number")
     ) {
+      if (lead) run.pop();
+      if (trail) end++;
+      const tight =
+        talk.length === 2 &&
+        run.at(-1)?.type === "number" &&
+        list[end]?.type === "number";
       flush();
-      parts.push({ piece: words, aside: true });
+      parts.push({ piece: talk, aside: true, tight });
       i = end;
       continue;
     }
@@ -299,9 +319,9 @@ export function settle(raw, s) {
       odd ^= countNumbers(code) % 2;
       continue;
     }
-    const setAside = (piece) => {
+    const setAside = (piece, tight = false) => {
       aside.push(spell(piece));
-      breaks.push(spell(parts.map((a) => a.piece).join("")));
+      breaks.push({ before: spell(parts.map((a) => a.piece).join("")), tight });
       parts.push({ piece, code: " " });
     };
     if (
@@ -313,7 +333,7 @@ export function settle(raw, s) {
     }
     for (const part of cut(piece, s, !!odd)) {
       const code = read(part.piece);
-      if (part.aside) setAside(part.piece);
+      if (part.aside) setAside(part.piece, part.tight);
       else if (part.lost || (code && !known.test(code)))
         parts.push({ ...part, code: " ", lost: true });
       else {
@@ -342,6 +362,9 @@ export function settle(raw, s) {
       list.replace(RegExp(T, "g"), (n) =>
         (unlikelyDepth(+n) ? sureTooth : listedTooth)(n),
       ),
+    )
+    .replace(bleedingJoined, (list) =>
+      list.replace(RegExp(T, "g"), listedTooth),
     );
 
   if (lost >= 0) {

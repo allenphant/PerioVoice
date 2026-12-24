@@ -5,6 +5,7 @@ import {
   settle,
   spell,
   sureTooth,
+  likelyDepth,
   unlikelyDepth,
   value,
 } from "./words.js";
@@ -54,6 +55,22 @@ export function cursor(s) {
 }
 export const face = (t, j) => t.measurements[sides[j]];
 export const fi = (t) => t.tooth % 10 >= 6 || [14, 24].includes(t.tooth);
+// Names the marked sites of side j, or "" when there are none.
+export const maybeText = (list, j) =>
+  list
+    .filter((a) => a.j === j)
+    .map(
+      (a) =>
+        "先看 " +
+        a.n +
+        " " +
+        sideName(a.j) +
+        siteName(a.j, a.p) +
+        "，那一點可能是 " +
+        a.tooth +
+        " 號牙。",
+    )
+    .join("");
 function check(ok, msg) {
   if (!ok) throw Error(msg);
 }
@@ -135,7 +152,8 @@ export function parse(state, raw, inner = false) {
     asks = [],
     aside = [],
     breaks = [],
-    broken = [];
+    broken = [],
+    maybeTooth = [];
   function tooth(n) {
     let t = s.teeth.find((t) => t.tooth === +n);
     check(t, "請確認目前象限與牙位 " + n);
@@ -165,6 +183,29 @@ export function parse(state, raw, inner = false) {
     const c = cursor(s);
     return c && !c.wait ? { n: c.t.tooth, j: c.j, p: c.p } : null;
   };
+  // Sites still open on this side.
+  const room = () => {
+    const c = cursor(s);
+    return c && !c.wait ? route(s).length * 3 * (c.j + 1) - s.h.length : 0;
+  };
+  const measured = (n) => {
+    const t = tooth(n);
+    return [...face(t, 0), ...face(t, 1)].some((a) => a.pd != null);
+  };
+  // Whether a pair in front of 出血 could look back at a tooth that was already
+  // measured. Nobody does that with a face half read.
+  const lookBack = (at) => {
+    const c = openSite();
+    return (
+      !!c &&
+      !spans.some((a) => a.n === c.n && a.j === c.j) &&
+      toothLike(at) &&
+      measured(source.slice(at, at + 2))
+    );
+  };
+  // Such a tooth may have shifted the numbers behind it. Look there first when
+  // side j then has one pair too many.
+  const suspect = (j) => maybeText(maybeTooth, j);
   // Offer complete commands to pick from. The phrase stays out of the chart.
   const choose = (at, length, label, note, options) => {
     asks.push({
@@ -190,15 +231,18 @@ export function parse(state, raw, inner = false) {
       doubtful: !openSite() ? 0 : sure < 0 ? teeth.length - 1 : sure,
     };
   };
+  // Nobody lists teeth back and forth, so 34 34 33 before a tooth are depths.
+  const inOrder = (list) => {
+    const steps = list.slice(1).map((n, i) => Math.sign(n - list[i]));
+    return steps.every((step) => step && step === steps[0]);
+  };
   // Every number is a tooth here, or it just completes a side as its last depths.
   const areTeeth = (at, m) => {
     const { teeth, doubtful } = teethIn(at, m),
       p = openSite()?.p;
-    // Nobody lists teeth back and forth, so 34 34 33 before a tooth are depths.
-    const steps = teeth.slice(1).map((t, i) => Math.sign(t.n - teeth[i].n));
     return (
       teeth.every((t) => toothLike(t.at)) &&
-      steps.every((step) => step && step === steps[0]) &&
+      inOrder(teeth.map((t) => t.n)) &&
       !(
         p &&
         doubtful &&
@@ -269,7 +313,8 @@ export function parse(state, raw, inner = false) {
     side = { n, j, said };
   };
   // "16出血" and "16、17出血" can list teeth or give PD/AL. Only the user knows.
-  // "16號出血" is a tooth for sure, but still needs its sites.
+  // "16號出血" is a tooth for sure, but still needs its sites. "34出血" is how the
+  // SOP reports a depth that bled, so a likely depth is stored without asking.
   const unclear = (offset) => {
     const m = str.match(grammar.bleedingTeeth);
     if (!m) return null;
@@ -278,15 +323,22 @@ export function parse(state, raw, inner = false) {
       offset: offset + i * 2,
       depth: null,
     }));
-    return items.every((a) => toothLike(a.offset))
-      ? {
-          items,
-          no: !!m[2],
-          label: items.map((a) => a.n).join("、") + (m[2] ?? "") + "出血",
-          offset,
-          end: offset + m[0].length,
-        }
-      : null;
+    if (!items.every((a) => toothLike(a.offset))) return null;
+    // Depths said in a row, as in 34 35 34出血. Only the last can be a tooth.
+    if (!inOrder(items.map((a) => a.n))) items.splice(0, items.length - 1);
+    if (
+      room() >= pairsOf(m[1]).length &&
+      items.every((a) => !certain(a.offset) && likelyDepth(a.n)) &&
+      !(items.length > 1 && listed(offset) && items.every((a) => measured(a.n)))
+    )
+      return null;
+    return {
+      items,
+      no: !!m[2],
+      label: items.map((a) => a.n).join("、") + (m[2] ?? "") + "出血",
+      offset: items[0].offset,
+      end: offset + m[0].length,
+    };
   };
   try {
     for (const [, a, b] of raw
@@ -308,10 +360,11 @@ export function parse(state, raw, inner = false) {
         });
       }
     // Talk in the middle of a face may have been a pair, such as 試試 for 四四.
+    // Two syllables right between numbers may be one between two faces as well.
     if (!inner)
-      for (const before of breaks) {
+      for (const { before, tight } of breaks) {
         const { at, single } = stopped(state, before);
-        if (at && (at.p || single)) broken.push(at.n + "-" + at.j);
+        if (at && (at.p || single || tight)) broken.push(at.n + "-" + at.j);
       }
     str = source = half(marked);
     while (str) {
@@ -390,32 +443,49 @@ export function parse(state, raw, inner = false) {
         (m = str.match(grammar.sideless)) &&
         toothLike(at) &&
         // Usually this is the last depth of a side and then where it bled.
-        (certain(at) || unlikelyDepth(+m[1]) || !filledBy(m[2]))
+        (certain(at) || unlikelyDepth(+m[1]) || !filledBy(m[2]) || lookBack(at))
       ) {
-        // While the outer side is full and the inner one is empty, only the outer
-        // side can have bled.
-        if (cursor(s)?.wait) {
-          bleed(present(m[1]).tooth, 0, m[2], m[3] ?? "");
-          str = str.slice(m[0].length);
-          continue;
-        }
         const n = present(m[1]).tooth,
           rest = m[2] + (m[3] ?? "") + "出血",
-          open = !certain(at) && filledBy(m[2]);
-        choose(at, m[0].length, n + rest, n + " 是哪一側？", [
-          ...[0, 1].map((j) => [
-            n + " 號 " + sideName(j) + rest,
-            sureTooth(String(n)) + sideName(j) + rest,
-          ]),
-          ...(open
-            ? [
-                [
-                  "深度 " + [...String(n)].join("/") + "，再記" + rest,
-                  full(String(n)) + rest,
-                ],
-              ]
-            : []),
-        ]);
+          open = !certain(at) && filledBy(m[2]),
+          wait = cursor(s)?.wait,
+          // One pair too many fills a side early. Its real last depths then end
+          // up here and look like a tooth.
+          extra =
+            !openSite() &&
+            spans.length > 0 &&
+            !certain(at) &&
+            !unlikelyDepth(n);
+        // While the outer side is full and the inner one is empty, only the outer
+        // side can have bled.
+        if (wait && !extra) bleed(n, 0, m[2], m[3] ?? "");
+        else
+          choose(
+            at,
+            m[0].length,
+            n + rest,
+            (wait ? suspect(0) : "") +
+              (extra || lookBack(at)
+                ? n + " 是牙號，還是" + (extra ? "最後一點的" : "") + "深度？"
+                : n + " 是哪一側？"),
+            [
+              ...(wait ? [0] : [0, 1]).map((j) => [
+                n + " 號 " + sideName(j) + rest,
+                sureTooth(String(n)) + sideName(j) + rest,
+              ]),
+              ...(open
+                ? [
+                    [
+                      "深度 " + [...String(n)].join("/") + "，再記" + rest,
+                      full(String(n)) + rest,
+                    ],
+                  ]
+                : []),
+              ...(extra
+                ? [["是深度，可能前面多報了一組，先不收這句", ""]]
+                : []),
+            ],
+          );
       } else if ((m = str.match(grammar.bleeding))) {
         const no = m[3] ?? "";
         if (m[1] || m[2]) {
@@ -468,7 +538,9 @@ export function parse(state, raw, inner = false) {
         s.phase = a.j + 1;
         do {
           let b = s.h.pop();
-          if (spans.length) spans.pop();
+          const gone = spans.pop();
+          if (gone && maybeTooth.at(-1)?.offset === gone.offset)
+            maybeTooth.pop();
           Object.assign(face(tooth(b.n), b.j)[b.p], {
             pd: null,
             al: null,
@@ -481,8 +553,8 @@ export function parse(state, raw, inner = false) {
         last = side = null;
       } else if (!certain(at) && (m = str.match(grammar.depth))) {
         let c = cursor(s);
-        check(c, "本象限已完成，請切換象限或補註");
-        check(!c.wait, "外側已完成，請先說「繞回」");
+        check(c, suspect(1) + "本象限已完成，請切換象限或補註");
+        check(!c.wait, suspect(0) + "外側已完成，請先說「繞回」");
         let { t, j, p } = c,
           n = t.tooth,
           prev = s.h.at(-1)?.n ?? s.q * 10;
@@ -502,6 +574,20 @@ export function parse(state, raw, inner = false) {
         last.pd = value(m[1]);
         last.al = value(m[2]);
         side = { n, j };
+        // The text writes it as a tooth instead. The numbers behind it move up.
+        if (!item && /^..未?出血/.test(str) && lookBack(at))
+          maybeTooth.push({
+            n,
+            j,
+            p,
+            offset: at,
+            tooth: +source.slice(at, at + 2),
+            text: spell(
+              marked.slice(0, at) +
+                sureTooth(source.slice(at, at + 2)) +
+                marked.slice(at + 2),
+            ),
+          });
         spans.push({ n, j, p, offset: at });
         s.h.push({ n, j, p });
         s.phase = j + 1;
@@ -547,6 +633,7 @@ export function parse(state, raw, inner = false) {
       asks,
       aside,
       broken,
+      maybeTooth,
       source,
       marked,
       spans,
@@ -554,7 +641,19 @@ export function parse(state, raw, inner = false) {
     };
     throw error;
   }
-  return { s, log, warn, asks, aside, broken, source, marked, spans, tail: "" };
+  return {
+    s,
+    log,
+    warn,
+    asks,
+    aside,
+    broken,
+    maybeTooth,
+    source,
+    marked,
+    spans,
+    tail: "",
+  };
 }
 
 // Write the user's answer into the command. places[i] lists the sites, such as

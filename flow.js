@@ -1,6 +1,6 @@
 // Decisions for charting without touching the screen. No DOM here, so every
 // rule can be tested in Node.
-import { cursor, face, route } from "./engine.js";
+import { cursor, face, maybeText, route } from "./engine.js";
 import { odd } from "./limits.js";
 import { sideName } from "./names.js";
 
@@ -44,7 +44,10 @@ export function miscount(live) {
         ? "unsaid"
         : "extra",
       id: "extra-" + live.s.h.length,
-      text: (c?.wait ? "外側" : "本象限") + "已經滿了，又多收到數字",
+      text:
+        (c?.wait ? "外側" : "本象限") +
+        "已經滿了，又多收到數字。" +
+        maybeText(live.maybeTooth, c?.wait ? 0 : 1),
     };
   const odd = /^[0-9①-⑩]$/.test(tail);
   if (!odd && (!c || c.wait || !c.p)) return null;
@@ -157,7 +160,7 @@ export function press({
   if (draft)
     return cursor(draft.s)
       ? "start"
-      : doubt || draft.aside.length || rare(draft)
+      : doubt || draft.aside.length || draft.maybeTooth.length || rare(draft)
         ? "look"
         : "confirm";
   return live && !live.asks?.length && /^[0-9]$/.test(live.tail)

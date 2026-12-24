@@ -146,7 +146,6 @@ test("a pair that names a tooth in this quadrant asks before bleeding is stored"
     [1, "343416出血", false],
     [1, "34 34 一、六、出血 34 56", false],
     [1, "34 34 一六未出血", true],
-    [3, "3/4 45 三六出血", false],
   ]) {
     const s = init(q),
       { asks } = unsure(s, raw);
@@ -209,18 +208,18 @@ test("with no open site the question can only be about the tooth", () => {
   }
 });
 test("several unclear pairs are asked in order or settled together as depths", () => {
-  const r = unsure(init(3), "34出血 56 45出血 33未出血 36");
+  const r = unsure(init(1), "16出血 56 45出血 17未出血 36");
   assert.deepEqual(
     r.asks.map((a) => a.label),
-    ["34出血", "33未出血"],
+    ["16出血", "17未出血"],
   );
   assert.deepEqual(
-    run(init(3), answer(r, r.asks)),
-    run(init(3), "3/4出血 56 45出血 3/3未出血 36"),
+    run(init(1), answer(r, r.asks)),
+    run(init(1), "1/6出血 56 45出血 1/7未出血 36"),
   );
-  const next = unsure(init(3), answer(r, [r.asks[0]], [["外側近心"]]));
+  const next = unsure(init(1), answer(r, [r.asks[0]], [["外側近心"]]));
   assert.equal(next.asks.length, 1);
-  assert.deepEqual(next.asks[0].items[0].depth, { n: 31, j: 0, p: 2 });
+  assert.deepEqual(next.asks[0].items[0].depth, { n: 11, j: 0, p: 2 });
 });
 test("clear phrases go straight through", () => {
   for (const [q, raw, n, bop] of [
@@ -233,6 +232,9 @@ test("clear phrases go straight through", () => {
     [2, "34 34 16出血", 3, true],
     [1, "34 34 16 34", 4, null],
     [1, "34 34 10/11出血", 3, true],
+    // How the SOP reports a depth that bled, also where 36 is a tooth.
+    [3, "34 45 三六出血", 3, true],
+    [4, "34 34 四七未出血", 3, false],
   ]) {
     const a = run(init(q), raw);
     assert.equal(a.h.length, n, raw);
@@ -331,4 +333,73 @@ test("其餘未出血 fills measured sites only and later bleeding replaces it",
   const late = parse(s, "11外側近心出血").s;
   assert.equal(face(late.teeth[0], 0)[0].bop, true);
   assert.throws(() => parse(init(1), "其餘未出血"), /沒有已量測/);
+});
+
+test("a site named after a full outer side is recorded there unless it may be a leftover depth", () => {
+  const side = "34".repeat(24);
+  const at = (a) => a.s.teeth.flatMap((t) => face(t, 0).filter((x) => x.bop));
+  // A gap as wide as PD 1 and AL 6, the word 號, or the start of a new batch.
+  assert.equal(at(parse(init(1), side + "一六近心出血")).length, 1);
+  assert.equal(at(parse(init(3), side + "34號近心出血")).length, 1);
+  assert.equal(
+    at(parse(run(init(3), side), "三四近心出血、三五遠心出血")).length,
+    2,
+  );
+  // One pair too many: the last depths land behind a side that is already full.
+  const r = unsure(init(3), side + "三四遠心出血");
+  assert.equal(at(r).length, 0);
+  assert.equal(r.asks[0].choices.length, 2);
+  const [tooth, extra] = r.asks[0].choices.map((c) => run(init(3), c.text));
+  assert.equal(face(tooth.teeth[3], 0)[2].bop, true);
+  assert.deepEqual(extra, run(init(3), side));
+});
+test("depths said in a row before bleeding are not a list of teeth", () => {
+  assert.deepEqual(
+    run(init(3), "三四三五三四出血"),
+    run(init(3), "3/4 3/5 3/4出血"),
+  );
+  // Only the last of these can be a tooth, and as a depth it would be rare.
+  assert.deepEqual(
+    unsure(init(1), "一四一五一六出血 一四一三一六出血").asks.map(
+      (a) => a.label,
+    ),
+    ["14、15、16出血", "16出血"],
+  );
+  // Teeth listed with 、 that were all measured may well be teeth.
+  const outer = run(init(3), "45".repeat(24) + "繞回");
+  assert.equal(unsure(outer, "三四、三五出血").asks[0].label, "34、35出血");
+});
+test("a depth that could look back at a measured tooth is stored and marked", () => {
+  const outer = "45".repeat(24) + "繞回 " + "45 ".repeat(9),
+    marks = (s, raw) =>
+      parse(s, raw).maybeTooth.map((a) => [a.n, a.j, a.p, a.tooth]);
+  assert.deepEqual(marks(init(3), outer + "三六出血"), [[35, 1, 0, 36]]);
+  assert.deepEqual(marks(init(3), outer + "三六未出血"), [[35, 1, 0, 36]]);
+  // Not in the middle of a face, not when it was read again, not when it was
+  // typed as a depth, and not for a tooth that has no numbers yet.
+  for (const raw of [
+    outer + "45 三六出血",
+    outer + "三六出血 重來 45",
+    outer + "3/6出血",
+    "三六出血",
+  ])
+    assert.deepEqual(marks(init(3), raw), [], raw);
+  // The first words of a batch may look back from the middle of a face.
+  const s = run(init(3), outer + "45");
+  assert.deepEqual(marks(s, "三六出血"), [[35, 1, 1, 36]]);
+  assert.equal(unsure(s, "三六正中出血").asks[0].choices.length, 3);
+
+  // Switching frees the site, moves the numbers up and asks where 36 bled.
+  const a = parse(init(3), outer + "三六出血 56 67"),
+    r = unsure(init(3), a.maybeTooth[0].text);
+  assert.equal(r.asks[0].items[0].depth, null);
+  assert.deepEqual(
+    run(init(3), answer(r, r.asks, [["外側遠心"]])),
+    run(init(3), outer + "56 67 36外側遠心出血"),
+  );
+  // When it was a tooth, the side ends with one pair too many.
+  assert.throws(
+    () => parse(init(3), outer + "三六出血" + "45".repeat(15)),
+    /先看 35 內側遠心，那一點可能是 36 號牙/,
+  );
 });
