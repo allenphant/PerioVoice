@@ -25,7 +25,7 @@ import {
 } from "./history.js";
 import { audit, overview, readRecord, rows } from "./record.js";
 import { isRoute } from "./routes.js";
-import { keepName, keeps, recordStore } from "./store.js";
+import { PAUSE, keepName, keeps, recordStore } from "./store.js";
 
 const $ = (id) => document.getElementById(id),
   tabKey = "perio.tab",
@@ -39,6 +39,12 @@ const when = (at) =>
   new Date(at).toLocaleString("zh-TW", {
     month: "numeric",
     day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
+const clockTime = (at) =>
+  new Date(at).toLocaleTimeString("zh-TW", {
     hour: "2-digit",
     minute: "2-digit",
     hour12: false,
@@ -129,6 +135,7 @@ async function heldIds() {
 //   read()     { all, q, text, flagged, missed, busy } as they are now
 //   load(r)    show { all, q, draft }
 //   dialog(html), idle(), importFile(), exportFile(), jump()
+//   refuse()   the low tone, for a key that is not accepted
 export function shelf(app) {
   let store = null,
     session = null;
@@ -150,6 +157,8 @@ export function shelf(app) {
     lastText = "",
     exam = noExam(),
     dated = false,
+    // When the first value or draft of this record arrived.
+    started = null,
     history = [],
     dropped = 0,
     origin = new Set(),
@@ -157,7 +166,13 @@ export function shelf(app) {
     timer = null,
     usedAt = Date.now(),
     saved = false,
-    failed = false;
+    failed = false,
+    // Whether the question about the patient is open, and whether Tab was used
+    // there. Only then may a key press its buttons.
+    asking = false,
+    tabbed = false,
+    // The press that opened the question must not also press what is under it.
+    swallow = false;
 
   const something = ({ all, text }) =>
     !!text.trim() ||
@@ -170,11 +185,19 @@ export function shelf(app) {
     el.classList.toggle("warn", failed);
     if (!store) return (el.textContent = "僅此頁，請匯出備份");
     if (failed) return (el.textContent = "沒有存到，請匯出備份");
-    const keep = keepName(store.hours()),
-      wide = document.createElement("span");
+    const wide = document.createElement("span"),
+      which = document.createElement("b"),
+      draft = app.read().text.trim();
     wide.className = "wide";
     wide.textContent = "，沒用就自動清除。限模擬資料";
-    el.replaceChildren((saved ? "已存" : "自動存") + "，留 " + keep, wide);
+    which.textContent = saved ? about({ exam, started }) + "。" : "";
+    el.replaceChildren(
+      which,
+      (draft && saved ? "草稿已存，還沒確認" : saved ? "已存" : "自動存") +
+        "，留 " +
+        keepName(store.hours()),
+      wide,
+    );
   }
   function write() {
     clearTimeout(timer);
@@ -182,6 +205,7 @@ export function shelf(app) {
     if (!store || quiet) return;
     const now = app.read();
     usedAt = Date.now();
+    if (something(now)) started ??= usedAt;
     try {
       if (something(now))
         store.put(id, {
@@ -190,6 +214,7 @@ export function shelf(app) {
           q: now.q,
           exam,
           dated,
+          started,
           history,
           dropped,
           draft: now.text.trim()
@@ -248,12 +273,15 @@ export function shelf(app) {
     else if (typed && !timer) timer = setTimeout(write, DRAFT_WAIT);
   }
   // Show another record in place of this one, without logging it as a change.
-  function adopt(record) {
+  // at is when it was last used. Without it, showing it counts as using it.
+  function adopt(record, at) {
     quiet = true;
+    asking = false;
     clearTimeout(timer);
     timer = null;
     exam = record.exam ?? noExam();
     dated = record.dated ?? !!exam.date;
+    started = record.started ?? null;
     history = record.history ?? [];
     dropped = record.dropped ?? 0;
     app.load(record);
@@ -264,7 +292,10 @@ export function shelf(app) {
     origin = new Set(record.draft?.by ?? []);
     written = null;
     quiet = false;
-    write();
+    if (!at) return write();
+    usedAt = at;
+    saved = true;
+    paint();
   }
   const blank = () => adopt({ all: fresh(), q: 1 });
   // Check a stored record. Nothing on this device is trusted more than a file.
@@ -280,6 +311,9 @@ export function shelf(app) {
         stage: Object.hasOwn(stages, stage) ? stage : null,
       },
       dated: !!record.dated,
+      started: Number.isFinite(record.started)
+        ? record.started
+        : Date.parse(known?.[0]?.at) || record.at,
       history: known ?? [],
       dropped: record.dropped || 0,
       draft: draft?.text?.trim()
@@ -355,10 +389,107 @@ export function shelf(app) {
     // Expired records of closed tabs go as well.
     store.list();
   }
-  function used() {
-    if (quiet || !store) return;
-    if (store.isExpired(usedAt)) return check();
-    if (saved && Date.now() - usedAt > MINUTE) write();
+  function stop(e) {
+    e.preventDefault?.();
+    e.stopImmediatePropagation?.();
+    return true;
+  }
+  // A key or pedal can not say which patient this is, for it is pressed unseen.
+  function refuseKey(e) {
+    if (e.key === "Tab") tabbed = true;
+    if (tabbed) return false;
+    if (!e.repeat) app.refuse?.();
+    return stop(e);
+  }
+  // Runs before anything else reacts to a press. True when the press is used up.
+  function used(e, byKey) {
+    if (quiet || !store) return false;
+    // Closed without an answer, the next press asks again.
+    if (asking && !$("modal").open) asking = false;
+    if (asking) return byKey && refuseKey(e);
+    const now = app.read();
+    if (now.busy) return false;
+    if (store.isExpired(usedAt)) check();
+    else if (something(now) && isStale(usedAt)) ask();
+    else {
+      if (Date.now() - usedAt <= MINUTE) return false;
+      if (saved) write();
+      else usedAt = Date.now();
+      return false;
+    }
+    swallow = !byKey;
+    if (byKey && asking) return refuseKey(e);
+    return stop(e);
+  }
+  const guardKey = (e) => {
+    swallow = false;
+    return used(e, true);
+  };
+  const isStale = (at) => Date.now() - at > PAUSE * MINUTE;
+  // Which record this is, for there is no name in it.
+  function about({ exam, started }) {
+    const day = started && today(new Date(started));
+    return (
+      (exam.date ? "檢查日期 " + exam.date : "檢查日期未記") +
+      (exam.stage ? "，" + stages[exam.stage] : "") +
+      (started
+        ? "，" +
+          (day === exam.date ? clockTime(started) : when(started)) +
+          " 開始"
+        : "")
+    );
+  }
+  // Shown when a record comes back: after the page was opened again, or after a
+  // long pause. Then the next patient may already be in the chair.
+  function ask(reopened = false) {
+    const stale = isStale(usedAt),
+      now = app.read(),
+      a = overview(now.all);
+    app.dialog(
+      (stale
+        ? "<h2>還是同一位嗎？</h2><p>這份紀錄超過 " +
+          PAUSE +
+          " 分鐘沒有使用。</p>"
+        : "<h2>接回剛才的紀錄</h2>") +
+        "<p><b>" +
+        about({ exam, started }) +
+        "</b><br>最後使用 " +
+        when(usedAt) +
+        "<br>已量 " +
+        a.done +
+        " / " +
+        a.total +
+        " 點，停在 Q" +
+        now.q +
+        "</p>" +
+        (now.text.trim()
+          ? '<p class="warn">還有一段草稿沒有確認' +
+            (reopened ? "，已經放回報數區" : "") +
+            "。它還不算紀錄，請核對後再寫入。</p>"
+          : "") +
+        (exam.date && exam.date !== today()
+          ? "<p>接著量的數值也會算在這個檢查日期。</p>"
+          : "") +
+        '<button id="resume" class="solid">' +
+        (stale ? "同一位，接著做" : "繼續這份紀錄") +
+        '</button><button id="nextPatient">下一位，另開一份</button>' +
+        (stale ? "" : '<button id="reviewOld">核對或清空</button>') +
+        "<p>另開一份時，這一份會留在裝置上。</p>",
+    );
+    $("resume").onclick = () => {
+      asking = false;
+      write();
+      $("modal").close();
+    };
+    $("nextPatient").onclick = startNew;
+    if (!stale)
+      return ($("reviewOld").onclick = () => {
+        $("modal").close();
+        manage();
+      });
+    asking = true;
+    tabbed = false;
+    $("close").remove();
   }
 
   const summary = (record) => {
@@ -366,8 +497,8 @@ export function shelf(app) {
     if (!restored) return null;
     const a = overview(restored.all);
     return (
-      (restored.exam.date ? restored.exam.date + "，" : "") +
-      (restored.exam.stage ? stages[restored.exam.stage] + "，" : "") +
+      about(restored) +
+      "，" +
       a.done +
       " / " +
       a.total +
@@ -465,8 +596,31 @@ export function shelf(app) {
     document.addEventListener("visibilitychange", () =>
       document.hidden ? timer && write() : check(),
     );
-    for (const kind of ["pointerdown", "keydown"])
-      addEventListener(kind, used, true);
+    addEventListener(
+      "pointerdown",
+      (e) => {
+        swallow = false;
+        used(e, false);
+      },
+      true,
+    );
+    addEventListener("keydown", guardKey, true);
+    addEventListener(
+      "keyup",
+      // Releasing the space bar presses a button too.
+      (e) => asking && !tabbed && e.preventDefault(),
+      true,
+    );
+    addEventListener(
+      "click",
+      (e) => {
+        if (swallow) stop(e);
+        // Some aids click without a pointer.
+        else used(e, false);
+        swallow = false;
+      },
+      true,
+    );
     addEventListener("storage", (e) => {
       if (store.wasRemoved(e, id) && saved && !app.read().busy) {
         blank();
@@ -478,27 +632,8 @@ export function shelf(app) {
     setInterval(check, MINUTE / 2);
     paint();
     if (restored) {
-      adopt(restored);
-      const a = overview(restored.all);
-      app.dialog(
-        "<h2>接回剛才的紀錄</h2><p>已復原 " +
-          a.done +
-          " / " +
-          a.total +
-          " 點，停在 Q" +
-          restored.q +
-          "。錄音不會保留。</p>" +
-          (restored.draft
-            ? '<p class="warn">還有一段草稿沒有確認，已經放回報數區。它還不算紀錄，請核對後再寫入。</p>'
-            : "") +
-          '<button id="resume" class="solid">繼續這份紀錄</button><button id="reviewOld">核對或清空</button>',
-      );
-      $("resume").onclick = () => $("modal").close();
-      $("reviewOld").onclick = () => {
-        $("modal").close();
-        manage();
-      };
-      return;
+      adopt(restored, record?.at);
+      return ask(true);
     }
     const held = await heldIds();
     if (
@@ -512,6 +647,9 @@ export function shelf(app) {
     );
     recordRows($("others"), held, { open: "繼續這份", main: true });
     $("newRecord").onclick = () => $("modal").close();
+    // The first button has the focus, and a pedal must not press it unseen.
+    asking = true;
+    tabbed = false;
   }
 
   // The examination this record belongs to.
@@ -559,7 +697,7 @@ export function shelf(app) {
         '<div id="unchecked"></div>' +
         examHtml() +
         '<div class="fileActions"><button id="saveFile" class="solid">匯出備份</button><button id="importFile">匯入 JSON</button><button id="compare">前後比較</button><button id="changes">修改紀錄</button>' +
-        (store ? '<button id="another">另開一份新的</button>' : "") +
+        (store ? '<button id="another">下一位，另開一份</button>' : "") +
         '<button class="danger" id="resetChart">清除</button></div>' +
         (store
           ? '<label class="keep">沒有使用多久就自動清除<select id="keep">' +
@@ -595,13 +733,39 @@ export function shelf(app) {
           );
       };
     $("keep").onchange = () => {
-      try {
-        store.setHours(+$("keep").value);
-      } catch {
-        failed = true;
+      const hours = +$("keep").value,
+        change = () => {
+          try {
+            store.setHours(hours);
+          } catch {
+            failed = true;
+          }
+          paint();
+        },
+        doomed = store.expiredBy(hours).filter((a) => a.id !== id).length;
+      if (!doomed) {
+        change();
+        return list();
       }
-      paint();
-      list();
+      const name = keepName(hours);
+      app.dialog(
+        "<h2>保留時間改成 " +
+          name +
+          "？</h2><p>這台裝置上另外 " +
+          doomed +
+          " 份已經超過 " +
+          name +
+          '沒有使用，改了會馬上刪除，找不回來。</p><button id="shorten" class="danger">改成 ' +
+          name +
+          "，刪除 " +
+          doomed +
+          ' 份</button><button id="keepLonger">不要改</button>',
+      );
+      $("shorten").onclick = () => {
+        change();
+        manage();
+      };
+      $("keepLonger").onclick = manage;
     };
     list();
   }
@@ -709,7 +873,7 @@ export function shelf(app) {
       picked = [null, null];
     let flipped = null;
     const options =
-      '<option value="file">選檔案</option>' +
+      '<option value="">請選擇</option><option value="file">選檔案</option>' +
       (now.all.every(isBlank) ? "" : '<option value="now">目前這份</option>') +
       others
         .map(({ id: other, record }) => [other, summary(record)])
@@ -776,6 +940,7 @@ export function shelf(app) {
       picked[i] = null;
       file.hidden = source !== "file";
       at("note", i).textContent = "";
+      if (!source) return show();
       if (source === "now") picked[i] = { all: now.all, exam };
       else if (source !== "file") {
         const record = store.get(source);
@@ -800,7 +965,8 @@ export function shelf(app) {
     for (const i of [0, 1])
       at("source", i).onchange = at("file", i).onchange = () => choose(i);
     if (!now.all.every(isBlank)) at("source", 1).value = "now";
-    if (at("source", 0).options.length > 2) at("source", 0).selectedIndex = 2;
+    // The other one is never chosen here. On a shared device the latest record is
+    // most likely another patient's.
     choose(0);
     choose(1);
   }
@@ -818,6 +984,7 @@ export function shelf(app) {
     // Where the coming change comes from. A draft can have several sources.
     from: (way) => origin.add(way),
     // A key wrote the draft, so nobody may have read it.
+    guardKey,
     byKey: () => (written = "key"),
     // Closing the page now would lose something.
     atRisk: ({ busy, text }) => busy || ((!store || failed) && !!text.trim()),

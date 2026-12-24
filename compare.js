@@ -1,7 +1,7 @@
 // Two examinations side by side. Only what was
 // measured both times on a natural tooth is compared. A tooth that is gone, an
 // implant or an empty site must never look like better or worse.
-import { face, loss, sides, sites } from "./chart.js";
+import { face, faces, loss, sides, sites } from "./chart.js";
 import { positions, sideName } from "./names.js";
 import { kinds, labels, scaleOf } from "./scales.js";
 import { stageText } from "./casefile.js";
@@ -19,6 +19,8 @@ export function compare(before, after) {
       implants: [],
       // Teeth that can not be compared, and why.
       gone: [],
+      // The deepest PD such a tooth had before.
+      goneDepth: {},
       returned: [],
       absent: [],
       implanted: [],
@@ -38,6 +40,9 @@ export function compare(before, after) {
           ? result.returned
           : result.gone
       ).push(a.tooth);
+      const known = faces(a).flatMap((x) => x.pd ?? []);
+      if (!a.is_missing && known.length)
+        result.goneDepth[a.tooth] = Math.max(...known);
       continue;
     }
     if (a.is_implant !== b.is_implant) {
@@ -135,7 +140,15 @@ const listed = (title, list, k) =>
 export function compareHtml(result, exams) {
   const r = result,
     left = [
-      r.gone.length && "後一次缺牙：" + r.gone.join("、"),
+      r.gone.length &&
+        "後一次缺牙：" +
+          r.gone
+            .map((n) =>
+              n in r.goneDepth
+                ? n + "（前一次最深 " + r.goneDepth[n] + " mm）"
+                : n,
+            )
+            .join("、"),
       r.returned.length && "只有前一次標缺牙：" + r.returned.join("、"),
       r.absent.length && "兩次都缺牙：" + r.absent.join("、"),
       r.implanted.length && "只有一次標成植體：" + r.implanted.join("、"),
@@ -210,6 +223,7 @@ export function compareHtml(result, exams) {
     listed("PD 變深", r.deeper, "pd") +
     listed("PD 變淺", r.shallower, "pd") +
     listed("AL 增加", r.alMore, "al") +
+    listed("AL 減少", r.alLess, "al") +
     (r.grades.length
       ? "<h3>分級不同</h3><ul>" +
         r.grades
