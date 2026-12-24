@@ -1674,7 +1674,7 @@ async function begin() {
     say(canSpeak(engine.fewWords) ? "正在唸摘要，麥克風先停" : text);
     showOffer();
     const aloud = await tellAloud(text + ask);
-    if (offered) offered.heard = aloud && !unsaid(draft);
+    if (offered) offered.heard = aloud && !unsaid(draft) && !leftOver;
   }
   async function cancel() {
     if (/^(?:繞回)?$/.test(input.value.trim()))
