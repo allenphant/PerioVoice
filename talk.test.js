@@ -5,18 +5,21 @@ import {
   cancelQuestion,
   nextPlace,
   orders,
+  readsAgain,
   sideDone,
   signature,
   spoken,
   summary,
+  unanswered,
   unsaid,
+  wasTold,
 } from "./talk.js";
 
 const face = "34 34 34 下一顆 ",
   side = face.repeat(8);
 const read = (text, state = init(1)) => parse(state, text);
 const sum = (text, state = init(1), look) =>
-  summary(state, read(text, state), "右上", look);
+  summary(state, read(text, state), "右上", look).text;
 const after = (text) => {
   try {
     return read(text);
@@ -32,6 +35,7 @@ test("nothing between 暫停 and 繼續 belongs to the chart", () => {
     resting: false,
     order: null,
     after: "",
+    during: "",
   });
   assert.deepEqual(
     [all("三四 暫停 五六 會痛嗎").text, all("三四 暫停 五六").resting],
@@ -43,6 +47,7 @@ test("nothing between 暫停 and 繼續 belongs to the chart", () => {
     resting: true,
     order: null,
     after: "",
+    during: "確認 取消",
   });
   assert.equal(all("三四 暫停 五六 繼續 三九").text, "三四 三九");
   assert.equal(all("三四暫停五六繼續三九").text, "三四 三九");
@@ -64,13 +69,16 @@ test("an answer has to stand alone or behind numbers", () => {
     "好 確認",
     "確認寫入",
     "确认",
+    "確認了",
+    "三四 確認喔",
   ])
     assert.equal(order(text), "confirm", text);
-  for (const text of ["取消", "三四取消", "確認取消", "遠心出血取消"])
+  for (const text of ["取消", "三四取消", "確認取消", "遠心出血取消", "取消了"])
     assert.equal(order(text), "cancel", text);
   for (const text of [
     "我們再確認一下",
     "你確認過嗎",
+    "確認了嗎",
     "確認一下",
     "不確認",
     "取消預約",
@@ -86,8 +94,28 @@ test("an answer has to stand alone or behind numbers", () => {
     resting: false,
     order: "confirm",
     after: "三四三四",
+    during: "",
   });
   assert.equal(orders("確認三四三四").after, "三四三四");
+  assert.equal(orders("確認了 三四三四").after, "三四三四");
+  assert.equal(orders("三四 確認了").text, "三四");
+  assert.equal(orders("暫停 五六 繼續了 三九").text, "三九");
+});
+
+test("an answer that came before the question is taken out", () => {
+  assert.equal(unanswered("確認"), "");
+  assert.equal(unanswered("確認 確認了 三四三四"), "三四三四");
+  assert.equal(unanswered("遠心出血 確認 五六"), "遠心出血 五六");
+  assert.equal(unanswered("取消 暫停 五六"), "暫停 五六");
+  assert.equal(unanswered("三四 五六"), "三四 五六");
+});
+
+test("reading on during a pause is told from talk", () => {
+  for (const text of ["三四三四三四", "3 4 3 4 3 4", "三四 下一顆"])
+    assert.ok(readsAgain(text), text);
+  for (const text of ["等我三分鐘", "這兩顆會痛嗎", "三四", ""])
+    assert.ok(!readsAgain(text), text);
+  assert.equal(orders("三四 暫停 五六 五六").during, "五六 五六");
 });
 
 test("the end of a side is noticed once nothing is missing", () => {
@@ -112,7 +140,7 @@ test("the summary counts teeth, bleeding and places to look at", () => {
   );
   assert.equal(
     sum("34 39 34 " + face.repeat(7)),
-    "右上外側 8 顆，沒有報出血。1 處要看，一一。",
+    "右上外側 8 顆，沒有報出血。1 處要看，一一正中 PD 三、AL 九。",
   );
   assert.equal(
     sum(side, init(1), ["12-0", "13-0", "14-0", "15-0"]),
@@ -152,7 +180,45 @@ test("a route through the mouth names the jaw", () => {
   const [mouth] = arrange(setReport([1, 2, 3, 4].map(init), "pd"), "arch");
   const draft = read("323 ".repeat(16), mouth);
   assert.ok(sideDone(draft));
-  assert.equal(summary(mouth, draft, "全口"), "上顎外側 16 顆，沒有報出血。");
+  assert.equal(
+    summary(mouth, draft, "全口").text,
+    "上顎外側 16 顆，沒有報出血。",
+  );
+});
+
+test("the second time only what changed is said", () => {
+  const state = init(1),
+    first = summary(state, read(side), "右上"),
+    again = (text, told = first) =>
+      summary(state, read(text), "右上", [], told);
+  assert.ok(first.clear);
+  assert.ok(wasTold(read(side + "遠心出血"), first));
+  assert.ok(!wasTold(read(side + "繞回 " + side), first));
+  assert.ok(!wasTold(null, first));
+  const bled = again(side + "遠心出血");
+  assert.equal(bled.text, "出血共 1 點。");
+  assert.equal(again(side + "遠心出血 近心出血", bled).text, "出血共 兩 點。");
+  assert.equal(again(side, bled).text, "沒有出血了。");
+  // Asked for again with nothing new, it is all said.
+  assert.equal(again(side).text, first.text);
+  const changed = again(side + "11外側遠心改5/6");
+  assert.equal(changed.text, "一一改過。");
+});
+
+test("a rare value that was said out loud needs no look", () => {
+  const state = init(1),
+    of = (text, look, told) => summary(state, read(text), "右上", look, told),
+    one = of("34 39 34 " + face.repeat(7));
+  assert.ok(one.clear);
+  // More than two are only named, and have to be looked at.
+  assert.ok(!of("39 39 39 " + face.repeat(7)).clear);
+  // A number that may be missing can not be heard in the summary.
+  assert.ok(!of(side, ["12-0"]).clear);
+  assert.ok(!of("嘴巴再張大一點 " + side).clear);
+  // It stays known when only changes are said.
+  const later = of("34 39 34 " + face.repeat(7) + "遠心出血", [], one);
+  assert.equal(later.text, "出血共 1 點。");
+  assert.ok(later.clear);
 });
 
 test("reminders that the summary leaves out are known", () => {

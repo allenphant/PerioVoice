@@ -2076,8 +2076,9 @@ dialog .way small {
 }
 /* The record bar and the dialogs about a whole record. */
 #saved {
-  flex: 1;
-  min-width: 0;
+  margin: 6px 4px 0;
+  color: #516e7e;
+  font-size: 13px;
 }
 #recordBar .danger {
   color: #aa3033;
@@ -2185,17 +2186,6 @@ dialog .keep select {
 @media (max-width: 930px) {
   #saved .wide {
     display: none;
-  }
-  /* Whose record this is has to stay readable, so it gets a line of its own. */
-  #recordBar {
-    flex-wrap: wrap;
-  }
-  #toVoice {
-    margin-left: auto;
-  }
-  #saved {
-    order: 1;
-    flex-basis: 100%;
   }
 }
 
@@ -2450,7 +2440,8 @@ body:has(#voice.live) :is(#preview, #more, #info, #replays, #base .privacy) {
     :is(header, #quadrants, .privacy) {
     display: none;
   }
-  body[data-mode="read"]:has(#voice.live) :is(header, #modes, #quadrants) {
+  body[data-mode="read"]:has(#voice.live)
+    :is(header, #modes, #saved, #quadrants) {
     display: none;
   }
   body:has(#voice.live) main {

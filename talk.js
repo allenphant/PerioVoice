@@ -11,7 +11,7 @@ import {
   toothOf,
 } from "./chart.js";
 import { odd } from "./limits.js";
-import { sideName } from "./names.js";
+import { sideName, siteName } from "./names.js";
 
 // ---- 暫停, 繼續, 確認 and 取消
 
@@ -25,8 +25,8 @@ const NUMERAL = "[0-9零〇一二兩三四五六七八九十]",
     "|" +
     NUMERAL +
     "|[好嗯喔哦啊恩血膿顆颗來来回牙報报過过對对號号])",
-  TAIL =
-    "(?=(?:寫入|写入|[了喔哦啊吧囉])*(?:$|" + BREAK + "|" + NUMERAL + "{2}))",
+  // 確認了 is still 確認, but 確認了嗎 is not.
+  TAIL = "[了喔哦啊吧囉啦呀]*(?=$|" + BREAK + "|" + NUMERAL + "{2})",
   WORDS = RegExp(
     // 不要暫停 and 沒有暫停 are talk.
     "(?<pause>(?<![不別别沒没有要])(?:暫停|暂停)(?:一下)?)|" +
@@ -37,9 +37,9 @@ const NUMERAL = "[0-9零〇一二兩三四五六七八九十]",
       ")|" +
       "(?<yes>" +
       LEAD +
-      "(?:確認|确认)" +
+      "(?:確認|确认)(?:寫入|写入)?" +
       TAIL +
-      "(?:寫入|写入)?)|" +
+      ")|" +
       "(?<no>(?:" +
       LEAD +
       "|(?<=確認|确认))取消" +
@@ -53,6 +53,7 @@ const NAMES = { go: "continue", yes: "confirm", no: "cancel" };
 //   resting  still between the two
 //   order    the first of confirm, cancel or continue that needs an answer
 //   after    what was heard behind it, to be read once it is answered
+//   during   what was heard since the last 暫停
 // asked means that a question is open, so that 繼續 is an answer.
 export function orders(heard, asked = false) {
   let text = "",
@@ -75,11 +76,28 @@ export function orders(heard, asked = false) {
         resting,
         order: NAMES[kind],
         after: heard.slice(from).trim(),
+        during: "",
       };
   }
-  if (!resting) text += heard.slice(from);
-  return { text: tidy(text), resting, order: null, after: "" };
+  const rest = heard.slice(from);
+  return {
+    text: tidy(resting ? text : text + rest),
+    resting,
+    order: null,
+    after: "",
+    during: resting ? rest.trim() : "",
+  };
 }
+// An answer counts only when it comes after the question. This takes out the ones
+// that were said before, and keeps 暫停 and everything else.
+export function unanswered(heard) {
+  const { order, after, text, resting } = orders(heard, true);
+  if (!order) return resting ? heard : text;
+  return tidy(text + " " + unanswered(after));
+}
+// Numbers for a face, or 下一顆, during a pause: someone forgot that it is one.
+export const readsAgain = (text) =>
+  RegExp("(?:" + NUMERAL + "\\s*){6}|下[一1]?[顆颗棵課科]").test(text);
 const tidy = (text) => text.replace(/\s+/g, " ").trim();
 
 // ---- The summary
@@ -117,6 +135,32 @@ export function sideDone(draft) {
 // Tells drafts apart by what they would store. Saying 繞回 changes nothing.
 export const signature = (draft) => JSON.stringify(draft.s.teeth);
 
+const NUMBERS = "零一二三四五六七八九十";
+const numberWords = (n) =>
+  n > 10 ? "十" + NUMBERS[n - 10] : n === null ? "沒有" : NUMBERS[n];
+const bleedingOf = (faces) =>
+  faces.flatMap((f) => face(f.t, f.j)).filter((a) => a.bop).length;
+// The parts of the route that a draft read, and how many of their faces are full.
+function sidesOf({ s, spans }) {
+  const all = legs(s);
+  return [...new Set(spans.map((a) => legOf(s, a.n, a.j)))]
+    .sort((a, b) => a - b)
+    .map((i) => ({
+      ...all[i],
+      i,
+      full: all[i].faces.filter((f) =>
+        face(f.t, f.j).every((a) => a.pd !== null),
+      ),
+    }));
+}
+const sidesKey = (draft) =>
+  sidesOf(draft)
+    .map(({ i, full }) => i + ":" + full.length)
+    .join();
+// Whether these sides were summed up before, so that only changes are news.
+export const wasTold = (draft, told) =>
+  !!told && !!draft && told.sides === sidesKey(draft);
+
 // Changes on teeth whose side is not part of the summary, such as a late 出血.
 function elsewhere(before, s, read) {
   const list = {
@@ -152,48 +196,119 @@ function elsewhere(before, s, read) {
     list.bleeding && "另外補了出血 " + counted(list.bleeding) + " 點",
   ].filter(Boolean);
 }
+// Places to look at. A rare value can be said out loud, so that hearing it is
+// enough. That something was misheard or is missing can not.
+function doubtsOf(draft, look) {
+  const { s, spans } = draft,
+    vague = new Set([...look, ...draft.broken]),
+    rare = new Map();
+  for (const a of draft.maybeTooth) vague.add(a.n + "-" + a.j);
+  for (const { n, j, p } of spans) {
+    const values = shownFace(toothOf(s, n), j);
+    if (!odd(values, p)) continue;
+    const { pd, al } = values[p];
+    rare.set([n, j, p, pd, al].join(), {
+      key: n + "-" + j,
+      words:
+        toothWords(n) +
+        siteName(j, p) +
+        " PD " +
+        numberWords(pd) +
+        (al === null ? "" : "、AL " + numberWords(al)),
+    });
+  }
+  return { vague, rare };
+}
+const SPOKEN = 2;
 // What the draft would store, in words to be said. before is the chart without it,
 // area the name of the quadrant, and look the faces ("16-0") that the screen marks
-// for other reasons than a rare value.
-export function summary(before, draft, area, look = []) {
-  const { s, spans } = draft,
-    all = legs(s),
-    read = new Set(spans.map((a) => legOf(s, a.n, a.j)));
-  const parts = [...read]
-    .sort((a, b) => a - b)
-    .map((i) => {
-      const { faces, name } = all[i],
-        full = faces.filter((f) => face(f.t, f.j).every((a) => a.pd !== null)),
-        open = faces.filter((f) => !full.includes(f) && !isSkipped(f.t, f.j)),
-        bleeding = faces
-          .flatMap((f) => face(f.t, f.j))
-          .filter((a) => a.bop).length;
-      return (
-        // A route through the whole mouth names its parts itself.
-        (all.length > 2 ? "" : area) +
-        name +
-        " " +
-        counted(full.length) +
-        " 顆，" +
-        (bleeding ? "出血 " + counted(bleeding) + " 點" : "沒有報出血") +
-        (open.length ? "，還有 " + counted(open.length) + " 顆沒報完" : "")
+// for other reasons than a rare value. told is what this returned the last time
+// that it was heard. With the same sides, only what changed since then is said.
+//   text   the words
+//   clear  whether someone who heard them knows about every place to look at
+export function summary(before, draft, area, look = [], told = null) {
+  const { s } = draft,
+    known = wasTold(draft, told) ? told : null,
+    sides = sidesOf(draft),
+    read = new Set(sides.map(({ i }) => i)),
+    { vague, rare } = doubtsOf(draft, look),
+    bleeding = sides.reduce((n, a) => n + bleedingOf(a.faces), 0),
+    parts = [];
+  if (known) {
+    const changed = sides
+      .flatMap(({ faces }) => faces)
+      .filter((f) => {
+        const old = face(toothOf(known.s, f.t.tooth), f.j);
+        return face(f.t, f.j).some(
+          (a, p) =>
+            a.pd !== old[p].pd ||
+            a.al !== old[p].al ||
+            a.margin_mm !== old[p].margin_mm,
+        );
+      });
+    if (changed.length)
+      parts.push(few([...new Set(changed.map((f) => f.t.tooth))]) + "改過");
+    if (bleeding !== known.bleeding)
+      parts.push(
+        bleeding ? "出血共 " + counted(bleeding) + " 點" : "沒有出血了",
       );
-    });
-  parts.push(...elsewhere(before, s, read));
-  const doubtful = new Set([...look, ...draft.broken]);
-  for (const a of draft.maybeTooth) doubtful.add(a.n + "-" + a.j);
-  for (const { n, j, p } of spans)
-    if (odd(shownFace(toothOf(s, n), j), p)) doubtful.add(n + "-" + j);
-  if (doubtful.size)
+  } else
+    for (const { faces, full, name } of sides) {
+      const open = faces.filter(
+          (f) => !full.includes(f) && !isSkipped(f.t, f.j),
+        ),
+        n = bleedingOf(faces);
+      parts.push(
+        // A route through the whole mouth names its parts itself.
+        (legs(s).length > 2 ? "" : area) +
+          name +
+          " " +
+          counted(full.length) +
+          " 顆，" +
+          (n ? "出血 " + counted(n) + " 點" : "沒有報出血") +
+          (open.length ? "，還有 " + counted(open.length) + " 顆沒報完" : ""),
+      );
+    }
+  parts.push(...elsewhere(known?.s ?? before, s, read));
+  const newRare = [...rare].filter(([id]) => !known?.rare.has(id)),
+    newVague = [...vague].filter((key) => !known?.vague.has(key)),
+    places = new Set([...newRare.map(([, a]) => a.key), ...newVague]),
+    aloud = newRare.length <= SPOKEN ? newRare : [],
+    silent = [
+      ...new Set(
+        [...places]
+          .filter((key) => !aloud.some(([, a]) => a.key === key))
+          .map((key) => key.split("-")[0]),
+      ),
+    ];
+  if (places.size)
     parts.push(
-      counted(doubtful.size) +
+      counted(places.size) +
         " 處要看，" +
-        few([...new Set([...doubtful].map((key) => key.split("-")[0]))]),
+        [...aloud.map(([, a]) => a.words), silent.length && few(silent)]
+          .filter(Boolean)
+          .join("，"),
     );
-  if (draft.aside.length)
-    parts.push(counted(draft.aside.length) + " 句話沒有記");
+  const aside = draft.aside.length - (known?.aside ?? 0);
+  if (aside > 0) parts.push(counted(aside) + " 句話沒有記");
+  // Nothing new to say means that someone wants to hear it again.
+  if (known && !parts.length) return summary(before, draft, area, look);
   if (!parts.length) parts.push(spoken(draft.log.slice(0, 3).join("，")));
-  return parts.filter(Boolean).join("。") + "。";
+  const said = new Set([...(known?.said ?? []), ...aloud.map(([id]) => id)]);
+  return {
+    text: parts.filter(Boolean).join("。") + "。",
+    clear:
+      !vague.size &&
+      !draft.aside.length &&
+      [...rare.keys()].every((id) => said.has(id)),
+    sides: sidesKey(draft),
+    s,
+    bleeding,
+    rare,
+    vague,
+    aside: draft.aside.length,
+    said,
+  };
 }
 // Reminders that the summary does not name, so hearing it is not enough.
 export const unsaid = (draft) =>

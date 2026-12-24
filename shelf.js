@@ -985,6 +985,12 @@ export function shelf(app) {
     from: (way) => origin.add(way),
     // A key wrote the draft, so nobody may have read it.
     guardKey,
+    isAsking: () => asking && $("modal").open,
+    // The record was last worked on at that time, although the page was busy since.
+    lastUsed(at) {
+      write();
+      usedAt = at;
+    },
     byKey: () => (written = "key"),
     // Closing the page now would lose something.
     atRisk: ({ busy, text }) => busy || ((!store || failed) && !!text.trim()),

@@ -53,6 +53,8 @@
         ><button data-mode="check" aria-pressed="false">核對</button
         ><button data-mode="show" aria-pressed="false">說明</button>
       </div>
+      <!-- Whose record this is. There is no name, only the date and the time. -->
+      <p id="saved" hidden></p>
       <div id="quadrants" role="group" aria-label="象限"></div>
       <!-- Reading aloud. The tooth stays on top and the microphone at the bottom,
            and only the part between them scrolls. -->
@@ -135,7 +137,7 @@
       <!-- Checking what was stored: the numbers, and later their history. -->
       <section id="recordBar" data-for="check" hidden>
         <button id="manage">紀錄管理</button
-        ><button id="wipe" class="danger">清除</button><span id="saved"></span>
+        ><button id="wipe" class="danger">清除</button>
       </section>
       <section id="clinical" data-for="check"></section>
       <article class="chart" data-for="check">
