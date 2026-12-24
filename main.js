@@ -17,14 +17,20 @@ import { TONES, isMuted, mute, play, unlock } from "./sound.js";
 import {
   SPACE,
   keyName,
-  miscount,
+  isBlank,
+  pauseTone,
+  PAUSES,
   nextOpen,
   nextUnrecorded,
   press,
   received,
   restNotBleeding,
   sameKey,
+  startIn,
+  startTone,
+  stopTone,
   startsInner,
+  unchecked,
   unrecorded,
   usableKey,
 } from "./flow.js";
@@ -152,6 +158,7 @@ function commit(next) {
   clear();
 }
 function clear() {
+  cancelWrite();
   $("pendingHint")?.remove();
   document.querySelector(".right").classList.remove("spoken");
   showBreak();
@@ -308,6 +315,7 @@ function edit(i, j, p, bop) {
   };
 }
 let live = null,
+  picked = null,
   doubt = false;
 let view = "pano",
   metric = "pd";
@@ -389,7 +397,7 @@ function render() {
     (b, i) =>
       (b.onclick = () => {
         if (idle()) {
-          q = i + 1;
+          q = picked = i + 1;
           clear();
           render();
         }
@@ -590,7 +598,7 @@ function render() {
         (b.onclick = () =>
           idle() && edit(...b.dataset.edit.split(",").map(Number))),
     );
-  $("qname").textContent += live ? " · 未寫入" : "";
+  $("qname").textContent += live ? " · 未寫入" : s.unchecked ? " · 未核對" : "";
   paintStream();
   let examples =
     s.phase === 0
@@ -618,14 +626,16 @@ function review() {
   draft = null;
   live = null;
   doubt = false;
+  cancelWrite();
   if (!input.value.trim()) {
     if (!rec) showReading(false);
     render();
     return;
   }
   const line = (str, cls = "") => {
-    // Passing a tooth the user marked as missing is expected, not a doubt.
-    if (cls && !/缺牙，請確認本組屬於/.test(str)) doubt = true;
+    // Passing a tooth the user marked as missing is expected, not a doubt. Nor
+    // is resting before a face is finished.
+    if (cls && !/缺牙，請確認本組屬於|^本面尚差/.test(str)) doubt = true;
     preview.append(
       Object.assign(document.createElement("div"), {
         textContent: str,
@@ -698,7 +708,7 @@ function review() {
     b.className = "solid";
     b.textContent = "確認寫入";
     b.disabled = !!rec;
-    b.onclick = confirmDraft;
+    b.onclick = () => confirmDraft();
     row.append(b);
     if (cursor(draft.s)?.wait && !rec) {
       const wrap = document.createElement("button");
@@ -756,43 +766,43 @@ $("sample").onclick = () => {
       ).join(" "),
     );
 };
-// Write the draft. A quadrant that is now complete hands over to the next one.
-function confirmDraft() {
-  if (rec || !draft) return;
-  const early = /其[餘余]未出血/.test(draft.source) && bleedingWait();
-  if (early) {
-    play("count");
-    say("出血會晚幾秒出現，請再等 " + early + " 秒再寫入");
-    return;
+// 其餘未出血 in a draft waits until bleeding had time to show, then it is written.
+let writeTimer;
+function cancelWrite() {
+  clearInterval(writeTimer);
+  writeTimer = null;
+}
+// Write the draft and stay on this quadrant, where bleeding may still show. The
+// next press goes on. A key press does not prove that anyone read the draft.
+function confirmDraft(byKey = false) {
+  if (rec || !draft || writeTimer) return;
+  if (/其[餘余]未出血/.test(draft.source) && bleedingWait()) {
+    const tick = () => {
+      if (bleedingWait())
+        return say("出血會晚幾秒出現，" + bleedingWait() + " 秒後自動寫入");
+      cancelWrite();
+      confirmDraft(byKey);
+    };
+    writeTimer = setInterval(tick, 250);
+    return tick();
   }
-  const from = q,
-    finished = cursor(state()) && !cursor(draft.s);
+  const finished = cursor(state()) && !cursor(draft.s);
+  if (byKey) draft.s.unchecked = true;
+  picked = null;
   commit(draft.s);
   play("saved");
-  if (!finished) return;
-  const next = nextOpen(all, q),
-    open = unrecorded(all[from - 1]).length;
-  if (next) q = next;
-  render();
-  const name = names[from - 1];
+  if (finished) sayNext(names[q - 1] + "已寫入。");
+}
+function sayNext(done) {
+  const next = nextOpen(all, q);
   say(
-    next
-      ? name + "已寫入，換到" + names[next - 1]
-      : all.some((s) => unrecorded(s).length)
-        ? "全口都量完了。請在表格點有出血的位置，再按「其餘未出血」"
-        : "全口都量完了",
+    done +
+      (next
+        ? "再按一下，從" + names[next - 1] + "開始"
+        : all.some((s) => unrecorded(s).length)
+          ? "全口都量完了，請在表格點有出血的位置，再按「其餘未出血」"
+          : "全口都量完了"),
   );
-  if (!next || !open) return;
-  const back = document.createElement("button");
-  back.textContent = "回" + name + "補出血";
-  back.onclick = () => {
-    if (!idle()) return;
-    q = from;
-    preview.replaceChildren();
-    render();
-    document.querySelector(".chart").scrollIntoView({ block: "start" });
-  };
-  preview.replaceChildren(back);
 }
 // Bleeding can take seconds to show. Count from the last value of a quadrant.
 const BLEEDING = 10000;
@@ -832,10 +842,13 @@ function fillRest() {
   if (!count) return;
   commit(s);
   play("saved");
-  // Go on measuring first, then to the next chart that still needs bleeding.
-  if (!cursor(s)) q = nextOpen(all, q) ?? nextUnrecorded(all, q) ?? q;
+  picked = null;
+  const done = name + "其餘 " + count + " 點記為未出血，可按復原。";
+  if (!cursor(s) && nextOpen(all, q)) return sayNext(done);
+  // With nothing left to measure, show the next chart that needs bleeding.
+  if (!cursor(s)) q = nextUnrecorded(all, q) ?? q;
   render();
-  say(name + "其餘 " + count + " 點記為未出血，可按復原");
+  say(done);
 }
 $("rest").onclick = () => {
   if (restTimer) {
@@ -953,11 +966,9 @@ function markMissed(spoken, suspects) {
 const say = (text) => ($("speak").textContent = text);
 // What the listener has heard in this recording.
 let announced = new Set(),
-  settling,
-  resting,
+  pauses = [],
   endedAt = 0,
   wake;
-const PAUSE = 4000;
 function startListening() {
   heard.clear();
   announced = new Set(received(live));
@@ -966,8 +977,7 @@ function startListening() {
   wake = navigator.wakeLock?.request("screen").catch(() => {});
 }
 function stopListening() {
-  clearTimeout(settling);
-  clearTimeout(resting);
+  pauses.forEach(clearTimeout);
   stopCapture();
   rec = null;
   endedAt = performance.now();
@@ -979,25 +989,25 @@ function stopListening() {
 }
 // Partial results change while someone speaks. Wait for them to settle, then
 // sound once for every face, and once when the count does not fit.
+const SETTLE = 300;
 function hear() {
-  clearTimeout(settling);
-  clearTimeout(resting);
-  settling = setTimeout(() => {
-    if (!rec) return;
-    const fresh = [...new Set(received(live))].filter((k) => !announced.has(k));
-    fresh.forEach((k) => announced.add(k));
-    if (fresh.length) play("face", fresh.length);
-    warnCount(miscount(live)?.extra);
-  }, 300);
-  resting = setTimeout(() => rec && warnCount(true), PAUSE);
-}
-function warnCount(now) {
-  const problem = now && miscount(live);
-  if (!problem) return;
-  $("suspect").textContent = problem.text;
-  if (announced.has(problem.id)) return;
-  announced.add(problem.id);
-  play("count");
+  pauses.forEach(clearTimeout);
+  pauses = [SETTLE, PAUSES.odd, PAUSES.short].map((ms) =>
+    setTimeout(() => {
+      if (!rec) return;
+      const fresh = [...new Set(received(live))].filter(
+        (k) => !announced.has(k),
+      );
+      fresh.forEach((k) => announced.add(k));
+      if (fresh.length) play("face", fresh.length);
+      const problem = pauseTone(live, ms);
+      if (!problem) return;
+      $("suspect").textContent = problem.text;
+      if (announced.has(problem.id)) return;
+      announced.add(problem.id);
+      play(problem.tone);
+    }, ms),
+  );
 }
 // On a phone the draft sits far below the microphone. After speaking, move it
 // up next to it and make sure that its buttons can be reached.
@@ -1072,8 +1082,16 @@ async function begin() {
   }
   showReading(true);
   if (!engine.ready()) return loadEngine(engine);
-  const typed = input.value,
-    inner = startsInner(state(), typed, draft),
+  const typed = input.value;
+  if (!typed.trim()) {
+    const next = startIn(all, q, { picked, digitsOnly: engine.digitsOnly });
+    if (next !== q) {
+      q = next;
+      clear();
+      showReading(true);
+    }
+  }
+  const inner = startsInner(state(), typed, draft),
     base = inner ? typed + " 繞回" : typed;
   let said = "",
     cancelled = false,
@@ -1093,7 +1111,7 @@ async function begin() {
     if (broken) {
       showBreak(note);
       play("alarm");
-    } else play(doubt || !said ? "count" : "end");
+    } else play(stopTone({ said, draft, doubt }));
     if (!broken) showDraft();
     say(
       note ||
@@ -1107,12 +1125,14 @@ async function begin() {
   try {
     const session = await engine.start({
       text(text, suspects) {
+        // Offline speech repeats its text for every block of silence.
+        const changed = said !== text.trim();
         said = text.trim();
         // Someone may still say the command that this press already gave.
         if (inner) text = text.replace(/^\s*(?:繞回|绕回|繞迴)/, "");
         load(base + " " + text);
         if (suspects.length) markMissed(text, suspects);
-        hear();
+        if (changed) hear();
       },
       ended: (note) => finish(note),
       broken: (message) => finish(message, true),
@@ -1153,7 +1173,7 @@ async function begin() {
         ? "離線報數中，再點一次停止"
         : "再次點擊停止，核對後寫入",
     );
-    play("ready");
+    play(startTone(inner));
   } catch {
     finish("無法啟動語音，請確認麥克風權限", true);
   }
@@ -1189,12 +1209,13 @@ function pedalPress() {
     live,
     doubt,
     digitsOnly: engines[mode.value].digitsOnly,
+    more: nextOpen(all, q),
   });
   if (action === "stop") return rec.stop();
   if (action === "start") return begin();
-  if (action === "confirm") return now - endedAt < 700 || confirmDraft();
+  if (action === "confirm") return now - endedAt < 700 || confirmDraft(true);
   play("count");
-  if (action === "full") return say("這個象限已經量完，請切換象限");
+  if (action === "full") return say("全口都量完了");
   say("還有提醒要看，請核對後點確認寫入");
   preview.scrollIntoView({ block: "center" });
 }
@@ -1233,7 +1254,7 @@ addEventListener(
 $("handsfree").onclick = () => {
   if (rec) return;
   dialog(
-    '<h2>按鍵與提示音</h2><p>一個鍵就能報完一個象限：按一下開始，再按一下停止。外側報完再按，會直接從內側開始。整個象限報完且沒有提醒時，再按一下就寫入並換到下一個象限。能當鍵盤用的腳踏板也可以。</p><div class="row"><b id="keyNow"></b><button id="learn">換一個鍵</button></div><p id="learnNote" role="status"></p><label><input type="checkbox" id="soundOn" /> 播放提示音</label><p>關掉後，語音中斷時還是會出聲。</p><div id="tones"></div>',
+    '<h2>按鍵與提示音</h2><p>一個鍵就能報完一個象限：按一下開始，再按一下停止。外側報完再按，會直接從內側開始。整個象限報完且沒有提醒時，再按一下就寫入，並標成「未核對」，有空時到「紀錄管理」看過。之後再按一下，會換到下一個象限開始。能當鍵盤用的腳踏板也可以。</p><div class="row"><b id="keyNow"></b><button id="learn">換一個鍵</button></div><p id="learnNote" role="status"></p><label><input type="checkbox" id="soundOn" /> 播放提示音</label><p>關掉後，語音中斷時還是會出聲。</p><div id="tones"></div>',
   );
   const show = () => ($("keyNow").textContent = "目前是 " + keyName(pedal));
   show();
@@ -1282,6 +1303,7 @@ $("export").onclick = () => {
   dialog(
     "<h2>匯出全口 JSON</h2>" +
       audit(all) +
+      '<div id="unchecked"></div>' +
       '標準版不含出血紀錄。<button id="std">SOP v3.0 標準版</button><button class="solid" id="full">含 BOP 完整版</button>',
   );
   jump();
@@ -1311,7 +1333,7 @@ $("export").onclick = () => {
 };
 $("help").onclick = () =>
   dialog(
-    "<h2>操作指南 · SOP v3.0</h2><p>確認寫入後，按「患者展示」以唯讀方式查看已量測的牙面。每顆牙先顯示探診深度最深的已測點，點其他格即可切換。選「牙根透視」看牙根，點同一按鈕可回正。點雲由牙面等高線上的點組成。象限判讀表顯示 PD 數字、獨立 BOP 與 AL 藍線。AL 向下遞增，缺測處斷線。可左右滑動並切換內外側，PD 門檻同步調整全口展開的 PD 彩點及判讀表，僅供視覺提示。M、FI 是單牙級別。全口展開依 FDI 排列上下顎，報數時放大最近一顆。內外側數字都以近心、正中、遠心顯示。<br/>「試看逐牙報數」模擬逐點即時更新。停止後點草稿上的牙位可回放與重錄，錄音在確認、取消或重整時清除。回放依辨識回傳時間粗估。若漏碼，請核對重錄取代的碼數，避免後面錯位。</p><p>線框、X 光感、分層可切換 PD／AL，以毫米區間著色，僅為量測分布示意。紅圈表示出血，× 表示缺牙。點牙位核對數值。</p><p>瀏覽器語音可能送至雲端。離線數字模式首次需連線載入約 50 MB，僅支援逐碼念 0–9，請分外側、內側錄音。口令及 10 以上數值請手填。若瀏覽器清除快取，需重新連線載入。</p><p>連按「範例演示」和「確認寫入」，逐步體驗缺牙、外側、繞回、內側與補註。每次只處理目前象限。</p><p>先說「一四、一八缺牙」。每點先 PD 後 AL，每面三組。可分批說「三四 三四 五六」。10–19 請說「十、十一」或打 10/11。阿拉伯數字連寫預設逐碼拆解，務必核對。</p><p>外側由門牙向後，完成後說「繞回」。內側反向回門牙。「重來」或「上一顆」清除最近一面，未滿三點則重填當面。可按復原。</p><p>麥克風也可以用空白鍵或能當鍵盤用的腳踏板控制，按「按鍵與提示音」可換鍵、試聽或關掉提示音。外側報完再按麥克風，會直接從內側開始。象限寫入後會自動換到下一個。出血只要點有出血的位點，再按「其餘未出血」補完已量的位點。</p><p>「三四出血」或「一六外側近心出血」。若數字剛好是目前象限的牙號，例如 Q1 的「一六出血」，會先問是牙號還是深度。打 1/6出血 則直接記為深度。表格 BOP 點一下記成 ● 出血，再點一下回到 ○ 未記。− 是未出血，之後才流血的話點一下就改成 ●。「其餘未出血」只補已量過的位點，最後一面量完未滿 10 秒會先等滿。點牙齒可改分級。例「一七動搖度二」「一六根叉一」。FI 暫開放大臼齒與 14、24。</p><p>Chrome / Edge 語音服務依裝置而異，請勿使用真實病患資料。</p>",
+    "<h2>操作指南 · SOP v3.0</h2><p>確認寫入後，按「患者展示」以唯讀方式查看已量測的牙面。每顆牙先顯示探診深度最深的已測點，點其他格即可切換。選「牙根透視」看牙根，點同一按鈕可回正。點雲由牙面等高線上的點組成。象限判讀表顯示 PD 數字、獨立 BOP 與 AL 藍線。AL 向下遞增，缺測處斷線。可左右滑動並切換內外側，PD 門檻同步調整全口展開的 PD 彩點及判讀表，僅供視覺提示。M、FI 是單牙級別。全口展開依 FDI 排列上下顎，報數時放大最近一顆。內外側數字都以近心、正中、遠心顯示。<br/>「試看逐牙報數」模擬逐點即時更新。停止後點草稿上的牙位可回放與重錄，錄音在確認、取消或重整時清除。回放依辨識回傳時間粗估。若漏碼，請核對重錄取代的碼數，避免後面錯位。</p><p>線框、X 光感、分層可切換 PD／AL，以毫米區間著色，僅為量測分布示意。紅圈表示出血，× 表示缺牙。點牙位核對數值。</p><p>瀏覽器語音可能送至雲端。離線數字模式首次需連線載入約 50 MB，僅支援逐碼念 0–9，請分外側、內側錄音。口令及 10 以上數值請手填。若瀏覽器清除快取，需重新連線載入。</p><p>連按「範例演示」和「確認寫入」，逐步體驗缺牙、外側、繞回、內側與補註。每次只處理目前象限。</p><p>先說「一四、一八缺牙」。每點先 PD 後 AL，每面三組。可分批說「三四 三四 五六」。10–19 請說「十、十一」或打 10/11。阿拉伯數字連寫預設逐碼拆解，務必核對。</p><p>外側由門牙向後，完成後說「繞回」。內側反向回門牙。「重來」或「上一顆」清除最近一面，未滿三點則重填當面。可按復原。</p><p>麥克風也可以用空白鍵或能當鍵盤用的腳踏板控制，按「按鍵與提示音」可換鍵、試聽或關掉提示音。外側報完再按麥克風，會直接從內側開始。象限寫入後會留在原處，再按一下才換到下一個。用按鍵寫入的象限會標「未核對」，可在「紀錄管理」按「已核對」。出血只要點有出血的位點，再按「其餘未出血」補完已量的位點。</p><p>「三四出血」或「一六外側近心出血」。若數字剛好是目前象限的牙號，例如 Q1 的「一六出血」，會先問是牙號還是深度。打 1/6出血 則直接記為深度。表格 BOP 點一下記成 ● 出血，再點一下回到 ○ 未記。− 是未出血，之後才流血的話點一下就改成 ●。「其餘未出血」只補已量過的位點，最後一面量完未滿 10 秒會先等滿。點牙齒可改分級。例「一七動搖度二」「一六根叉一」。FI 暫開放大臼齒與 14、24。</p><p>Chrome / Edge 語音服務依裝置而異，請勿使用真實病患資料。</p>",
   );
 function paintStream() {
   const spans = live?.spans || [],
@@ -1529,7 +1551,7 @@ $("simulate").onclick = () => {
     stopListening();
     voiceHint();
     review();
-    play(doubt ? "count" : "end");
+    play(stopTone({ said: true, draft, doubt }));
     showDraft();
   };
   unlock();
@@ -1568,7 +1590,12 @@ function syncTab() {
   const empty = JSON.stringify(data) === blank;
   const value = empty
     ? ""
-    : JSON.stringify({ data, q, wrapped: all.map((s) => s.phase === 2) });
+    : JSON.stringify({
+        data,
+        q,
+        wrapped: all.map((s) => s.phase === 2),
+        unchecked: all.map((s) => !!s.unchecked),
+      });
   if (savedCopy === value) return;
   try {
     if (value) sessionStorage.setItem(scratchKey, value);
@@ -1585,11 +1612,35 @@ function syncTab() {
     $("saved").textContent = "暫存失敗，請匯出備份";
   }
 }
+function paintUnchecked() {
+  $("unchecked").replaceChildren(
+    ...unchecked(all).map((s) => {
+      const row = document.createElement("div"),
+        look = document.createElement("button"),
+        done = document.createElement("button");
+      row.className = "row warn";
+      look.textContent = "去看";
+      look.dataset.jump = s.q;
+      done.textContent = "已核對";
+      done.onclick = () => {
+        const from = q;
+        q = s.q;
+        commit({ ...structuredClone(state()), unchecked: false });
+        q = from;
+        render();
+        jump();
+      };
+      row.append(names[s.q - 1] + "還沒核對", look, done);
+      return row;
+    }),
+  );
+}
 function jump() {
+  if ($("unchecked")) paintUnchecked();
   modal.querySelectorAll("[data-jump]").forEach(
     (b) =>
       (b.onclick = () => {
-        q = +b.dataset.jump;
+        q = picked = +b.dataset.jump;
         modal.close();
         render();
         document.querySelector(".left").scrollIntoView({ block: "start" });
@@ -1629,6 +1680,7 @@ function fileDialog() {
         " 顆，BOP 已記 " +
         a.checked +
         ' 點。</p><p>匯入會取代這份紀錄與復原歷史。標準版未包含 BOP，匯入後會顯示未記。外側剛完成時請重新下達繞回。</p><button class="solid" id="acceptFile">確認取代並匯入</button>';
+      for (const s of imported) s.unchecked = !isBlank(s);
       $("acceptFile").onclick = () =>
         resetTo(imported, imported.find((s) => cursor(s))?.q ?? 1);
     } catch (e) {
@@ -1645,6 +1697,7 @@ function manage() {
   dialog(
     "<h2>全口核對</h2>" +
       audit(all) +
+      '<div id="unchecked"></div>' +
       '<div class="fileActions"><button id="saveFile" class="solid">匯出備份</button><button id="importFile">匯入 JSON</button><button class="danger" id="resetChart">清空紀錄</button></div><p class="auditNote">只暫存已確認的資料。關閉分頁前請匯出完整版。共用裝置使用後請清空。</p>',
   );
   jump();
@@ -1674,6 +1727,7 @@ function initTab() {
     const restored = readRecord(old.data, old.wrapped);
     const a = overview(restored);
     if (!Number.isInteger(old.q) || old.q < 1 || old.q > 4) throw Error();
+    restored.forEach((s, i) => (s.unchecked = !!old.unchecked?.[i]));
     all = restored;
     q = old.q;
     $("saved").textContent = "已復原本分頁的確認資料";

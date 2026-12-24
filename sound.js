@@ -8,6 +8,14 @@ export const TONES = {
       [990, 0.1, 0.12],
     ],
   },
+  inner: {
+    name: "開始聽了，從內側開始",
+    notes: [
+      [880, 0, 0.06],
+      [880, 0.1, 0.06],
+      [1320, 0.2, 0.14],
+    ],
+  },
   face: { name: "收到一面（三組）", notes: [[1320, 0, 0.07]] },
   // Low, but above the pitch of a voice. At 300 Hz the offline recognizer
   // heard this tone as a digit.
@@ -18,8 +26,20 @@ export const TONES = {
       [520, 0.22, 0.24],
     ],
   },
+  wait: {
+    name: "一面還沒報完，正在等",
+    volume: 0.12,
+    notes: [
+      [1100, 0, 0.06],
+      [880, 0.12, 0.1],
+    ],
+  },
+  partway: {
+    name: "停止，這一側還有牙沒報",
+    notes: [[740, 0, 0.32]],
+  },
   end: {
-    name: "停止，沒有需要核對的提醒",
+    name: "停止，這一側報完了",
     notes: [
       [990, 0, 0.08],
       [660, 0.1, 0.12],
@@ -75,7 +95,7 @@ export function unlock() {
 // Muting leaves the tones for a stopped microphone on: nothing else tells a
 // person who is not watching that the numbers no longer arrive.
 export function play(kind, times = 1, force = false) {
-  const { notes, always } = TONES[kind];
+  const { notes, always, volume = VOLUME } = TONES[kind];
   if (muted && !always && !force) return false;
   unlock();
   if (!ctx) return false;
@@ -87,8 +107,8 @@ export function play(kind, times = 1, force = false) {
           gain = ctx.createGain();
         tone.frequency.value = frequency;
         gain.gain.setValueAtTime(0, at + start);
-        gain.gain.linearRampToValueAtTime(VOLUME, at + start + 0.008);
-        gain.gain.setValueAtTime(VOLUME, at + start + length - 0.02);
+        gain.gain.linearRampToValueAtTime(volume, at + start + 0.008);
+        gain.gain.setValueAtTime(volume, at + start + length - 0.02);
         gain.gain.linearRampToValueAtTime(0, at + start + length);
         tone.connect(gain).connect(ctx.destination);
         tone.start(at + start);
