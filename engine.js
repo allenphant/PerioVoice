@@ -1,6 +1,6 @@
 // Turns a command into changes on the chart. Nothing is stored when any part of
 // it is unclear: parse() throws, and error.prefix shows how far it got.
-import { positions, sideName, siteName } from "./names.js";
+import { maybeText, positions, sideName, siteName } from "./names.js";
 import {
   full,
   half,
@@ -327,15 +327,18 @@ export function parse(state, raw) {
       doubtful: !openSite() ? 0 : sure < 0 ? teeth.length - 1 : sure,
     };
   };
+  // Nobody lists teeth back and forth, so 34 34 33 before a tooth are depths.
+  const inOrder = (list) => {
+    const steps = list.slice(1).map((n, i) => Math.sign(n - list[i]));
+    return steps.every((step) => step && step === steps[0]);
+  };
   // Every number is a tooth here, or it just completes a side as its last depths.
   const areTeeth = (at, m) => {
     const { teeth, doubtful } = teethIn(at, m),
       step = openSite()?.step;
-    // Nobody lists teeth back and forth, so 34 34 33 before a tooth are depths.
-    const steps = teeth.slice(1).map((t, i) => Math.sign(t.n - teeth[i].n));
     return (
       teeth.every((t) => toothLike(t.at)) &&
-      (!doubtful || steps.every((step) => step && step === steps[0])) &&
+      (!doubtful || inOrder(teeth.map((t) => t.n))) &&
       !(
         step &&
         doubtful &&
@@ -406,9 +409,10 @@ export function parse(state, raw) {
   // open, an everyday depth is taken as one, even where 34 is a tooth too.
   // Someone may look back at a tooth that was measured, but only between faces or
   // with the first words of a recording.
-  const looksBack = (n) =>
-    (!spans.length || openSite()?.step === 0) &&
+  const measured = (n) =>
     route(s).some((t) => t.tooth === n && faces(t).some((a) => a.pd !== null));
+  const looksBack = (n) =>
+    (!spans.length || openSite()?.step === 0) && measured(n);
   const everyday = (n) => {
     const pd = Math.floor(n / 10);
     return pd >= 2 && (n % 10) - pd <= 3;
@@ -420,10 +424,19 @@ export function parse(state, raw) {
     if (!m) return null;
     const teeth = pairsOf(m[1]),
       end = offset + 2 * teeth.length - 2;
-    // Depths read one after another are not a list. A list has 、 in between.
+    const listed = teeth.every((_, i) => !i || commas.has(offset + 2 * i)),
+      open = !pd && !certain(end) && openSite();
+    // Depths read one after another are not a list. A list has 、 in between, or
+    // it goes from tooth to tooth with no other number in front.
     if (
-      teeth.some((_, i) => i && !commas.has(offset + 2 * i)) ||
-      (!pd && !certain(end) && openSite() && everyday(+teeth.at(-1)))
+      !listed &&
+      (!inOrder(teeth) || digit.test(source[offset - 1] ?? "") || open?.step)
+    )
+      return null;
+    if (
+      open &&
+      everyday(+teeth.at(-1)) &&
+      !(teeth.length > 1 && listed && teeth.every((n) => measured(+n)))
     )
       return null;
     const items = pairsOf(m[1]).map((n, i) => ({
@@ -751,7 +764,7 @@ export function parse(state, raw) {
           c = cursor(s),
           chunk = marked.slice(at, to),
           follows = source.slice(to).match(/^(未)?(出血|溢膿)/);
-        check(c, "本象限已完成，請切換象限或補註");
+        check(c, maybeText(maybeTooth) + "本象限已完成，請切換象限或補註");
         if (c.wait) {
           m = blocked(c, at);
         } else {
@@ -1308,7 +1321,7 @@ export function parse(state, raw) {
           throw Error(
             n + " 號要做什麼？例如「16 外側近心出血」「16 動搖度二」",
           );
-        check(c, "本象限已完成，請切換象限或補註");
+        check(c, maybeText(maybeTooth) + "本象限已完成，請切換象限或補註");
         m = [str.slice(0, 2)];
         if (c.wait) m = blocked(c, at);
         else if (c.t.tooth !== n) {
@@ -1383,7 +1396,7 @@ export function parse(state, raw) {
           "最後的「" + value(str) + "」還沒有成對，請補另一個數字",
         );
         const c = cursor(s);
-        check(c, "本象限已完成，請切換象限或補註");
+        check(c, maybeText(maybeTooth) + "本象限已完成，請切換象限或補註");
         if (c.wait) m = blocked(c, at);
         else {
           // A pause is where a face begins. When the words after it hold whole

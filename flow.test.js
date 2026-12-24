@@ -78,6 +78,19 @@ test("the key never writes a draft with a reminder", () => {
   assert.equal(odd("4/5"), "confirm");
 });
 
+test("a depth that may be a tooth blocks the key and leads the reminder of an extra pair", () => {
+  const outer = "45 45 45 ".repeat(8) + "繞回 " + "45 45 45 ".repeat(3),
+    end = "45 45 " + "45 45 45 ".repeat(4),
+    at = (text) => ({ typed: text, state: init(3), ...read(text, init(3)) });
+  assert.equal(press(at(outer + "三六出血 " + end)), "look");
+  assert.equal(press(at(outer + "五六出血 " + end)), "confirm");
+  // It is no reason for a tone while the numbers still fit.
+  assert.equal(pauseTone(read(outer + "三六出血", init(3)).live, 300), null);
+  assert.match(
+    miscount(read(outer + "三六出血 " + end + "56", init(3)).live).text,
+    /先看 35 內側遠心，那一點可能是 36 號牙/,
+  );
+});
 test("offline digits do not start on a finished quadrant", () => {
   const state = parse(init(1), full).s;
   assert.equal(act("", { state, digitsOnly: true }), "full");

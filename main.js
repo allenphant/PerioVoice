@@ -814,10 +814,11 @@ function heardLast() {
   const { n, j, p } = last,
     t = toothOf(live.s, n),
     values = shownFace(t, j),
-    a = face(t, j)[p];
+    a = face(t, j)[p],
+    maybe = live.maybeTooth.find((a) => a.n === n && a.j === j && a.p === p);
   return (
     '<div class="got' +
-    (odd(values, p) ? " odd" : "") +
+    (odd(values, p) || maybe ? " odd" : "") +
     '"><small>剛收到 ' +
     n +
     " " +
@@ -826,7 +827,9 @@ function heardLast() {
     "</small><b>" +
     pairText(t, a) +
     (a.bop ? '<i class="red">●</i>' : "") +
-    "</b></div>"
+    "</b>" +
+    (maybe ? "<small>也可能是 " + maybe.tooth + " 號牙</small>" : "") +
+    "</div>"
   );
 }
 function load(str) {
@@ -957,6 +960,7 @@ function review() {
       const row = document.createElement("div"),
         swap = document.createElement("button");
       row.className = "row aside";
+      swap.className = "swap";
       swap.textContent = "改成 " + tooth + " 號牙";
       swap.onclick = () => load(text);
       row.append(
@@ -968,13 +972,13 @@ function review() {
           [...String(tooth)].join("/") +
           "，也可能是 " +
           tooth +
-          " 號牙。",
+          " 號牙。沒錯就直接寫入。",
         swap,
       );
       preview.append(row);
     }
   if (!rec && live?.broken.length)
-    line("橘框內報到一半時有聽不懂的話，可能少了一組，請先核對。", "warn");
+    line("橘框旁有聽不懂的話，可能少了一組，請先核對。", "warn");
   if (!rec && live && missed.size)
     line(
       "橘框內有一碼拖得較長，可能是重複的數字少聽到一次。漏碼會讓後面的牙位一起錯開，請先核對。",
@@ -1731,8 +1735,8 @@ function paintStream() {
         ? "可能漏碼，請核對橘框"
         : "辨識有變動，請核對橘框";
     }
-    if (live.maybeTooth.some((a) => a.n === n && a.j === j))
-      b.classList.add("revised");
+    const maybe = live.maybeTooth.find((a) => a.n === n && a.j === j);
+    if (maybe) b.classList.add("revised");
     if (values.some((_, p) => odd(values, p))) {
       b.classList.add("revised");
       doubtful = true;
@@ -1749,7 +1753,8 @@ function paintStream() {
       order
         .map((p) => pairText(t, face(t, j)[p]) + (values[p].bop ? "●" : ""))
         .join("　") +
-      "</span>";
+      "</span>" +
+      (maybe ? "<small>也可能是 " + maybe.tooth + " 號牙</small>" : "");
     b.dataset.tooth = n;
     b.disabled = !!rec;
     b.onclick = () => correct(n, j);

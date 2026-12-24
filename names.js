@@ -7,6 +7,22 @@ export const positions = ["近心", "正中", "遠心"];
 // j is 0 for the outer side and 1 for the inner side, p the reading order there.
 export const sideName = (j) => (j ? "內側" : "外側");
 export const siteName = (j, p) => positions[j ? 2 - p : p];
+// Points at depths that may have been a tooth. When the numbers do not fit, one of
+// them is the likely reason.
+export const maybeText = (list = []) =>
+  list
+    .map(
+      (a) =>
+        "先看 " +
+        a.n +
+        " " +
+        sideName(a.j) +
+        siteName(a.j, a.p) +
+        "，那一點可能是 " +
+        a.tooth +
+        " 號牙。",
+    )
+    .join("");
 const patientRight = (q) => q === 1 || q === 4;
 export const teethAcross = (s) =>
   patientRight(s.q) ? [...s.teeth].reverse() : s.teeth;

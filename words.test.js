@@ -413,3 +413,22 @@ test("a full outer side settles which side bled", () => {
   const full = run(init(1), "343434".repeat(8));
   assert.deepEqual(run(full, "一六近心出血"), run(full, "16外側近心出血"));
 });
+test("filler that belongs to a short word counts as part of it", () => {
+  for (const [raw, word, broken] of [
+    ["三三四四三三好痛四四五五六六", "好痛", ["12-0"]],
+    ["三三四四好痛三三", "好痛", ["11-0"]],
+    ["三三四四痛啊三三", "痛啊", ["11-0"]],
+    // Longer talk between two faces leaves nothing in doubt.
+    ["三三四四三三會很痛嗎四四五五六六", "會很痛嗎", []],
+  ]) {
+    const r = parse(init(1), raw);
+    assert.deepEqual([r.aside, r.broken], [[word], broken], raw);
+  }
+  // Alone, or behind a pause, one syllable may still be a number.
+  for (const raw of ["三三四四痛三三三", "三三四四嗯是三三三"])
+    assert.throws(() => parse(init(1), raw), /聽不懂/, raw);
+});
+test("two syllables between two faces may have been a pair", () => {
+  assert.deepEqual(parse(init(1), "三三四四三三試試四四五五").broken, ["12-0"]);
+  assert.deepEqual(parse(init(1), "三三四四三三 試試 四四五五").broken, []);
+});

@@ -11,7 +11,7 @@ import {
   toothOf,
 } from "./chart.js";
 import { odd } from "./limits.js";
-import { sideName } from "./names.js";
+import { maybeText, sideName } from "./names.js";
 
 export const key = (a) => a.n + "-" + a.j;
 // Faces whose last site arrived in this draft.
@@ -23,15 +23,6 @@ export const askText = ({ at, label }) =>
   "「" +
   label +
   "」";
-// A tooth taken for a depth leaves one pair too many, so point at it first.
-export const maybeText = ({ maybeTooth = [] }) =>
-  maybeTooth.length
-    ? "。" +
-      maybeTooth
-        .map((a) => a.n + " " + sideName(a.j) + "那句可能是 " + a.tooth)
-        .join("、") +
-      " 號牙"
-    : "";
 // Why the numbers do not fit, or null when they do. kind is
 //   ask    something was heard that has to be settled first
 //   unsaid the same, but a command may still be going on
@@ -41,7 +32,8 @@ export const maybeText = ({ maybeTooth = [] }) =>
 export function miscount(live) {
   if (!live) return null;
   if (live.asks?.length) {
-    const text = askText(live.asks[0]);
+    const text = askText(live.asks[0]),
+      maybe = maybeText(live.maybeTooth);
     return {
       // PD alone may stop inside a side, like pairs do.
       kind: live.asks[0].partial
@@ -50,7 +42,7 @@ export function miscount(live) {
           ? "unsaid"
           : "ask",
       id: "ask-" + text,
-      text: text + "待確認" + maybeText(live),
+      text: text + "待確認" + (maybe && "。" + maybe),
     };
   }
   const c = cursor(live.s),
@@ -71,8 +63,8 @@ export function miscount(live) {
       id: "extra-" + live.s.h.length,
       text:
         (c ? sideName(c.j) : "本象限") +
-        "已經滿了，又多收到數字" +
-        maybeText(live),
+        "已經滿了，又多收到數字。" +
+        maybeText(live.maybeTooth),
     };
   if (live.early?.length)
     return {
