@@ -115,6 +115,7 @@
               <option value="local">離線數字 · 實驗</option></select
             ><small id="status">●　待命中</small>
           </div>
+          <div id="broken" role="alert" hidden></div>
           <div id="target"></div>
           <section id="reading" aria-label="照唸練習" hidden>
             <div class="row">
@@ -143,6 +144,7 @@
           ><small class="privacy"
             >中文（台灣） · 語音可能傳至雲端，限模擬資料</small
           >
+          <button id="handsfree"></button>
           <button id="readingOn" hidden>顯示照唸文字</button>
           <div id="replays"></div>
           <div class="manual">
@@ -174,9 +176,10 @@
           <h2><i data-lucide="table-2"></i>牙周紀錄表</h2>
           <small id="qname"></small>
           <div class="sp"></div>
+          <button id="rest">其餘未出血</button>
           <small>點選數值可編輯 · 點選圓點標記出血</small>
           <button id="scales">分級標準</button>
-          <button id="rest">其餘正常</button>
+          <button id="restNormal">分級其餘正常</button>
         </div>
         <div id="grid"></div>
       </article>

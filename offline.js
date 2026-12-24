@@ -1,6 +1,7 @@
 import { GRAMMAR, stretched } from "./digits.js";
 
 let model;
+export const loaded = () => !!model;
 export async function prepare() {
   if (model) return;
   if (!window.Vosk)
@@ -11,19 +12,26 @@ export async function prepare() {
       script.onerror = reject;
       document.head.append(script);
     });
+  let limit;
   model = await Promise.race([
     window.Vosk.createModel(
       new URL("./local/cn022.tar.gz", location.href).href,
       -1,
     ),
-    new Promise((_, reject) => setTimeout(reject, 120000)),
-  ]);
+    new Promise((_, reject) => (limit = setTimeout(reject, 120000))),
+  ]).finally(() => clearTimeout(limit));
 }
 // update(text, suspects): suspects are indexes in text where a repeated digit
 // may have been heard only once.
-export async function listen(update, done, capture) {
+// done(note) runs once, also when the microphone or the recognizer gives up.
+export async function listen(
+  update,
+  done,
+  capture,
+  { silence = 8000, grace = 1500 } = {},
+) {
   const ctx = new AudioContext();
-  let stream, source, node, recognizer, timer;
+  let stream, source, node, recognizer, timer, watchdog;
   let stopped = false,
     ended = false,
     finalText = "",
@@ -38,10 +46,27 @@ export async function listen(update, done, capture) {
     stream?.getTracks().forEach((t) => t.stop());
     ctx.close().catch(() => {});
   }
+  // The recognizer answers every block of sound, silent ones included. No answer
+  // means that the sound or the recognizer has stopped.
+  function alive() {
+    clearTimeout(watchdog);
+    if (!stopped)
+      watchdog = setTimeout(
+        () => finish("離線語音沒有回應，已停止聆聽"),
+        silence,
+      );
+  }
+  // Calls and other apps can take the microphone. Allow a short interruption.
+  function lost(still, message) {
+    setTimeout(() => {
+      if (!stopped && !ended && still()) finish(message);
+    }, grace);
+  }
   function finish(error) {
     if (ended) return;
     ended = true;
     clearTimeout(timer);
+    clearTimeout(watchdog);
     if (ctx.state !== "closed") disconnect();
     recognizer?.remove();
     done(error);
@@ -55,12 +80,21 @@ export async function listen(update, done, capture) {
         echoCancellation: true,
       },
     });
+    for (const track of stream.getTracks()) {
+      track.onended = () => {
+        if (!stopped) finish("麥克風斷線了");
+      };
+      track.onmute = () => lost(() => track.muted, "麥克風被其他程式占用了");
+    }
+    ctx.onstatechange = () =>
+      lost(() => ctx.state !== "running", "裝置暫停了收音");
     capture?.(stream);
     recognizer = new model.KaldiRecognizer(ctx.sampleRate, GRAMMAR);
     recognizer.setWords(true);
     function result(text, words) {
       if (ended) return;
       pending--;
+      alive();
       const value = text.replace(/\s/g, "");
       if (words)
         suspects = suspects.concat(
@@ -137,10 +171,12 @@ export async function listen(update, done, capture) {
     }
     source.connect(node);
     node.connect(ctx.destination);
+    alive();
     return {
       stop() {
         if (stopped) return;
         stopped = true;
+        clearTimeout(watchdog);
         pending++;
         if (node.port) node.port.postMessage("flush");
         else {

@@ -67,6 +67,9 @@ const same = [
     "、",
   ],
 ];
+// The same command at the start of a recording, before any of this has run.
+export const spokenWrap =
+  /^\s*(?:繞回|绕回|繞迴|[換换]到?(?:內|内|顎|腭|舌)[側侧]|換側|換邊|換面)/;
 export const canonical = (raw) =>
   same.reduce((text, [from, to]) => text.replace(from, to), raw.toLowerCase());
 

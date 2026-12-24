@@ -320,3 +320,15 @@ test("teeth named together before a site are teeth, and unclear ones are asked",
   for (const raw of ["34 34 56 一七外側近心出血", "34 34 1/6 一七外側近心出血"])
     assert.deepEqual(parse(init(1), raw).warn, []);
 });
+
+test("其餘未出血 fills measured sites only and later bleeding replaces it", () => {
+  const { s } = parse(init(1), "34 34 56出血 其餘未出血 23");
+  assert.deepEqual(
+    face(s.teeth[0], 0).map((a) => a.bop),
+    [false, false, true],
+  );
+  assert.equal(face(s.teeth[1], 0)[0].bop, null);
+  const late = parse(s, "11外側近心出血").s;
+  assert.equal(face(late.teeth[0], 0)[0].bop, true);
+  assert.throws(() => parse(init(1), "其餘未出血"), /沒有已量測/);
+});

@@ -93,6 +93,7 @@ const grammar = {
   grade: re("((?:" + T + ")+)([MF])([0-9dx①-⑩])"),
   furcationSide: re("(?:" + T + ")*(?:外側|內側|近心|正中|遠心)F"),
   rest: re("其餘([MF])0"),
+  restDry: re("其餘未出血"),
   wrap: re("繞回"),
   // "不對" with new numbers right behind it reads the last side again.
   back: re("(?:R|不對(?=[0-9①-⑩]))"),
@@ -335,6 +336,14 @@ export function parse(state, raw) {
           no = m[4] ?? "";
         for (const n of named(at, m, m[2] + m[3] + no + "出血"))
           bleed(n, j, m[3], no);
+      } else if ((m = str.match(grammar.restDry))) {
+        // Only sites that were measured. The rest stay unrecorded.
+        const rest = route(s)
+          .flatMap((t) => [...face(t, 0), ...face(t, 1)])
+          .filter((a) => a.pd != null && a.bop == null);
+        check(rest.length, "沒有已量測而未記出血的位點");
+        for (const a of rest) a.bop = false;
+        log.push("其餘 " + rest.length + " 點未出血");
       } else if (
         (m = str.match(grammar.sideless)) &&
         toothLike(at) &&
