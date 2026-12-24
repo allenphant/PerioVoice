@@ -1,3 +1,5 @@
+import { GRAMMAR, stretched } from "./digits.js";
+
 let model;
 export async function prepare() {
   if (model) return;
@@ -17,12 +19,15 @@ export async function prepare() {
     new Promise((_, reject) => setTimeout(reject, 120000)),
   ]);
 }
+// update(text, suspects): suspects are indexes in text where a repeated digit
+// may have been heard only once.
 export async function listen(update, done, capture) {
   const ctx = new AudioContext();
   let stream, source, node, recognizer, timer;
   let stopped = false,
     ended = false,
     finalText = "",
+    suspects = [],
     pending = 0;
   function disconnect() {
     if (node) {
@@ -51,20 +56,24 @@ export async function listen(update, done, capture) {
       },
     });
     capture?.(stream);
-    recognizer = new model.KaldiRecognizer(
-      ctx.sampleRate,
-      JSON.stringify(Array.from("零一二三四五六七八九")),
-    );
-    function result(text, final) {
+    recognizer = new model.KaldiRecognizer(ctx.sampleRate, GRAMMAR);
+    recognizer.setWords(true);
+    function result(text, words) {
       if (ended) return;
       pending--;
       const value = text.replace(/\s/g, "");
-      update(finalText + value);
-      if (final) finalText += value;
+      if (words)
+        suspects = suspects.concat(
+          stretched(words).map((i) => finalText.length + i),
+        );
+      update(finalText + value, suspects);
+      if (words) finalText += value;
       if (stopped && pending === 0) finish();
     }
-    recognizer.on("partialresult", (m) => result(m.result.partial, false));
-    recognizer.on("result", (m) => result(m.result.text, true));
+    recognizer.on("partialresult", (m) => result(m.result.partial));
+    recognizer.on("result", (m) =>
+      result(m.result.text, m.result.result || []),
+    );
     recognizer.on("error", () => finish("辨識錯誤，請核對草稿"));
     source = ctx.createMediaStreamSource(stream);
     // Keep capture independent of Three.js redraws and flush the last partial block.
@@ -157,19 +166,18 @@ export async function recognizeClip(url) {
     await res.arrayBuffer(),
   );
   const samples = buffer.getChannelData(0);
-  const r = new model.KaldiRecognizer(
-    16000,
-    JSON.stringify(Array.from("零一二三四五六七八九")),
-  );
+  const r = new model.KaldiRecognizer(16000, GRAMMAR);
+  r.setWords(true);
   try {
     return await new Promise((resolve, reject) => {
       let raw = "",
+        suspects = [],
         i = 0;
       const timer = setTimeout(() => reject(Error("辨識逾時")), 90000);
       function next() {
         if (i > samples.length) {
           clearTimeout(timer);
-          resolve(raw.replace(/\s/g, ""));
+          resolve({ text: raw, suspects });
           return;
         }
         if (i === samples.length) {
@@ -183,7 +191,10 @@ export async function recognizeClip(url) {
       }
       r.on("partialresult", next);
       r.on("result", (m) => {
-        raw += m.result.text;
+        suspects.push(
+          ...stretched(m.result.result || []).map((i) => raw.length + i),
+        );
+        raw += m.result.text.replace(/\s/g, "");
         next();
       });
       r.on("error", () => {

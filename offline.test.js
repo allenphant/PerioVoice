@@ -1,0 +1,107 @@
+import test, { after, before } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { DIGITS, GRAMMAR, stretched } from "./digits.js";
+import { compare, loadModel, readWav, recognize } from "./bench/vosk-node.mjs";
+
+const clips = JSON.parse(fs.readFileSync("bench/neural/result.json"));
+let model;
+before(async () => (model = await loadModel()), { timeout: 60000 });
+after(() => model.close());
+
+test("grammar favours no digit and no pair", () => {
+  const pairs = {},
+    ends = {};
+  for (const phrase of JSON.parse(GRAMMAR)) {
+    const words = phrase.split(" ");
+    for (const k of ["^" + words[0], words.at(-1) + "$"])
+      ends[k] = (ends[k] || 0) + 1;
+    for (let i = 1; i < words.length; i++) {
+      const k = words[i - 1] + words[i];
+      pairs[k] = (pairs[k] || 0) + 1;
+    }
+  }
+  assert.equal(Object.keys(pairs).length, 100);
+  assert.equal(new Set(Object.values(pairs)).size, 1);
+  assert.equal(Object.keys(ends).length, 2 * DIGITS.length);
+  assert.equal(new Set(Object.values(ends)).size, 1);
+});
+
+// Before the change both paths heard 92 of the 96 digits.
+for (const [name, options] of [
+  ["clip replay", {}],
+  ["microphone settings", { rate: 48000, chunk: 4096 }],
+])
+  test("long clip keeps repeated 五 through " + name, async () => {
+    const { expected } = clips[2];
+    let samples = readWav("bench/neural/quadrant.wav");
+    if (options.rate) {
+      const low = samples;
+      samples = new Float32Array(low.length * 3).map((_, i) => {
+        const j = Math.floor(i / 3),
+          a = low[j];
+        return a + (((low[j + 1] ?? a) - a) * (i % 3)) / 3;
+      });
+    }
+    const segments = await recognize(model, samples, GRAMMAR, options);
+    const actual = segments
+      .flat()
+      .map((w) => w.word)
+      .join("");
+    const result = compare(expected, actual);
+    assert.ok(result.dropped <= 1, actual);
+    assert.equal(result.extra + result.wrong, 0, actual);
+    // A digit that is still lost must be pointed out, not filled in.
+    let offset = 0;
+    const suspects = segments.flatMap((words) => {
+      const found = stretched(words).map((i) => offset + i);
+      offset += words.length;
+      return found;
+    });
+    for (const { heard } of result.drops)
+      assert.ok(suspects.some((i) => i === heard || i === heard - 1));
+  });
+
+for (const clip of clips.slice(0, 2))
+  test("no regression on " + clip.file, async () => {
+    const segments = await recognize(
+      model,
+      readWav("bench/neural/" + clip.file),
+      GRAMMAR,
+    );
+    assert.equal(
+      segments
+        .flat()
+        .map((w) => w.word)
+        .join(""),
+      clip.expected,
+    );
+  });
+
+test("silence and noise produce no digits", async () => {
+  let seed = 1;
+  const noise = () => (seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5;
+  for (const level of [0, 0.02, 0.2]) {
+    const samples = new Float32Array(16000 * 4).map(() => noise() * level);
+    const segments = await recognize(model, samples, GRAMMAR);
+    assert.deepEqual(segments.flat(), [], "level " + level);
+  }
+});
+
+test("only a long vowel-only digit is flagged", () => {
+  const words = (list) =>
+    list.map(([word, length], i) => ({ word, start: i, end: i + length }));
+  const line = [
+    ["三", 0.2],
+    ["四", 0.2],
+    ["五", 0.33],
+    ["二", 0.2],
+    ["三", 0.2],
+  ];
+  assert.deepEqual(stretched(words(line)), [2]);
+  line[2] = ["五", 0.21];
+  assert.deepEqual(stretched(words(line)), []);
+  line[2] = ["四", 0.5];
+  assert.deepEqual(stretched(words(line)), []);
+  assert.deepEqual(stretched(words([["五", 0.9]])), []);
+});
