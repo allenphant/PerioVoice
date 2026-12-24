@@ -116,6 +116,14 @@
             ><small id="status">●　待命中</small>
           </div>
           <div id="target"></div>
+          <section id="reading" aria-label="照唸練習" hidden>
+            <div class="row">
+              <small>照著唸 · 練習文字，不是病人資料</small>
+              <div class="sp"></div>
+              <button id="readingOff">不顯示</button>
+            </div>
+            <p id="readingText"></p>
+          </section>
           <div id="stream" hidden>
             <div class="row">
               <small id="streamLabel">即時草稿</small>
@@ -135,6 +143,7 @@
           ><small class="privacy"
             >中文（台灣） · 語音可能傳至雲端，限模擬資料</small
           >
+          <button id="readingOn" hidden>顯示照唸文字</button>
           <div id="replays"></div>
           <div class="manual">
             <input

@@ -145,6 +145,7 @@ function clear() {
   input.value = "";
   draft = null;
   preview.replaceChildren();
+  showReading(false);
   render();
 }
 function change(fn) {
@@ -596,6 +597,7 @@ function review() {
   draft = null;
   live = null;
   if (!input.value.trim()) {
+    if (!rec) showReading(false);
     render();
     return;
   }
@@ -770,6 +772,36 @@ mode.onchange = () => {
   } catch {}
   voiceHint();
 };
+// Text to read aloud when trying the microphone. It appears on a microphone
+// press and stays beside the draft for comparison. Turning it off is remembered,
+// so real charting keeps an uncluttered screen.
+let practice = true,
+  reading = false;
+try {
+  practice = localStorage.getItem("perio.practice") !== "off";
+} catch {}
+for (const text of ["三四五五二二", "五五三四一一"])
+  $("readingText").append(
+    Object.assign(document.createElement("span"), { textContent: text }),
+  );
+function showReading(active) {
+  const top = $("mic").getBoundingClientRect().top;
+  reading = active;
+  $("reading").hidden = !practice || !reading;
+  $("readingOn").hidden = practice;
+  // The panel sits above the microphone. Keep the button under the finger.
+  scrollBy(0, $("mic").getBoundingClientRect().top - top);
+}
+function setPractice(on) {
+  practice = on;
+  try {
+    localStorage.setItem("perio.practice", on ? "on" : "off");
+  } catch {}
+  showReading(on || reading);
+}
+$("readingOff").onclick = () => setPractice(false);
+$("readingOn").onclick = () => setPractice(true);
+showReading(false);
 // Turn positions in the spoken digits into the tooth faces they were read as.
 function markMissed(spoken, suspects) {
   if (!live) return;
@@ -784,6 +816,7 @@ function markMissed(spoken, suspects) {
   if (missed.size !== before) paintStream();
 }
 async function localMic() {
+  showReading(true);
   const button = $("mic");
   button.disabled = mode.disabled = true;
   if (!ready) {
@@ -793,6 +826,7 @@ async function localMic() {
       ready = true;
       $("speak").textContent = "離線模型就緒，再點一次開始報數";
     } catch {
+      showReading(false);
       $("speak").textContent = "模型載入失敗，請確認網路與裝置空間";
     } finally {
       mode.disabled = button.disabled = false;
@@ -853,6 +887,7 @@ $("mic").onclick = () => {
     $("speak").textContent = "瀏覽器不支援語音，請使用文字或範例";
     return;
   }
+  showReading(true);
   const r = (rec = new SR()),
     base = input.value;
   mode.disabled = true;

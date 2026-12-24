@@ -2,7 +2,7 @@ import fs from "node:fs";
 let html = fs.readFileSync("dist/index.html", "utf8");
 html = html
   .replace(
-    /<script [^>]*src="\/(.*?)"><\/script>/,
+    /<script [^>]*src="\.\/(.*?)"><\/script>/,
     (_, path) =>
       '<script type="module">' +
       fs
@@ -11,16 +11,16 @@ html = html
       "</script>",
   )
   .replace(
-    /<link rel="stylesheet" [^>]*href="\/(.*?)">/,
+    /<link rel="stylesheet" [^>]*href="\.\/(.*?)">/,
     (_, path) =>
       "<style>" + fs.readFileSync("dist/" + path, "utf8") + "</style>",
   );
 fs.writeFileSync("../PerioVoice.html", html);
 const aliases = ["radio", "dots", "pano", "sample", "patient"].map(
-  (k) => "/" + k + ".html",
+  (k) => k + ".html",
 );
-for (const url of aliases) fs.copyFileSync("dist/index.html", "dist" + url);
-const files = fs.readdirSync("dist/assets").map((f) => "/assets/" + f);
+for (const url of aliases) fs.copyFileSync("dist/index.html", "dist/" + url);
+const files = fs.readdirSync("dist/assets").map((f) => "assets/" + f);
 fs.writeFileSync(
   "dist/sw.js",
   fs
@@ -28,7 +28,7 @@ fs.writeFileSync(
     .replace("CACHE_ID", files.join("-"))
     .replace(
       "ASSETS",
-      JSON.stringify(["/", "/index.html", ...aliases, ...files]),
+      JSON.stringify(["", "index.html", ...aliases, ...files]),
     ),
 );
 

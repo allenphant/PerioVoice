@@ -10,9 +10,17 @@ Node 22.12+。執行 npm ci，再用 npm run dev 於 localhost 試用。npm test
 - https://bola.ai/solutions/voice-perio/
 - https://developer.mozilla.org/en-US/docs/Web/API/SpeechRecognition
 
+## GitHub Pages
+
+npm run pages 會重新打包並更新 docs 資料夾。在 GitHub 的 Settings → Pages 選「Deploy from a branch」，指定含 docs 的分支與 /docs，網站就會放在 https://帳號.github.io/PerioVoice/ 。docs 是產物，請勿手改。改了程式後要重跑 npm run pages 並提交 docs，網站才會更新。網址是公開的，限用模擬資料。
+
+## 照唸練習
+
+按下麥克風後，畫面會顯示「三四五五二二、五五三四一一」供試報數，共 12 碼。停止後文字會留著，方便和草稿核對，確認寫入或取消後消失。這是練習文字，不是病人資料。按「不顯示」會關閉並記在這台裝置，麥克風下方的「顯示照唸文字」可再打開。
+
 ## 手機與透視版
 
-使用 npm run build，dist 由 HTTPS 網站根目錄提供，或在同一台電腦執行 python -m http.server 3000 --directory dist 以 localhost 試用。Web Speech 依瀏覽器服務而定。選「離線數字」後再按麥克風才會載入 Vosk WASM 與模型。離線模式只提供單碼數字辨識，指令和十以上數值需手填，分外內側錄音。頁面與模型快取依賴瀏覽器儲存空間，可被清除。僅保存引擎選擇與程式資源，重新整理會清除紀錄。單檔 HTML 不包含 Vosk。手機瀏覽器需允許麥克風、WebAssembly 與網站儲存空間。
+使用 npm run build，dist 可由 HTTPS 網站的根目錄或子路徑提供，或在同一台電腦執行 python -m http.server 3000 --directory dist 以 localhost 試用。Web Speech 依瀏覽器服務而定。選「離線數字」後再按麥克風才會載入 Vosk WASM 與模型。離線模式只提供單碼數字辨識，指令和十以上數值需手填，分外內側錄音。頁面與模型快取依賴瀏覽器儲存空間，可被清除。僅保存引擎選擇與程式資源，重新整理會清除紀錄。單檔 HTML 不包含 Vosk。手機瀏覽器需允許麥克風、WebAssembly 與網站儲存空間。
 
 透視模式的色帶對應目前選用的 PD 或 AL，單位為毫米，並非診斷分級。紅圈代表 BOP 陽性，灰色框與叉號代表缺牙，M 和 FI 為非零的分級。資料為已確認紀錄。點選牙位可查看詳細資料。
 
@@ -41,7 +49,7 @@ https://alphacephei.com/vosk/models
 
 ## 牙根透視、點雲與全口展開
 
-使用 npm run build 後將 dist 內容放在網站根目錄，以 HTTPS 或 localhost 提供。預設顯示全口展開，/radio.html 顯示牙根透視，/dots.html 為 3D 點雲，/pano.html 為全口展開。切換時使用畫面上的按鈕可保留草稿，開新頁面或重新整理會清除未確認的草稿和錄音。同一視圖按第二次可回正。WebGL 2 無法啟用時改顯示二維牙位圖。網頁在連線時優先向網站讀取新版 HTML，安裝快取後支援離線重開。首次離線模型載入仍需要網路。單檔 HTML 不包含離線模型。
+使用 npm run build 後將 dist 內容放在網站根目錄或子路徑，以 HTTPS 或 localhost 提供。預設顯示全口展開，/radio.html 顯示牙根透視，/dots.html 為 3D 點雲，/pano.html 為全口展開。切換時使用畫面上的按鈕可保留草稿，開新頁面或重新整理會清除未確認的草稿和錄音。同一視圖按第二次可回正。WebGL 2 無法啟用時改顯示二維牙位圖。網頁在連線時優先向網站讀取新版 HTML，安裝快取後支援離線重開。首次離線模型載入仍需要網路。單檔 HTML 不包含離線模型。
 
 點雲以水平切面與牙冠、牙根三角網格的交點作圖。全口圖為二維示意，依 FDI 牙序排列。放大區跟隨最近報數的牙位，下一個輸入目標顯示於語音區。內側報數依然遠心到近心，放大區統一以近心、正中、遠心欄位排列，便於上下比較。切換 PD 與 AL 會更新標記的著色依據。
 
