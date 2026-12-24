@@ -2167,11 +2167,6 @@ dialog input {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-@media (min-width: 931px) {
-  #setAside {
-    display: none;
-  }
-}
 .chart .bar small#restDone {
   display: block;
 }

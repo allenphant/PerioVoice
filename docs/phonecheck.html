@@ -75,5 +75,7 @@ const tests={
   key();await nap(300);for(let i=0;i<3;i++){SR.last.onend();await nap(350)}show("連續三次沒聲音");type("");key();await nap(200);SR.last.onerror({error:"network"});SR.last.onend();await nap(300);show("斷網");log("tones "+tones+" starts "+SR.n)},
  async ask(){await open("web");w.SpeechRecognition=w.webkitSpeechRecognition=SR;fakeMic();key();await nap(300);SR.last.say("三四 三四 一六出血");await nap(400);show("聽到");key();await nap(600);show("停止");const a=w.document.querySelector(".ask");log("提問 "+vis(a)+" 深度鈕 "+vis(a?.querySelector("button"))+" 記為 "+vis(btn(".ask","記為"))+" 選項 "+[...a.querySelectorAll("button")].map(e=>e.textContent).join("/"));await nap(800);key();await nap(300);show("再按鍵（不可寫入）")}
 }
-document.getElementById("go").onclick=async()=>{for(const t of T){log("== "+t);tones=liveTones=0;try{await tests[t]();log("ok "+t)}catch(e){log("FAIL "+e.message+" @ "+(w?$("speak").textContent:""))}}f.remove();if(T[0]==="gallery")L.textContent="DONE";else log("DONE")}
+const go=document.getElementById("go").onclick=async()=>{for(const t of T){log("== "+t);tones=liveTones=0;try{await tests[t]();log("ok "+t)}catch(e){log("FAIL "+e.message+" @ "+(w?$("speak").textContent:""))}}f.remove();if(T[0]==="gallery")L.textContent="DONE";else log("DONE")}
+// &auto=1 starts by itself. Only for checks that need no real sound: chart, gallery, ask.
+if(P.get("auto"))setTimeout(go,500)
 </script></html>
