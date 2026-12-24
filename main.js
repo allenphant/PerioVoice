@@ -1568,6 +1568,11 @@ async function begin() {
       say(listeningText());
     }
     $("hold").textContent = on ? "繼續" : "暫停";
+    $("status").textContent = !on
+      ? "● 聆聽中"
+      : closed
+        ? "● 麥克風已關"
+        : "● 暫停中";
     paintStream();
   }
   function showOffer() {
@@ -1668,6 +1673,7 @@ async function begin() {
     answer = null;
     await session.hold();
     if (over) return;
+    $("status").textContent = "● 麥克風先停";
     restCapture(true);
     const heard = keepText();
     // 暫停 came in while the last words were settled.

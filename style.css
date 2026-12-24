@@ -2189,11 +2189,29 @@ dialog .keep select {
   }
 }
 
+/* A tick box is as large as a tick box, and its whole line can be pressed. */
+dialog label:has(> [type="checkbox"]) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+}
+dialog [type="checkbox"] {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  min-height: 0;
+  margin: 0;
+}
+
 /* ---- Three screens: 報數, 核對, 說明 ---- */
 body[data-mode="read"] [data-for]:not([data-for="read"]),
 body[data-mode="check"] [data-for]:not([data-for="check"]),
 body[data-mode="show"] [data-for]:not([data-for="show"]) {
   display: none !important;
+}
+main {
+  padding-top: 12px;
 }
 #modes {
   display: grid;
