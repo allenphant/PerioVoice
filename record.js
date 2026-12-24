@@ -197,7 +197,7 @@ export function audit(all) {
    )}</div><p class="auditNote">${pending ? "還有 " + pending + " 個位點未量測，匯出時以 null 保留。" : "已無待測位點。"} 未記 BOP 不算陰性。${kinds
    .map((kind) => {
      const n = all.flatMap((s) => ungraded(s, kind)).length;
-     return n ? labels[kind] + "還有 " + n + " 顆未記，匯出為 null。" : "";
+     return n ? labels[kind] + "還有 " + n + " 顆未記，不算正常。" : "";
    })
    .join("")}</p>`;
 }

@@ -524,7 +524,7 @@ dialog p {
   .bar {
     padding: 0 12px;
   }
-  .chart .bar small:last-child,
+  .chart .bar small:not(#qname),
   .legend small,
   .demo {
     display: none;
