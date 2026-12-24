@@ -1,0 +1,134 @@
+{
+  "neural clip after": {
+    "clips": 3,
+    "digits": 144,
+    "dropped": 1,
+    "extra": 0,
+    "wrong": 0,
+    "perfectClips": 2,
+    "flags": 4,
+    "flagsAtDrop": 1,
+    "dropsFlagged": 1
+  },
+  "neural clip before": {
+    "clips": 3,
+    "digits": 144,
+    "dropped": 4,
+    "extra": 0,
+    "wrong": 0,
+    "perfectClips": 2,
+    "flags": 6,
+    "flagsAtDrop": 3,
+    "dropsFlagged": 3
+  },
+  "neural mic after": {
+    "clips": 3,
+    "digits": 144,
+    "dropped": 1,
+    "extra": 0,
+    "wrong": 0,
+    "perfectClips": 2,
+    "flags": 4,
+    "flagsAtDrop": 1,
+    "dropsFlagged": 1
+  },
+  "neural mic before": {
+    "clips": 3,
+    "digits": 144,
+    "dropped": 4,
+    "extra": 0,
+    "wrong": 0,
+    "perfectClips": 2,
+    "flags": 6,
+    "flagsAtDrop": 3,
+    "dropsFlagged": 3
+  },
+  "piper clip after": {
+    "clips": 30,
+    "digits": 1440,
+    "dropped": 21,
+    "extra": 2,
+    "wrong": 0,
+    "perfectClips": 20,
+    "flags": 35,
+    "flagsAtDrop": 17,
+    "dropsFlagged": 17
+  },
+  "piper clip before": {
+    "clips": 30,
+    "digits": 1440,
+    "dropped": 39,
+    "extra": 0,
+    "wrong": 2,
+    "perfectClips": 19,
+    "flags": 53,
+    "flagsAtDrop": 32,
+    "dropsFlagged": 32
+  },
+  "piper mic after": {
+    "clips": 30,
+    "digits": 1440,
+    "dropped": 21,
+    "extra": 2,
+    "wrong": 0,
+    "perfectClips": 20,
+    "flags": 38,
+    "flagsAtDrop": 17,
+    "dropsFlagged": 17
+  },
+  "piper mic before": {
+    "clips": 30,
+    "digits": 1440,
+    "dropped": 39,
+    "extra": 0,
+    "wrong": 2,
+    "perfectClips": 19,
+    "flags": 52,
+    "flagsAtDrop": 31,
+    "dropsFlagged": 31
+  },
+  "voice clip after": {
+    "clips": 60,
+    "digits": 2160,
+    "dropped": 115,
+    "extra": 5,
+    "wrong": 35,
+    "perfectClips": 14,
+    "flags": 47,
+    "flagsAtDrop": 32,
+    "dropsFlagged": 38
+  },
+  "voice clip before": {
+    "clips": 60,
+    "digits": 2160,
+    "dropped": 196,
+    "extra": 0,
+    "wrong": 33,
+    "perfectClips": 12,
+    "flags": 60,
+    "flagsAtDrop": 45,
+    "dropsFlagged": 55
+  },
+  "voice mic after": {
+    "clips": 60,
+    "digits": 2160,
+    "dropped": 120,
+    "extra": 3,
+    "wrong": 32,
+    "perfectClips": 17,
+    "flags": 45,
+    "flagsAtDrop": 32,
+    "dropsFlagged": 38
+  },
+  "voice mic before": {
+    "clips": 60,
+    "digits": 2160,
+    "dropped": 193,
+    "extra": 0,
+    "wrong": 29,
+    "perfectClips": 12,
+    "flags": 57,
+    "flagsAtDrop": 44,
+    "dropsFlagged": 54
+  }
+}

@@ -140,6 +140,7 @@ function clear() {
   resetAudio();
   live = null;
   flagged.clear();
+  missed.clear();
   lastValues.clear();
   input.value = "";
   draft = null;
@@ -646,6 +647,11 @@ function review() {
   render();
   if (!rec && draft && flagged.size)
     line("語音曾修訂已完成的牙面，請先核對橘框。", "warn");
+  if (!rec && live && missed.size)
+    line(
+      "橘框內有一碼拖得較長，可能是重複的數字少聽到一次。漏碼會讓後面的牙位一起錯開，請先核對。",
+      "warn",
+    );
   let row = document.createElement("div");
   row.className = "row";
   preview.append(row);
@@ -764,6 +770,19 @@ mode.onchange = () => {
   } catch {}
   voiceHint();
 };
+// Turn positions in the spoken digits into the tooth faces they were read as.
+function markMissed(spoken, suspects) {
+  if (!live) return;
+  const before = missed.size,
+    start = live.source.length - spoken.length;
+  for (const i of suspects) {
+    const a = live.spans.find(
+      ({ offset }) => start + i >= offset && start + i < offset + 2,
+    );
+    if (a) missed.add(a.n + "-" + a.j);
+  }
+  if (missed.size !== before) paintStream();
+}
 async function localMic() {
   const button = $("mic");
   button.disabled = mode.disabled = true;
@@ -796,7 +815,14 @@ async function localMic() {
   }
   try {
     $("speak").textContent = "正在啟動麥克風…";
-    const session = await listen((t) => load(base + " " + t), done, capture);
+    const session = await listen(
+      (t, suspects) => {
+        load(base + " " + t);
+        markMissed(t, suspects);
+      },
+      done,
+      capture,
+    );
     if (!rec) {
       session.stop();
       return;
@@ -952,9 +978,11 @@ function paintStream() {
         flagged.add(key);
       lastValues.set(key, signature);
     }
-    if (flagged.has(key)) {
+    if (flagged.has(key) || missed.has(key)) {
       b.className = "revised";
-      $("suspect").textContent = "辨識有變動，請核對橘框";
+      $("suspect").textContent = missed.has(key)
+        ? "可能漏碼，請核對橘框"
+        : "辨識有變動，請核對橘框";
     }
     b.innerHTML =
       "<b>" +
@@ -977,6 +1005,7 @@ function paintStream() {
 }
 let heard = new Set(),
   flagged = new Set(),
+  missed = new Set(),
   lastValues = new Map();
 function correct(n, j) {
   const entries = live.spans.filter((a) => a.n === n && a.j === j);
@@ -1028,6 +1057,7 @@ function correct(n, j) {
     try {
       const next = replaceFace(live, n, j, $("fix").value, +$("consume").value);
       flagged.delete(n + "-" + j);
+      missed.delete(n + "-" + j);
       lastValues.delete(n + "-" + j);
       modal.close();
       load(next);
@@ -1061,8 +1091,12 @@ function correct(n, j) {
     $("redo").textContent = "停止";
     $("replace").disabled = true;
     $("fix").disabled = true;
-    const update = (t) => {
-      if (!ended) $("fix").value = t;
+    const update = (t, suspects = []) => {
+      if (ended) return;
+      $("fix").value = t;
+      $("issue").textContent = suspects.length
+        ? "有一碼拖得較長，可能是重複的數字少聽到一次，請核對。"
+        : "";
     };
     try {
       if (mode.value === "local") {

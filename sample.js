@@ -77,6 +77,7 @@ export function lab() {
  <button class="solid" id="testClip">用本機 Vosk 辨識</button>
  <small>首次載入模型約 50 MB，不需麥克風。</small>
  <strong id="score" role="status"></strong>
+ <small id="maybe"></small>
  <details open><summary>逐碼核對</summary><div id="truth"></div><div id="heardClip"></div></details>
  </article>`,
   );
@@ -88,6 +89,7 @@ export function lab() {
     $("truth").textContent = "原文　" + c.expected;
     $("heardClip").textContent = "";
     $("score").textContent = "";
+    $("maybe").textContent = "";
   };
   select.onchange();
   run.onclick = async () => {
@@ -95,11 +97,18 @@ export function lab() {
     run.disabled = select.disabled = true;
     $("score").textContent = "載入模型並辨識中…";
     $("heardClip").textContent = "";
+    $("maybe").textContent = "";
     try {
-      const text = await recognizeClip(c.url);
+      const { text, suspects } = await recognizeClip(c.url);
       $("heardClip").textContent = "辨識　" + (text || "無輸出");
       $("score").textContent =
         "辨識 " + text.length + " 碼 · 編輯距離 " + edits(c.expected, text);
+      if (suspects.length)
+        $("maybe").textContent =
+          "疑似漏碼，請核對：" +
+          suspects
+            .map((i) => "第 " + (i + 1) + " 碼「" + text[i] + "」")
+            .join("、");
     } catch {
       $("score").textContent = "無法完成辨識，請確認網路與可用記憶體後重試。";
     } finally {
