@@ -2225,3 +2225,9 @@ dialog .way input {
 dialog .way small {
   display: block;
 }
+/* The list of ways is longer than a phone screen. Keep its button in view. */
+#useWay {
+  position: sticky;
+  bottom: 0;
+  box-shadow: 0 0 0 10px white;
+}
