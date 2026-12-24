@@ -1474,7 +1474,7 @@ function paintStream() {
     keys = [...new Set(spans.map((a) => a.n + "-" + a.j))];
   $("stream").hidden = !live;
   $("faces").replaceChildren();
-  // A phone hides the draft while it listens, and with it the list of these.
+  // While listening, the draft with the whole list is hidden or off screen.
   const aside = rec && live?.aside.at(-1);
   $("setAside").hidden = !aside;
   $("setAside").textContent = aside ? "沒有記錄：「" + aside + "」" : "";
