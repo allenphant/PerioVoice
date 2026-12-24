@@ -2310,6 +2310,8 @@ body[data-mode="read"]:not(:has(.right[hidden])) footer {
 }
 #target div b {
   font-size: 17px;
+  /* 近心 stays in one piece. */
+  word-break: keep-all;
 }
 #target .got {
   order: 1;
@@ -2455,7 +2457,7 @@ body:has(#voice.live) :is(#preview, #more, #info, #replays, #base .privacy) {
   /* A draft that waits for an answer needs the room, and the quadrant can not
      change meanwhile. */
   body[data-mode="read"]:has(#preview:not(:empty))
-    :is(header, #quadrants, .privacy) {
+    :is(header, #quadrants, .privacy, #target > button) {
     display: none;
   }
   body[data-mode="read"]:has(#voice.live)

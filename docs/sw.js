@@ -1,6 +1,6 @@
 // Paths are relative to this file, so the site also works under a subpath.
-const name="perio-assets/index-CHd5f3pZ.css-assets/index-D1yUBF70.js",base=new URL("./",self.location.href).pathname,
- assets=["","index.html","radio.html","dots.html","pano.html","sample.html","patient.html","assets/index-CHd5f3pZ.css","assets/index-D1yUBF70.js"].map(path=>base+path),
+const name="perio-assets/index-BCptIuM-.js-assets/index-DTb5fIWH.css",base=new URL("./",self.location.href).pathname,
+ assets=["","index.html","radio.html","dots.html","pano.html","sample.html","patient.html","assets/index-BCptIuM-.js","assets/index-DTb5fIWH.css"].map(path=>base+path),
  packs=["local/vosk.js","local/cn022.tar.gz"].map(path=>base+path)
 self.addEventListener('install',event=>event.waitUntil((async()=>{
  const cache=await caches.open(name)
