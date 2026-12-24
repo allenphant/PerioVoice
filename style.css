@@ -9,9 +9,9 @@ body {
     14px/1.5 system-ui,
     "Microsoft JhengHei",
     sans-serif;
-  --teal: #00877f;
+  --teal: #007a73;
   --line: #dee7ec;
-  --muted: #657c8f;
+  --muted: #4f6577;
 }
 header {
   background: white;
@@ -57,11 +57,11 @@ nav {
   font-weight: 600;
   padding: 3px 8px;
   border-radius: 6px;
-  font-size: 12px;
+  font-size: 13px;
 }
 .demo {
   letter-spacing: 1px;
-  font-size: 10px;
+  font-size: 13px;
 }
 .sp {
   flex: 1;
@@ -184,7 +184,7 @@ dialog {
   border: 0;
   padding: 6px 13px;
   background: transparent;
-  color: #607589;
+  color: #4f6577;
 }
 #quadrants .chosen {
   background: white;
@@ -253,7 +253,7 @@ canvas {
 }
 .legend {
   padding: 15px 22px;
-  font-size: 12px;
+  font-size: 13px;
   color: #587082;
   gap: 18px;
   border-top: 1px solid var(--line);
@@ -284,15 +284,15 @@ canvas {
   color: #096e68;
 }
 #target strong {
-  font-size: 32px;
-  line-height: 1.15;
+  font-size: 56px;
+  line-height: 1;
 }
 #target small {
-  color: #488781;
-  font-size: 12px;
+  color: #2f6963;
+  font-size: 13px;
 }
 #target button {
-  font-size: 12px;
+  font-size: 13px;
   padding: 6px 10px;
   border-color: #c6e6e3;
 }
@@ -340,7 +340,7 @@ canvas {
   text-align: center;
 }
 .privacy {
-  font-size: 12px;
+  font-size: 13px;
   margin: 5px 0 20px;
 }
 .manual {
@@ -368,7 +368,7 @@ input {
   gap: 6px;
 }
 #quick button {
-  font-size: 12px;
+  font-size: 13px;
   padding: 5px 9px;
   background: #f6f9fb;
   color: #547085;
@@ -452,7 +452,7 @@ tr:first-child th {
 }
 td {
   padding: 0;
-  color: #71889a;
+  color: #4f6577;
 }
 .current {
   background: #e4f7f4;
@@ -469,7 +469,7 @@ td button {
   background: #eefbf9;
 }
 .red {
-  color: #d54b59;
+  color: #c23345;
 }
 .filled {
   color: #16364a;
@@ -524,7 +524,7 @@ dialog p {
   .bar {
     padding: 0 12px;
   }
-  .chart .bar small:last-child,
+  .chart .bar small:not(#qname),
   .legend small,
   .demo {
     display: none;
@@ -540,7 +540,7 @@ dialog p {
   }
   nav button {
     padding: 7px;
-    font-size: 12px;
+    font-size: 13px;
   }
   nav {
     gap: 5px;
@@ -552,16 +552,16 @@ dialog p {
     gap: 2px;
   }
   .number {
-    font-size: 12px;
-    width: 23px;
-    height: 23px;
+    font-size: 13px;
+    width: 26px;
+    height: 26px;
   }
   .tools {
     right: 3px;
     bottom: 0;
   }
   #arch {
-    font-size: 10px;
+    font-size: 13px;
     top: 4px;
     left: 4px;
   }
@@ -621,7 +621,7 @@ dialog p {
   border-radius: 4px;
 }
 #scale {
-  font-size: 12px;
+  font-size: 13px;
   color: #ceebf6;
   background: #102d40;
   text-align: center;
@@ -656,11 +656,11 @@ dialog p {
   #wire {
     right: 4px;
     top: 4px;
-    font-size: 12px;
+    font-size: 13px;
     padding: 5px 8px;
   }
   #scale {
-    font-size: 11px;
+    font-size: 13px;
   }
   .title {
     padding: 9px 0;
@@ -679,7 +679,7 @@ dialog p {
     gap: 4px;
   }
   #quadrants button {
-    font-size: 12px;
+    font-size: 13px;
     padding: 6px 5px;
   }
   .legend {
@@ -703,7 +703,7 @@ dialog p {
   }
   .privacy {
     margin: 4px 0 8px;
-    font-size: 11px;
+    font-size: 13px;
   }
   .manual {
     margin: 0 10px;
@@ -729,7 +729,7 @@ dialog p {
     display: none;
   }
   #quadrants button {
-    font-size: 11px;
+    font-size: 13px;
   }
   .bar {
     padding: 0 6px;
@@ -737,14 +737,14 @@ dialog p {
 }
 #asr {
   width: auto;
-  font-size: 12px;
+  font-size: 13px;
   color: #176966;
   background: #effaf8;
   max-width: 140px;
 }
 @media (max-width: 460px) {
   #status {
-    font-size: 11px;
+    font-size: 13px;
   }
   .right .bar {
     gap: 4px;
@@ -785,26 +785,26 @@ dialog p {
   color: white;
   border-radius: 6px;
   padding: 3px 7px;
-  font-size: 11px;
+  font-size: 13px;
 }
 #layers {
-  font-size: 12px;
+  font-size: 13px;
   flex-wrap: wrap;
 }
 #layers input {
   vertical-align: middle;
-  accent-color: #00877f;
+  accent-color: #007a73;
 }
 @media (max-width: 600px) {
   #stage {
     height: clamp(250px, 75vw, 345px);
   }
   #layers label {
-    font-size: 11px;
+    font-size: 13px;
   }
   #views button,
   #views #wire {
-    font-size: 12px;
+    font-size: 13px;
   }
 }
 #stream {
@@ -814,7 +814,7 @@ dialog p {
   border-radius: 10px;
 }
 #stream small {
-  font-size: 12px;
+  font-size: 13px;
 }
 #suspect {
   color: #996025;
@@ -837,7 +837,7 @@ dialog p {
   color: #006e68;
 }
 #faces button:last-child {
-  border-color: #00877f;
+  border-color: #007a73;
 }
 #fix,
 audio {
@@ -853,7 +853,7 @@ audio {
 #replays button {
   display: inline-block;
   padding: 3px 7px;
-  font-size: 12px;
+  font-size: 13px;
   margin-left: 6px;
 }
 #simulate {
@@ -880,7 +880,7 @@ audio {
     margin: 12px auto 6px;
   }
   #replays small {
-    font-size: 11px;
+    font-size: 13px;
   }
 }
 .profile {
@@ -919,7 +919,7 @@ audio {
 }
 #views button,
 #views #wire {
-  min-height: 40px;
+  min-height: 44px;
   white-space: nowrap;
 }
 #stage.expanded #scene,
@@ -948,7 +948,7 @@ audio {
 }
 .panHeader span,
 .readings small {
-  font-size: 12px;
+  font-size: 13px;
   color: #9ab7c8;
 }
 .panMouth {
@@ -1070,7 +1070,7 @@ audio {
   align-items: center;
   text-align: center;
   margin-top: 4px;
-  font-size: 14px;
+  font-size: 17px;
 }
 .siteRow span {
   background: #203e53;
@@ -1112,18 +1112,18 @@ audio {
     padding: 9px 6px;
   }
   .panTooth {
-    font-size: 11px;
+    font-size: 12px;
   }
   .panRow {
     gap: 0;
   }
   .panHeader {
-    font-size: 12px;
+    font-size: 13px;
     padding: 0 5px;
   }
   .panHeader span,
   .readings small {
-    font-size: 11px;
+    font-size: 13px;
   }
   #magnify {
     gap: 8px;
@@ -1134,7 +1134,7 @@ audio {
     height: 104px;
   }
   .siteRow {
-    font-size: 12px;
+    font-size: 16px;
     gap: 2px;
   }
 }
@@ -1150,7 +1150,7 @@ audio {
     padding: 6px;
   }
   #scene .number:not(.active) {
-    font-size: 11px;
+    font-size: 13px;
     text-shadow: 0 1px 2px #142e4399;
   }
   #stage:not(.xray) #scene .number {
@@ -1194,7 +1194,7 @@ audio {
   margin: 0;
 }
 #patient small {
-  font-size: 12px;
+  font-size: 13px;
 }
 .phead small {
   color: #087b73;
@@ -1306,14 +1306,14 @@ audio {
   padding: 14px 24px;
   background: #f6f9fa;
   color: #546c7d;
-  font-size: 12px;
+  font-size: 13px;
 }
 @media (max-width: 760px) {
   .title {
     flex-wrap: wrap;
   }
   #present {
-    font-size: 12px;
+    font-size: 13px;
     margin-left: 0;
     padding: 7px 9px;
   }
@@ -1337,7 +1337,7 @@ audio {
     padding: 7px 9px;
   }
   #patient .pTools small {
-    font-size: 11px;
+    font-size: 13px;
   }
   #pSites {
     margin: 8px 0 12px;
@@ -1401,7 +1401,7 @@ audio {
 }
 @media (max-width: 600px) {
   #testLink {
-    font-size: 12px;
+    font-size: 13px;
     padding: 7px 6px;
   }
   nav {
@@ -1427,7 +1427,7 @@ audio {
   #progress {
     width: auto;
     min-width: 100px;
-    font-size: 12px;
+    font-size: 13px;
   }
   #progress b {
     float: none;
@@ -1459,7 +1459,7 @@ audio {
   margin: 0;
 }
 .cTop button {
-  font-size: 12px;
+  font-size: 13px;
   padding: 5px 9px;
   border: none;
 }
@@ -1491,7 +1491,7 @@ audio {
 .cLabels,
 .cRow button.cTooth {
   display: grid;
-  grid-template-rows: 26px 20px 24px 22px 40px;
+  grid-template-rows: 28px 22px 26px 24px 40px;
   align-items: stretch;
   gap: 0;
   font-size: 14px;
@@ -1501,7 +1501,7 @@ audio {
   background: #f2f6f9;
   text-align: center;
   color: #476071;
-  font-size: 11px;
+  font-size: 13px;
 }
 .cLabels b,
 .cTooth strong,
@@ -1513,7 +1513,7 @@ audio {
 .cLabels small {
   line-height: 29px;
   margin-top: -9px;
-  font-size: 10px;
+  font-size: 13px;
   color: #2067a8;
 }
 .cScroll {
@@ -1545,7 +1545,7 @@ audio {
 }
 .cTooth small {
   color: #884308;
-  font-size: 10px;
+  font-size: 13px;
 }
 .cRow button.cActive,
 .cRow button.cTooth:hover {
@@ -1571,10 +1571,10 @@ audio {
   font-variant-numeric: tabular-nums;
 }
 .cValues:first-of-type {
-  font-size: 10px;
+  font-size: 13px;
 }
 .cValues:last-of-type {
-  font-size: 12px;
+  font-size: 13px;
 }
 .cNext {
   background: #b9eee7;
@@ -1583,7 +1583,7 @@ audio {
   color: #1c66b3;
 }
 .cValues .cBlank {
-  color: #91a4b0;
+  color: #5b7080;
   font-weight: 400;
 }
 .cValues .critical,
@@ -1591,8 +1591,8 @@ audio {
   color: #bf263c;
 }
 .cValues .positive {
-  color: #e32944;
-  font-size: 12px;
+  color: #cf1f3a;
+  font-size: 13px;
 }
 .cValues .elevated,
 .cLegend label:first-of-type {
@@ -1601,8 +1601,8 @@ audio {
 .cRow .cAbsent span {
   grid-row: 2/6;
   background: #f6f8fa;
-  color: #8295a0;
-  font-size: 12px;
+  color: #5b7080;
+  font-size: 13px;
 }
 .cRow svg {
   width: 100%;
@@ -1615,12 +1615,12 @@ audio {
   gap: 6px;
   flex-wrap: wrap;
   color: #4a6375;
-  font-size: 12px;
+  font-size: 13px;
   margin-top: 9px;
 }
 .cLegend label {
   gap: 2px;
-  font-size: 12px;
+  font-size: 13px;
 }
 .cLegend select {
   color: inherit;
@@ -1628,7 +1628,7 @@ audio {
   border: 1px solid #dee7ec;
   padding: 3px;
   border-radius: 6px;
-  font-size: 12px;
+  font-size: 13px;
 }
 .cLegend span:last-child {
   margin-left: auto;
@@ -1644,7 +1644,7 @@ audio {
     min-width: 33px;
   }
   .cLegend {
-    font-size: 11px;
+    font-size: 13px;
     gap: 4px;
   }
   .cLegend span:last-child {
@@ -1660,7 +1660,7 @@ audio {
 }
 .cLegend em {
   font-style: normal;
-  color: #e32944;
+  color: #cf1f3a;
 }
 .cLabels small {
   line-height: 30px;
@@ -1696,7 +1696,7 @@ audio {
   gap: 10px;
   margin: -8px 0 12px;
   color: #516e7e;
-  font-size: 12px;
+  font-size: 13px;
 }
 #recordBar button {
   font-size: 13px;
@@ -1770,10 +1770,10 @@ button:focus-visible {
   #recordBar {
     margin: 0 0 9px;
     gap: 6px;
-    font-size: 11px;
+    font-size: 13px;
   }
   #recordBar button {
-    font-size: 12px;
+    font-size: 13px;
     padding: 7px;
     min-height: 35px;
   }
@@ -1904,8 +1904,8 @@ button:focus-visible {
 }
 #reading button,
 #readingOn {
-  font-size: 12px;
-  min-height: 36px;
+  font-size: 13px;
+  min-height: 44px;
   padding: 4px 10px;
 }
 #readingText {
@@ -1997,5 +1997,153 @@ body:has(#voice.live) #readingOn {
 @media (max-height: 650px) and (max-width: 930px) {
   body:has(#voice.live):has(#reading:not([hidden])) .left {
     display: none;
+  }
+}
+/* Mobility and furcation grades */
+.gradeField {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 10px;
+  font-weight: 600;
+}
+.gradeField select {
+  width: 100%;
+  font-weight: 400;
+}
+#modal ul {
+  margin: 4px 0 14px;
+  padding-left: 20px;
+}
+#grid th small {
+  display: block;
+  font-size: 13px;
+  font-weight: 400;
+}
+#grid .unsure {
+  color: #8f3f0a;
+  background: #ffedd6;
+  font-weight: 700;
+}
+/* Uncommon values, for a second look */
+#grid button.odd,
+.cValues .odd {
+  outline: 2px dashed #b9560a;
+  outline-offset: -2px;
+}
+#grid button.odd {
+  background: #ffedd6;
+  color: #7d3606;
+  font-weight: 700;
+}
+/* The value just heard */
+.got {
+  text-align: center;
+  color: #0b4a46;
+}
+.got b {
+  display: block;
+  font-size: 40px;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.got.odd b {
+  color: #8f3f0a;
+}
+.got i {
+  font-size: 22px;
+  font-style: normal;
+  vertical-align: middle;
+}
+/* Touch targets of at least 44px, for gloved hands. The mouth overview is the
+   exception: sixteen teeth share one row, and the table below does the same job. */
+button,
+select,
+#testLink,
+dialog input {
+  min-height: 44px;
+}
+.number,
+.panTooth {
+  min-height: 0;
+}
+.tools button,
+#send {
+  min-width: 44px;
+}
+#testLink {
+  display: flex;
+  align-items: center;
+}
+#layers label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 6px;
+}
+#layers input {
+  width: 20px;
+  height: 20px;
+}
+#grid table {
+  min-width: 1200px;
+  font-size: 15px;
+}
+#grid td button {
+  min-height: 44px;
+  font-variant-numeric: tabular-nums;
+}
+#grid td .filled,
+#grid td .red {
+  font-size: 18px;
+}
+#faces button {
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+}
+#faces b {
+  display: inline;
+  font-size: 15px;
+}
+#faces small {
+  margin-left: 8px;
+}
+#faces span {
+  display: block;
+}
+.chart .bar {
+  flex-wrap: wrap;
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+@media (max-width: 930px) {
+  #target {
+    flex-wrap: wrap;
+    gap: 4px 12px;
+  }
+  #views button,
+  #views #wire,
+  #recordBar button,
+  #reading button,
+  #readingOn,
+  .bottom button,
+  #grid td button {
+    min-height: 44px;
+  }
+}
+.aside {
+  color: var(--muted);
+}
+.toothSigns {
+  color: #ffc6a5;
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 1.15;
+}
+@media (max-width: 650px) {
+  .toothSigns {
+    font-size: 12px;
+    letter-spacing: -0.5px;
   }
 }

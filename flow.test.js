@@ -66,8 +66,15 @@ test("one key starts, stops, goes on to the inner side and confirms", () => {
 test("the key never writes a draft with a reminder", () => {
   assert.equal(act(full, { doubt: true }), "look");
   assert.equal(act("一六出血"), "look");
-  assert.equal(act("看不懂"), "look");
+  assert.equal(act("跳過"), "look");
+  // Talk that was put aside leaves no reminder, so listening goes on.
+  assert.equal(act("會痛嗎"), "start");
   assert.equal(act(side + "3434"), "look");
+  // Rare values are stored after a look, never by a key alone.
+  const odd = (pair) => act(pair + " 34 34 " + faces(7) + "繞回 " + side);
+  for (const pair of ["0/3", "10/11", "3/9", "9/3", "9/9", "19/0"])
+    assert.equal(odd(pair), "look", pair);
+  assert.equal(odd("4/5"), "confirm");
 });
 
 test("offline digits do not start on a finished quadrant", () => {
@@ -179,4 +186,5 @@ test("the unchecked mark stays with a quadrant through later commands", () => {
   assert.ok(isBlank(init(2)));
   assert.ok(!isBlank(s));
   assert.ok(!isBlank(parse(init(2), "28缺牙").s));
+  assert.ok(!isBlank(parse(init(2), "26動搖度一").s));
 });

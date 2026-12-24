@@ -1,3 +1,4 @@
+import { marks as gradeMarks } from "./scales.js";
 import { sectionDots, dotMaterial } from "./dots.js";
 import { rootGeometry } from "./roots.js";
 import * as T from "three";
@@ -494,14 +495,7 @@ export function model(el, select) {
           : n === sel
             ? 0.95
             : 0.55;
-        item.badge.textContent = t.is_missing
-          ? "×"
-          : [
-              t.mobility ? "M" + t.mobility : "",
-              t.furcation ? "FI" + t.furcation : "",
-            ]
-              .filter(Boolean)
-              .join(" ");
+        item.badge.textContent = t.is_missing ? "×" : gradeMarks(t).join(" ");
         item.badge.hidden = !show || !item.badge.textContent;
         const data = [...t.measurements.buccal, ...t.measurements.lingual];
         item.marks.forEach(([m, r], k) => {

@@ -1,6 +1,7 @@
 // Decisions for charting without touching the screen. No DOM here, so every
 // rule can be tested in Node.
-import { cursor, face, init, route } from "./engine.js";
+import { cursor, face, route } from "./engine.js";
+import { odd } from "./limits.js";
 
 export const key = (a) => a.n + "-" + a.j;
 // Faces whose third pair arrived in this draft.
@@ -92,7 +93,20 @@ export const startsInner = (state, typed, draft) =>
 // Quadrants that nobody has looked at since they were written by key or import.
 export const unchecked = (all) => all.filter((s) => s.unchecked);
 export const isBlank = (s) =>
-  JSON.stringify(s.teeth) === JSON.stringify(init(s.q).teeth);
+  s.teeth.every(
+    (t) =>
+      !t.is_missing &&
+      t.mobility == null &&
+      t.furcation == null &&
+      [...face(t, 0), ...face(t, 1)].every(
+        (a) => a.pd == null && a.bop == null,
+      ),
+  );
+// Rare values, such as 19/0, need a look before a key may write them.
+export const rare = (draft) =>
+  draft.spans.some(({ n, j, p }) =>
+    odd(face(draft.s.teeth[(n % 10) - 1], j), p),
+  );
 
 // What one key does. more tells that another quadrant is still open. It never writes a draft that still has a reminder on it.
 export function press({
@@ -108,7 +122,12 @@ export function press({
   if (recording) return "stop";
   if (!typed.trim())
     return digitsOnly && !cursor(state) && !more ? "full" : "start";
-  if (draft) return cursor(draft.s) ? "start" : doubt ? "look" : "confirm";
+  if (draft)
+    return cursor(draft.s)
+      ? "start"
+      : doubt || rare(draft)
+        ? "look"
+        : "confirm";
   return live && !live.asks?.length && /^[0-9]$/.test(live.tail)
     ? "start"
     : "look";

@@ -1,16 +1,17 @@
+import { sideName, siteName, sitesAcross } from "./names.js";
+import { marks as gradeMarks } from "./scales.js";
 const upper = [18, 17, 16, 15, 14, 13, 12, 11, 21, 22, 23, 24, 25, 26, 27, 28];
 const lower = [48, 47, 46, 45, 44, 43, 42, 41, 31, 32, 33, 34, 35, 36, 37, 38];
 const ink = (v, low, high) =>
   v == null
-    ? "#6b899b"
+    ? "#a9c4d4"
     : v >= high
       ? "#ff855f"
       : v >= low
         ? "#ffce65"
         : "#48e8cb";
-const sites = ["近心", "正中", "遠心"];
 // Frontal projection in FDI order. The root tract is schematic, not radiographic data.
-function tooth(t, active, metric, style, mask, low, high) {
+function tooth(t, active, metric, style, mask, low, high, signed) {
   const n = t.tooth,
     i = n % 10,
     up = n < 30,
@@ -45,14 +46,7 @@ function tooth(t, active, metric, style, mask, low, high) {
         : "Q-15 33 -9 31 Q-1 27 6 32 Q15 36 20 24";
   const crown =
     "M-14 0 C-16 7 -22 14 -20 24 " + end + " C22 14 16 7 14 0 Q0 -5 -14 0Z";
-  const signs = t.is_missing
-    ? "×"
-    : [
-        t.mobility ? "M" + t.mobility : "",
-        t.furcation ? "FI" + t.furcation : "",
-      ]
-        .filter(Boolean)
-        .join("/");
+  const signs = t.is_missing ? "×" : signed ? gradeMarks(t).join("/") : "";
   let content = "";
   if (style === "layers" && mask.bone)
     content +=
@@ -105,6 +99,12 @@ function tooth(t, active, metric, style, mask, low, high) {
     });
   return `<svg aria-hidden="true" viewBox="-25 -72 50 114" class="toothPic ${active ? "hot" : ""} ${t.is_missing ? "absent" : ""}" style="transform:scaleY(${up ? 1 : -1})"><g transform="scale(${((mirror ? -1 : 1) * width) / 20} 1)">${content}${marks}</g>${signs ? '<text y="-14" transform="scale(1 ' + (up ? 1 : -1) + ')" text-anchor="middle" font-size="' + (t.is_missing ? 35 : 13) + '" fill="#ffc6a5">' + signs + "</text>" : ""}</svg>`;
 }
+// Grades sit beside the number as text of their own. Inside the drawing they
+// shrink with it, to under 6px on a phone.
+const signs = (t) =>
+  t.is_missing || !gradeMarks(t).length
+    ? ""
+    : '<em class="toothSigns">' + gradeMarks(t).join("<br>") + "</em>";
 export function panorama(container, select) {
   container.addEventListener("click", (e) => {
     const b = e.target.closest("[data-fdi]");
@@ -135,32 +135,36 @@ export function panorama(container, select) {
         list
           .map(
             (m) =>
-              `<button class="panTooth ${n === m ? "picked" : ""}" data-fdi="${m}" aria-label="${m} 號牙${lookup(m).is_missing ? "，缺牙" : ""}">${tooth(lookup(m), n === m, metric, style, mask, low, high)}<span>${m}</span></button>`,
+              `<button class="panTooth ${n === m ? "picked" : ""}" data-fdi="${m}" aria-label="${m} 號牙${lookup(m).is_missing ? "，缺牙" : ""}">${tooth(lookup(m), n === m, metric, style, mask, low, high)}<span>${m}</span>${signs(lookup(m))}</button>`,
           )
           .join("") +
         "</div>"
       );
     }
-    const focus = [
-      chosen.measurements.buccal,
-      [...chosen.measurements.lingual].reverse(),
-    ]
+    const own = Math.floor(n / 10);
+    const focus = [chosen.measurements.buccal, chosen.measurements.lingual]
       .map(
         (arr, k) =>
           '<div class="siteRow ' +
           (j === k ? "onSide" : "") +
           '"><b>' +
-          (k ? "內" : "外") +
+          sideName(k)[0] +
           "</b>" +
-          arr
+          sitesAcross(own, k)
+            .map((p) => [arr[p], p])
             .map(
-              (a, p) =>
-                `<span class="${a.bop ? "bleeding" : ""} ${current && !current.wait && current.t.tooth === n && current.j === k && current.p === (k ? 2 - p : p) ? "nextSite" : ""}" style="color:${ink(a[metric], low, high)}">${a.pd == null ? "–" : a.pd + " / " + a.al}</span>`,
+              ([a, p]) =>
+                `<span class="${a.bop ? "bleeding" : ""} ${current && !current.wait && current.t.tooth === n && current.j === k && current.p === p ? "nextSite" : ""}" style="color:${ink(a[metric], low, high)}">${a.pd == null ? "–" : a.pd + " / " + a.al}</span>`,
             )
             .join("") +
           "</div>",
       )
       .join("");
-    container.innerHTML = `<div class="panHeader"><b>全口展開</b><span>${fallback ? "2D 備用視圖 · " : ""}患者右 → 左　·　解剖示意</span></div><div class="panMouth">${row(upper)}${row(lower)}</div><div id="magnify"><button class="zoomTooth" data-fdi="${n}" aria-label="放大牙位 ${n}">${tooth(chosen, true, metric, style, mask, low, high)}</button><div class="readings"><div><b>${n} 號牙　${j ? "內側" : "外側"}</b><small>${chosen.is_missing ? "缺牙" : "PD / AL · mm"}</small></div><div class="siteRow"><i></i>${sites.map((p) => "<small>" + p + "</small>").join("")}</div>${focus}</div></div>`;
+    container.innerHTML = `<div class="panHeader"><b>全口展開</b><span>${fallback ? "2D 備用視圖 · " : ""}患者右 → 左　·　解剖示意</span></div><div class="panMouth">${row(upper)}${row(lower)}</div><div id="magnify"><button class="zoomTooth" data-fdi="${n}" aria-label="放大牙位 ${n}">${tooth(chosen, true, metric, style, mask, low, high, true)}</button><div class="readings"><div><b>${n} 號牙　${sideName(j)}</b><small>${chosen.is_missing ? "缺牙" : "PD / AL · mm"}</small></div><div class="siteRow"><i></i>${sitesAcross(
+      own,
+      0,
+    )
+      .map((p) => "<small>" + siteName(0, p) + "</small>")
+      .join("")}</div>${focus}</div></div>`;
   };
 }
