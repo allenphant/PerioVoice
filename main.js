@@ -1,11 +1,4 @@
-import {
-  overview,
-  readRecord,
-  rows,
-  audit,
-  standard,
-  standardLoss,
-} from "./record.js";
+import { overview, audit, standard, standardLoss } from "./record.js";
 import { clinical } from "./clinical.js";
 import { fullCase, lab } from "./sample.js";
 import { present, example } from "./patient.js";
@@ -17,6 +10,8 @@ import {
   timestamp,
   segment,
 } from "./audio.js";
+import { readFile, shelf } from "./shelf.js";
+import { stageText } from "./casefile.js";
 import { replaceFace } from "./engine.js";
 import { question } from "./ask.js";
 import { engines } from "./speech.js";
@@ -74,8 +69,6 @@ import {
   isSkipped,
   legs,
   sideFull,
-  setLoose,
-  looseOf,
   loss,
   orderOf,
   phase,
@@ -89,7 +82,6 @@ import {
   toothOf,
   unitOf,
 } from "./engine.js";
-import { isRoute } from "./routes.js";
 import { wayDialog, wayName } from "./ways.js";
 import { kinds } from "./scales.js";
 import { digitCount } from "./digits.js";
@@ -102,7 +94,6 @@ import {
   movesLeft,
 } from "./names.js";
 import {
-  preferred,
   fresh,
   gradeHeading,
   gradeText,
@@ -136,6 +127,8 @@ let all = fresh(),
   q = 1,
   undo = [],
   draft,
+  // The draft comes from before this page was opened.
+  leftOver = false,
   rec;
 // all holds the four quadrants, or one section when the route covers the whole
 // mouth. q is the quadrant on screen either way.
@@ -240,6 +233,7 @@ function commit(next) {
 }
 function clear() {
   cancelWrite();
+  leftOver = false;
   $("restDone").textContent = "";
   $("pendingHint")?.remove();
   document.querySelector(".right").classList.remove("spoken");
@@ -504,7 +498,7 @@ $("present").onclick = () => {
   if (idle()) present(all, arch);
 };
 function render() {
-  syncTab();
+  records.sync();
   presentationAvailable();
   const now = all.slice();
   if (live) now[part()] = live.s;
@@ -943,6 +937,8 @@ function review() {
         "warn",
       );
   }
+  if (leftOver)
+    line("這段草稿是上次留下的，還沒確認，請核對後再寫入。", "warn");
   if (live && !live.asks.length)
     for (const { n, j, p, tooth, text } of live.maybeTooth) {
       line(
@@ -1015,7 +1011,10 @@ function review() {
   row.append(b);
   preview.scrollTop = preview.scrollHeight;
 }
-input.oninput = review;
+input.oninput = () => {
+  records.from("typed");
+  review();
+};
 input.onkeydown = (e) => {
   if (e.key === "Enter" && !e.isComposing) review();
 };
@@ -1024,6 +1023,7 @@ $("undo").onclick = () => {
   if (idle()) {
     let a = undo.pop();
     if (!a) return;
+    records.from("undo");
     q = a.q;
     if (a.all) all = a.all;
     else all[part()] = a.s;
@@ -1048,6 +1048,7 @@ $("sample").onclick = () => {
     a = pd ? "三二三" : "三四 三四 五六",
     b = pd ? "四三四" : "四五 三四 三三",
     c = cursor(s);
+  records.from("example");
   if (!phase(s) && !s.teeth.some((t) => t.is_missing))
     load(q + "4、" + q + "8缺牙 " + (whole() ? a : a + "出血"));
   else if (!c) load((route(s).at(-1)?.tooth ?? q + "7") + "動搖度二");
@@ -1099,7 +1100,10 @@ function confirmDraft(byKey = false) {
     return tick();
   }
   const finished = cursor(state()) && !cursor(draft.s);
-  if (byKey) draft.s.unchecked = true;
+  if (byKey) {
+    draft.s.unchecked = true;
+    records.byKey();
+  }
   picked = null;
   commit(draft.s);
   play("saved");
@@ -1461,6 +1465,7 @@ async function begin() {
         // Offline speech repeats its text for every block of silence.
         const changed = said !== text.trim();
         said = text.trim();
+        if (said) records.from(mode.value);
         // Someone may still say the command that this press already gave.
         if (inner) text = text.replace(spokenWrap, "");
         load(base + " " + text);
@@ -1699,22 +1704,29 @@ $("export").onclick = () => {
       '<div id="unchecked"></div>' +
       '<p class="auditNote">標準版照 SOP 的格式，不含出血紀錄和分級標準。' +
       standardLoss(all).join("") +
-      '要保留請用完整版。</p><button id="std">SOP v3.0 標準版</button><button class="solid" id="full">含 BOP 完整版</button>',
+      "要保留請用完整版。</p>" +
+      records.examHtml() +
+      '<p class="auditNote">檢查日期、術前術後和修改紀錄只會放進完整版。</p><button id="std">SOP v3.0 標準版</button><button class="solid" id="full">含 BOP 完整版</button>',
   );
   jump();
+  records.wireExam();
   for (let id of ["std", "full"])
     $(id).onclick = () => {
       let a = document.createElement("a");
       a.href = URL.createObjectURL(
         new Blob(
-          [JSON.stringify(id === "std" ? standard(all) : rows(all), null, 2)],
+          [
+            JSON.stringify(
+              id === "std" ? standard(all) : records.file(),
+              null,
+              2,
+            ),
+          ],
           { type: "application/json" },
         ),
       );
-      a.download =
-        (entry === "sample" ? "PerioVoice-sample-" : "PerioVoice-") +
-        id +
-        ".json";
+      const name = id === "std" ? "PerioVoice-std.json" : records.fileName();
+      a.download = entry === "sample" ? name.replace("-", "-sample-") : name;
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 5000);
       modal.close();
@@ -1722,7 +1734,7 @@ $("export").onclick = () => {
 };
 $("help").onclick = () =>
   dialog(
-    "<h2>操作指南 · SOP v3.0</h2><p>確認寫入後，按「患者展示」以唯讀方式查看已量測的牙面。每顆牙先顯示探診深度最深的已測點，點其他格即可切換。選「牙根透視」看牙根，點同一按鈕可回正。點雲由牙面等高線上的點組成。象限判讀表顯示 PD 數字、獨立 BOP 與 AL 藍線。AL 向下遞增，缺測處斷線。可左右滑動並切換內外側，PD 門檻同步調整全口展開的 PD 彩點及判讀表，僅供視覺提示。M、FI 是單牙級別，紀錄表的「分級標準」寫出每一級的意思，也可以換標準。沒檢查的動搖度和根叉是「未記」，0 代表檢查過而且正常，都檢查完可按「分級其餘正常」一次補上。全口展開依 FDI 排列上下顎，報數時放大最近一顆。全站的牙位都像面對患者，左邊是患者的右側。報數順序由綠框的移動表示，畫面不會跟著改排列。只有即時草稿的小卡照報的順序排，方便和聽到的話對照。橘色虛框是少見的數值，請再確認一次，不會擋下寫入。<br/>「試看逐牙報數」模擬逐點即時更新。停止後點草稿上的牙位可回放與重錄，錄音在確認、取消或重整時清除。回放依辨識回傳時間粗估。若漏碼，請核對重錄取代的碼數，避免後面錯位。</p><p>線框、X 光感、分層可切換 PD／AL，以毫米區間著色，僅為量測分布示意。紅圈表示出血，× 表示缺牙。點牙位核對數值。</p><p>瀏覽器語音可能送至雲端。離線語音首次需連線載入約 50 MB，只聽得懂 0–9 和六個口令：「下一顆」「出血」「重來」「返回」（就是繞回）「前往一六」（就是跳到 16）「跳過」。每面說完請接「下一顆」，數量不對會響低音，說「重來」再把那一面報一次就好。沒有出血不要用說的，可能聽成出血，最後按「其餘未出血」。10 以上數值請手填。若瀏覽器清除快取，需重新連線載入。</p><p>連按「範例演示」和「確認寫入」，逐步體驗缺牙、外側、繞回、內側與補註。每次只處理目前象限。</p><p>先說「一四、一八缺牙」，量到一半才發現也可以說「一二缺牙」。每點先 PD 後 AL，每面三組。每面說完接「下一顆」，數量不對時會停在那一顆，不會往後錯。可分批說「三四 三四 五六」。10–19 請說「十、十一」或打 10/11。阿拉伯數字連寫預設逐碼拆解，務必核對。</p><p>外側由門牙向後，完成後說「繞回」。內側反向回門牙。「重來」或「上一顆」清除最近一面，未滿三點則重填當面。可按復原。「一一外側遠心改四四」只改一點。「跳到一六」先報別顆，「跳過」留白，「從一三重報」清掉 13 之後的同一側再報。表格任何一格都可以直接點來填。空著的牙面會在換邊時列出來。</p><p>「三六植體」標成植體，第二個數字照存但不當成 AL。「一六外側根叉二」記下入口。「一六內側遠心溢膿」和出血分開記。</p><p>「報法」按鈕可以改成全顎路線，或每點只報 PD。只報 PD 時一面三個數字，有退縮再說「退縮一二一」或「正中退縮二」，牙齦蓋過牙冠說「蓋過三三三」，AL 由程式算。沒報邊緣時 AL 留空。</p><p>麥克風也可以用空白鍵或能當鍵盤用的腳踏板控制，按「按鍵與提示音」可換鍵、試聽或關掉提示音。外側報完再按麥克風，會直接從內側開始。象限寫入後會留在原處，再按一下才換到下一個。用按鍵寫入的象限會標「未核對」，可在「紀錄管理」按「已核對」。出血只要點有出血的位點，再按「其餘未出血」補完已量的位點。</p><p>「三四出血」或「一六外側近心出血」。外側也可以說頰側、唇側或 buccal，內側也可以說顎側、舌側、palatal 或 lingual，出血也可以說 BOP，沒出血可以說「未出血」。新的一批先說「出血」，會記在前一批最後一點。報完一面可以說「遠心出血」或「都出血」。「不對」後面接新的數字，等於重報最近一面。閒話會放旁邊，不記錄。若數字剛好是目前象限的牙號，例如 Q1 的「一六出血」，會先問是牙號還是深度。打 1/6出血 則直接記為深度。表格 BOP 點一下記成 ● 出血，再點一下回到 ○ 未記。− 是未出血，之後才流血的話點一下就改成 ●。「其餘未出血」只補已量過的位點，最後一面量完未滿 10 秒會先等滿。點牙齒可改分級。例「一七動搖度二」「一六根叉一」。「三四出血」是剛報的那一點，若也可能是量過的牙號會標橘框。FI 暫開放大臼齒與 14、24。</p><p>Chrome / Edge 語音服務依裝置而異，請勿使用真實病患資料。</p>",
+    "<h2>操作指南 · SOP v3.0</h2><p>確認寫入後，按「患者展示」以唯讀方式查看已量測的牙面。每顆牙先顯示探診深度最深的已測點，點其他格即可切換。選「牙根透視」看牙根，點同一按鈕可回正。點雲由牙面等高線上的點組成。象限判讀表顯示 PD 數字、獨立 BOP 與 AL 藍線。AL 向下遞增，缺測處斷線。可左右滑動並切換內外側，PD 門檻同步調整全口展開的 PD 彩點及判讀表，僅供視覺提示。M、FI 是單牙級別，紀錄表的「分級標準」寫出每一級的意思，也可以換標準。沒檢查的動搖度和根叉是「未記」，0 代表檢查過而且正常，都檢查完可按「分級其餘正常」一次補上。全口展開依 FDI 排列上下顎，報數時放大最近一顆。全站的牙位都像面對患者，左邊是患者的右側。報數順序由綠框的移動表示，畫面不會跟著改排列。只有即時草稿的小卡照報的順序排，方便和聽到的話對照。橘色虛框是少見的數值，請再確認一次，不會擋下寫入。<br/>「試看逐牙報數」模擬逐點即時更新。停止後點草稿上的牙位可回放與重錄，錄音在確認、取消或重整時清除。草稿和紀錄會自動存在這台裝置，關掉再開可以接著做，太久沒用會自動清除，時間在「紀錄管理」可以改。「修改紀錄」列出每次改了什麼，「前後比較」對照兩次檢查。回放依辨識回傳時間粗估。若漏碼，請核對重錄取代的碼數，避免後面錯位。</p><p>線框、X 光感、分層可切換 PD／AL，以毫米區間著色，僅為量測分布示意。紅圈表示出血，× 表示缺牙。點牙位核對數值。</p><p>瀏覽器語音可能送至雲端。離線語音首次需連線載入約 50 MB，只聽得懂 0–9 和六個口令：「下一顆」「出血」「重來」「返回」（就是繞回）「前往一六」（就是跳到 16）「跳過」。每面說完請接「下一顆」，數量不對會響低音，說「重來」再把那一面報一次就好。沒有出血不要用說的，可能聽成出血，最後按「其餘未出血」。10 以上數值請手填。若瀏覽器清除快取，需重新連線載入。</p><p>連按「範例演示」和「確認寫入」，逐步體驗缺牙、外側、繞回、內側與補註。每次只處理目前象限。</p><p>先說「一四、一八缺牙」，量到一半才發現也可以說「一二缺牙」。每點先 PD 後 AL，每面三組。每面說完接「下一顆」，數量不對時會停在那一顆，不會往後錯。可分批說「三四 三四 五六」。10–19 請說「十、十一」或打 10/11。阿拉伯數字連寫預設逐碼拆解，務必核對。</p><p>外側由門牙向後，完成後說「繞回」。內側反向回門牙。「重來」或「上一顆」清除最近一面，未滿三點則重填當面。可按復原。「一一外側遠心改四四」只改一點。「跳到一六」先報別顆，「跳過」留白，「從一三重報」清掉 13 之後的同一側再報。表格任何一格都可以直接點來填。空著的牙面會在換邊時列出來。</p><p>「三六植體」標成植體，第二個數字照存但不當成 AL。「一六外側根叉二」記下入口。「一六內側遠心溢膿」和出血分開記。</p><p>「報法」按鈕可以改成全顎路線，或每點只報 PD。只報 PD 時一面三個數字，有退縮再說「退縮一二一」或「正中退縮二」，牙齦蓋過牙冠說「蓋過三三三」，AL 由程式算。沒報邊緣時 AL 留空。</p><p>麥克風也可以用空白鍵或能當鍵盤用的腳踏板控制，按「按鍵與提示音」可換鍵、試聽或關掉提示音。外側報完再按麥克風，會直接從內側開始。象限寫入後會留在原處，再按一下才換到下一個。用按鍵寫入的象限會標「未核對」，可在「紀錄管理」按「已核對」。出血只要點有出血的位點，再按「其餘未出血」補完已量的位點。</p><p>「三四出血」或「一六外側近心出血」。外側也可以說頰側、唇側或 buccal，內側也可以說顎側、舌側、palatal 或 lingual，出血也可以說 BOP，沒出血可以說「未出血」。新的一批先說「出血」，會記在前一批最後一點。報完一面可以說「遠心出血」或「都出血」。「不對」後面接新的數字，等於重報最近一面。閒話會放旁邊，不記錄。若數字剛好是目前象限的牙號，例如 Q1 的「一六出血」，會先問是牙號還是深度。打 1/6出血 則直接記為深度。表格 BOP 點一下記成 ● 出血，再點一下回到 ○ 未記。− 是未出血，之後才流血的話點一下就改成 ●。「其餘未出血」只補已量過的位點，最後一面量完未滿 10 秒會先等滿。點牙齒可改分級。例「一七動搖度二」「一六根叉一」。「三四出血」是剛報的那一點，若也可能是量過的牙號會標橘框。FI 暫開放大臼齒與 14、24。</p><p>Chrome / Edge 語音服務依裝置而異，請勿使用真實病患資料。</p>",
   );
 // Whether to show the first question. While someone speaks it waits for its tone,
 // or half a command would make it flash.
@@ -1876,6 +1888,7 @@ function correct(n, j) {
       " 開始取代";
   };
   $("consume").onchange();
+  $("fix").oninput = () => records.from("typed");
   $("replace").onclick = () => {
     try {
       const next = replaceFace(live, n, j, $("fix").value, +$("consume").value);
@@ -1919,6 +1932,7 @@ function correct(n, j) {
     $("fix").disabled = true;
     const update = (t, suspects = []) => {
       if (ended) return;
+      records.from(mode.value);
       $("fix").value = t;
       $("issue").textContent = suspects.length
         ? "有一碼拖得較長，可能是重複的數字少聽到一次，請核對。"
@@ -2002,6 +2016,7 @@ $("simulate").onclick = () => {
   mode.disabled = input.disabled = true;
   $("status").textContent = "示範中";
   say("模擬報數 · 點麥克風停止");
+  records.from("example");
   const timer = setInterval(() => {
     i++;
     load(
@@ -2023,41 +2038,19 @@ if (entry === "sample") {
   lab();
 }
 if (location.protocol === "file:") $("testLink").hidden = true;
-const scratchKey = "perio.tab.v1." + location.pathname;
-let canSave =
-  entry !== "sample" && entry !== "patient" && location.protocol !== "file:";
-let savedCopy = "",
-  hintTimer;
-function syncTab() {
-  if (!canSave) return;
-  const data = rows(all);
-  const empty = JSON.stringify(data) === JSON.stringify(rows(fresh()));
-  const value = empty
-    ? ""
-    : JSON.stringify({
-        data,
-        q,
-        route: all[0].route,
-        places: all.map(({ leg, at }) => ({ leg, at })),
-        unchecked: all.map((s) => !!s.unchecked),
-        loose: all.map(looseOf),
-      });
-  if (savedCopy === value) return;
-  try {
-    if (value) sessionStorage.setItem(scratchKey, value);
-    else sessionStorage.removeItem(scratchKey);
-    savedCopy = value;
-    $("saved").textContent = value
-      ? "已確認資料暫存於本分頁"
-      : "本分頁暫存 · 限模擬資料";
-  } catch {
-    try {
-      sessionStorage.removeItem(scratchKey);
-    } catch {}
-    savedCopy = "";
-    $("saved").textContent = "暫存失敗，請匯出備份";
-  }
-}
+let hintTimer;
+// Keeps the record on this device and knows what belongs to it, see shelf.js.
+const records = shelf({
+  save:
+    entry !== "sample" && entry !== "patient" && location.protocol !== "file:",
+  read: () => ({ all, q, text: input.value, flagged, missed, busy: !!rec }),
+  load: showRecord,
+  dialog,
+  idle,
+  jump,
+  importFile: fileDialog,
+  exportFile: () => $("export").click(),
+});
 function paintUnchecked() {
   $("unchecked").replaceChildren(
     ...unchecked(all).map((s) => {
@@ -2093,12 +2086,23 @@ function jump() {
       }),
   );
 }
-function resetTo(data, quadrant) {
+// Replace everything on screen with another record.
+function showRecord({ all: data, q: quadrant, draft: kept }) {
+  rec?.stop();
   all = data;
   q = quadrant;
   undo = [];
+  measured = {};
+  picked = null;
+  if ($("patient").open) $("patient").close();
   modal.close();
   clear();
+  if (!kept) return;
+  flagged = new Set(kept.flagged);
+  missed = new Set(kept.missed);
+  input.value = kept.text;
+  leftOver = true;
+  review();
 }
 function fileDialog() {
   dialog(
@@ -2111,13 +2115,9 @@ function fileDialog() {
     $("loadError").textContent = "";
     if (!f) return;
     try {
-      if (f.size > 500000) throw Error("檔案超過 500 KB。");
-      const raw = await f.text();
+      const opened = await readFile(f);
       if (!picker.isConnected || picker.files[0] !== f) return;
-      const imported = arrange(
-        readRecord(JSON.parse(raw), [], preferred()),
-        all[0].route,
-      );
+      const imported = arrange(opened.all, all[0].route);
       const a = overview(imported);
       $("candidate").innerHTML =
         "<p>已測 " +
@@ -2128,95 +2128,35 @@ function fileDialog() {
         a.missing +
         " 顆，BOP 已記 " +
         a.checked +
-        " 點。</p>" +
+        " 點。檢查日期" +
+        (opened.exam.date ? " " + opened.exam.date : "未記") +
+        "，" +
+        stageText(opened.exam.stage) +
+        "。</p>" +
         doubts(imported) +
-        '<p>匯入會取代這份紀錄與復原歷史。標準版未包含 BOP，匯入後會顯示未記。外側剛完成時請重新下達繞回。</p><button class="solid" id="acceptFile">確認取代並匯入</button>';
+        (opened.history
+          ? ""
+          : '<p class="warn">檔案裡的修改紀錄讀不出來，不會匯入。</p>') +
+        '<p>匯入會取代這份紀錄、修改紀錄與復原歷史。要留著這份，請先到紀錄管理按「另開一份新的」。標準版未包含 BOP，匯入後會顯示未記。外側剛完成時請重新下達繞回。</p><button class="solid" id="acceptFile">確認取代並匯入</button>';
       for (const s of imported) s.unchecked = !isBlank(s);
       $("acceptFile").onclick = () =>
-        resetTo(
-          imported,
-          imported.length === 1
-            ? quadrantOf(cursor(imported[0])?.t.tooth ?? 11)
-            : (imported.find((s) => cursor(s))?.q ?? 1),
-        );
+        records.take({ ...opened, all: imported });
     } catch (e) {
       if (picker.isConnected && picker.files[0] === f)
-        $("loadError").textContent =
-          e instanceof SyntaxError
-            ? "無法解析 JSON，原紀錄未變更。"
-            : e.message;
+        $("loadError").textContent = e.message;
     }
   };
 }
-function manage() {
-  if (!idle()) return;
-  dialog(
-    "<h2>全口核對</h2>" +
-      audit(all) +
-      '<div id="unchecked"></div>' +
-      '<div class="fileActions"><button id="saveFile" class="solid">匯出備份</button><button id="importFile">匯入 JSON</button><button class="danger" id="resetChart">清空紀錄</button></div><p class="auditNote">只暫存已確認的資料。關閉分頁前請匯出完整版。共用裝置使用後請清空。</p>',
-  );
-  jump();
-  $("saveFile").onclick = () => $("export").click();
-  $("importFile").onclick = fileDialog;
-  $("resetChart").onclick = () => {
-    dialog(
-      '<h2>清空本分頁的紀錄？</h2><p>所有象限、暫存與復原歷史將一併清除。需要保留請先匯出完整版。</p><button id="erase" class="danger">確認清空</button>',
-    );
-    $("erase").onclick = () => resetTo(fresh(), 1);
-  };
-}
-function initTab() {
-  if (entry === "sample" || entry === "patient") return;
+if (entry !== "sample" && entry !== "patient") {
   $("recordBar").hidden = false;
-  $("manage").onclick = manage;
+  $("manage").onclick = records.manage;
+  $("wipe").onclick = records.clearDialog;
   $("toVoice").onclick = () =>
     document.querySelector(".right").scrollIntoView({ block: "start" });
-  $("saved").textContent = canSave
-    ? "本分頁暫存 · 限模擬資料"
-    : "僅此頁，請匯出備份";
-  if (!canSave) return;
-  try {
-    savedCopy = sessionStorage.getItem(scratchKey) || "";
-    if (!savedCopy) return;
-    const old = JSON.parse(savedCopy);
-    const old4 = readRecord(old.data, [], preferred()),
-      restored = arrange(
-        old4,
-        isRoute(old.route) ? old.route : "sop",
-        old.places ?? old.wrapped?.map((v) => (v ? { leg: 1 } : null)),
-      );
-    const a = overview(restored);
-    if (!Number.isInteger(old.q) || old.q < 1 || old.q > 4) throw Error();
-    restored.forEach((s, i) => {
-      s.unchecked = !!old.unchecked?.[i];
-      setLoose(s, old.loose?.[i] ?? []);
-    });
-    all = restored;
-    q = old.q;
-    $("saved").textContent = "已復原本分頁的確認資料";
-    dialog(
-      "<h2>本分頁有先前紀錄</h2><p>已復原 " +
-        a.done +
-        " / " +
-        a.total +
-        " 點，停在 Q" +
-        q +
-        '。未確認草稿與錄音不會復原。請核對後再繼續。</p><button id="resume" class="solid">繼續這份紀錄</button><button id="reviewOld">核對或清空</button>',
-    );
-    $("resume").onclick = () => modal.close();
-    $("reviewOld").onclick = manage;
-  } catch {
-    canSave = false;
-    try {
-      sessionStorage.removeItem(scratchKey);
-    } catch {}
-    $("saved").textContent = "暫存不可用，請匯出備份";
-  }
 }
-initTab();
+records.start();
 window.addEventListener("beforeunload", (e) => {
-  if (rec || input.value.trim()) {
+  if (records.atRisk({ busy: !!rec, text: input.value })) {
     e.preventDefault();
     e.returnValue = true;
   }

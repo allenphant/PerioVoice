@@ -38,6 +38,12 @@ try {
   await click("resume");
   assert.equal(await p.innerText("#target strong"), "12");
   assert.equal(await p.inputValue("#words"), "");
+  await p.fill("#words", "56");
+  await p.waitForTimeout(700);
+  await p.reload();
+  await click("resume");
+  assert.equal(await p.inputValue("#words"), "56");
+  await click("preview button:last-child");
   await cmd("34 ".repeat(15) + " 繞回");
   await p.reload();
   await click("resume");
@@ -56,7 +62,10 @@ try {
     const [d] = await Promise.all([p.waitForEvent("download"), click(id)]);
     return JSON.parse(fs.readFileSync(await d.path()));
   };
-  const data = await get("full");
+  const full = await get("full"),
+    data = full.teeth;
+  assert.equal(full.version, 2);
+  assert.ok(full.exam.date);
   assert.equal(data[0].measurements.buccal[1].al, 11);
   assert.equal(data[0].measurements.buccal[0].bop, true);
   assert.equal(data[5].furcation, 1);
@@ -80,9 +89,9 @@ try {
   await upload(data.slice(1));
   await p.waitForSelector("#loadError:not(:empty)");
   assert.match(await p.innerText("#progress"), /1 \/ 192/);
-  await upload(data);
+  await upload(full);
   await click("acceptFile");
-  assert.deepEqual(await get("full"), data);
+  assert.deepEqual((await get("full")).teeth, data);
   await click("present");
   await click("cut");
   await click("playProbe");
