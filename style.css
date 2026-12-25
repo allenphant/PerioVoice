@@ -2327,6 +2327,16 @@ body[data-mode="read"]:not(:has(.right[hidden])) footer {
 #target > button {
   order: 3;
 }
+/* A wide window has room beside the tooth, and little below it. */
+@media (min-width: 931px) {
+  #target:has(.got) > div:not([class]) {
+    order: 0;
+    flex-basis: 0;
+  }
+  #target .sp {
+    display: none;
+  }
+}
 #target:not(:has(.got)) .sp {
   display: none;
 }
