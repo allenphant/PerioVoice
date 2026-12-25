@@ -190,7 +190,9 @@ export function shelf(app) {
       draft = app.read().text.trim();
     wide.className = "wide";
     wide.textContent = "，沒用就自動清除。限模擬資料";
-    which.textContent = saved ? about({ exam, started }) + "。" : "";
+    which.textContent = saved
+      ? about({ exam, started, all: app.read().all }) + "。"
+      : "";
     el.replaceChildren(
       which,
       (draft && saved ? "草稿已存，還沒確認" : saved ? "已存" : "自動存") +
@@ -427,10 +429,15 @@ export function shelf(app) {
   };
   const isStale = (at) => Date.now() - at > PAUSE * MINUTE;
   // Which record this is, for there is no name in it.
-  function about({ exam, started }) {
+  function about({ exam, started, all }) {
     const day = started && today(new Date(started));
     return (
-      (exam.date ? "檢查日期 " + exam.date : "檢查日期未記") +
+      // The date comes with the first stored value, so a mere draft has none yet.
+      (exam.date
+        ? "檢查日期 " + exam.date
+        : all?.every(isBlank)
+          ? "新紀錄"
+          : "檢查日期未記") +
       (exam.stage ? "，" + stages[exam.stage] : "") +
       (started
         ? "，" +
@@ -452,7 +459,7 @@ export function shelf(app) {
           " 分鐘沒有使用。</p>"
         : "<h2>接回剛才的紀錄</h2>") +
         "<p><b>" +
-        about({ exam, started }) +
+        about({ exam, started, all: now.all }) +
         "</b><br>最後使用 " +
         when(usedAt) +
         "<br>已量 " +
