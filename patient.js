@@ -1,9 +1,8 @@
-import { init, face } from "./engine.js";
+import { init, face, quadrants } from "./chart.js";
+import { sideName, siteName, sitesAcross } from "./names.js";
 import { section } from "./patient-section.js";
 import { patientModel } from "./patient-model.js";
 const $ = (id) => document.getElementById(id);
-const names = ["近心", "正中", "遠心"];
-const sides = ["外側", "內側"];
 export function example() {
   const all = [1, 2, 3, 4].map(init);
   for (const [n, pairs] of [
@@ -49,7 +48,9 @@ export function example() {
   return all;
 }
 export function present(all, arch, demo = false) {
-  const teeth = all.flatMap((s) => s.teeth).filter((t) => !t.is_missing);
+  const teeth = quadrants(all)
+    .flatMap((s) => s.teeth)
+    .filter((t) => !t.is_missing);
   const measured = teeth.filter((t) =>
     Object.values(t.measurements)
       .flat()
@@ -136,21 +137,23 @@ export function present(all, arch, demo = false) {
   $("straight").onclick = () => model.reset();
   function update() {
     const a = face(selected, j)[p],
-      d = a.al - a.pd;
+      d = a.al - a.pd,
+      { quadrant } = selected;
     $("pSites").innerHTML =
       "<div><small>PD / AL</small>" +
-      names.map((n) => "<small>" + n + "</small>").join("") +
+      sitesAcross(quadrant, 0)
+        .map((ix) => "<small>" + siteName(0, ix) + "</small>")
+        .join("") +
       "</div>" +
       [0, 1]
         .map(
           (k) =>
             "<div><b>" +
-            sides[k] +
+            sideName(k) +
             "</b>" +
-            [0, 1, 2]
-              .map((col) => {
-                const ix = k ? 2 - col : col,
-                  v = face(selected, k)[ix];
+            sitesAcross(quadrant, k)
+              .map((ix) => {
+                const v = face(selected, k)[ix];
                 return (
                   '<button data-pick="' +
                   k +
@@ -158,9 +161,9 @@ export function present(all, arch, demo = false) {
                   '" aria-pressed="' +
                   (k === j && p === ix) +
                   '" ' +
-                  (v.pd == null ? "disabled" : "") +
+                  (v.pd == null || v.al == null ? "disabled" : "") +
                   ">" +
-                  (v.pd == null ? "–" : v.pd + " / " + v.al) +
+                  (v.pd == null ? "–" : v.pd + " / " + (v.al ?? "–")) +
                   "</button>"
                 );
               })
@@ -178,7 +181,7 @@ export function present(all, arch, demo = false) {
           }),
       );
     $("pReading").innerHTML =
-      `<h3>${selected.tooth} 號牙 · ${sides[j]}${names[j ? 2 - p : p]}</h3>
+      `<h3>${selected.tooth} 號牙 · ${sideName(j)}${siteName(j, p)}</h3>
  <div><span>探診深度 PD</span><strong>${a.pd} mm</strong></div>
  <div><span>附連喪失 AL</span><strong>${a.al} mm</strong></div>
  <div><span>探診出血</span><strong>${a.bop == null ? "未記錄" : a.bop ? "有" : "無"}</strong></div>
@@ -190,13 +193,24 @@ export function present(all, arch, demo = false) {
     const entries = [...face(selected, 0), ...face(selected, 1)];
     const idx = entries.reduce(
       (best, a, k) =>
-        a.pd != null && (best < 0 || a.pd > entries[best].pd) ? k : best,
+        a.pd != null && a.al != null && (best < 0 || a.pd > entries[best].pd)
+          ? k
+          : best,
       -1,
     );
     j = +(idx >= 3);
     p = idx % 3;
     update();
   };
-  if (demo) $("pTooth").value = "16";
+  // Open on the deepest pocket, for that is what there is to explain.
+  const deepest = (t) =>
+    Math.max(
+      ...[...face(t, 0), ...face(t, 1)]
+        .filter((a) => a.pd != null && a.al != null)
+        .map((a) => a.pd),
+    );
+  $("pTooth").value = String(
+    measured.reduce((best, t) => (deepest(t) > deepest(best) ? t : best)).tooth,
+  );
   $("pTooth").onchange();
 }

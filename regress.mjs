@@ -1,4 +1,5 @@
 import { chromium } from "playwright-core";
+import { screen, tools } from "./screen.mjs";
 import assert from "node:assert/strict";
 let b = await chromium.launch({
   executablePath: "/usr/bin/chromium",
@@ -14,7 +15,10 @@ try {
     p.on("pageerror", (e) => console.log(e));
     await p.goto("http://localhost:3000");
     await p.click("#quadrants button:last-child");
+    await screen(p, "show");
+    await tools(p);
     await p.click("#sample");
+    await screen(p, "show");
     let h = await p.locator("#stage").boundingBox();
     await p.evaluate(() => {
       for (let i = 0; i < 12; i++)
@@ -32,7 +36,9 @@ try {
     assert.equal(h.height, next.height);
     assert.equal(await p.locator("#preview .warn").count(), 1);
     assert.equal(await p.locator(".chosen").innerText(), "右下 Q4");
+    await screen(p, "read");
     await p.click("#preview .solid");
+    await screen(p, "show");
     await p.click("#wire");
     await p.waitForTimeout(400);
     await p.screenshot({ path: "/tmp/new" + width + ".png" });

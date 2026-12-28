@@ -1,4 +1,5 @@
 import { chromium } from "playwright-core";
+import { screen, tools } from "./screen.mjs";
 let b = await chromium.launch({
   executablePath: "/usr/bin/chromium",
   args: ["--no-sandbox", "--enable-unsafe-swiftshader"],
@@ -8,11 +9,13 @@ try {
   p.on("pageerror", console.log);
   p.setDefaultTimeout(10000);
   await p.goto("http://localhost:3000/");
+  await tools(p);
   await p.fill(
     "#words",
     "一四、一八缺牙 三四三四五六出血 四五三三三四 二三四五六七出血 三四三四三四 六七四五三四 一六根叉一",
   );
   await p.click("#preview .solid");
+  await screen(p, "show");
   let frames = [];
   for (let v of ["wire", "radio", "layers"]) {
     await p.click('[data-view="' + v + '"]');

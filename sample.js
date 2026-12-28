@@ -1,4 +1,5 @@
-import { init, parse } from "./engine.js";
+import { init, parse, restNormal } from "./engine.js";
+import { kinds } from "./scales.js";
 import { recognizeClip } from "./offline.js";
 import neural from "./bench/neural/result.json";
 import synth from "./bench/result.json";
@@ -25,7 +26,7 @@ export function fullCase() {
           );
         })
         .join(" ");
-    return parse(
+    const s = parse(
       init(q),
       [
         missing + "缺牙",
@@ -35,6 +36,8 @@ export function fullCase() {
         q === 1 ? "16根叉一 17動搖度二" : "",
       ].join(" "),
     ).s;
+    // The made-up patient was fully examined, so the other teeth are normal.
+    return kinds.reduce(restNormal, s);
   });
 }
 function edits(a, b) {
@@ -66,7 +69,7 @@ export function lab() {
   panel.hidden = true;
   panel.insertAdjacentHTML(
     "afterend",
-    `<article class="lab">
+    `<article class="lab" data-for="read">
  <h2>全口測資 · 模擬案例</h2>
  <p>28 顆牙，14、28、38、48 缺牙。試點 16 查看出血和根叉，或按「患者展示」查看剖面。</p>
  <hr>
@@ -99,7 +102,8 @@ export function lab() {
     $("heardClip").textContent = "";
     $("maybe").textContent = "";
     try {
-      const { text, suspects } = await recognizeClip(c.url);
+      const { text: heard, suspects } = await recognizeClip(c.url),
+        text = heard.replace(/[^零一二三四五六七八九]/g, "");
       $("heardClip").textContent = "辨識　" + (text || "無輸出");
       $("score").textContent =
         "辨識 " + text.length + " 碼 · 編輯距離 " + edits(c.expected, text);

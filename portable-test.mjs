@@ -1,4 +1,5 @@
 import { chromium } from "playwright-core";
+import { tools } from "./screen.mjs";
 import assert from "node:assert/strict";
 const browser = await chromium.launch({
   executablePath: "/usr/bin/chromium",
@@ -33,7 +34,7 @@ try {
   const p = await ctx.newPage();
   p.on("pageerror", (e) => unexpected.push(e.message));
   await p.goto(origin);
-  await p.waitForSelector("#manage");
+  await tools(p);
   assert.equal(await p.inputValue("#asr"), "local");
   assert.ok(await p.locator("#asr option").first().isDisabled());
   await p.click("#mic");

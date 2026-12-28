@@ -1,4 +1,5 @@
 import { chromium } from "playwright-core";
+import { screen, tools } from "./screen.mjs";
 import assert from "node:assert/strict";
 let b = await chromium.launch({
   executablePath: "/usr/bin/chromium",
@@ -35,9 +36,11 @@ try {
     await p.click("#returnChart");
     assert.match(await p.innerText("#progress"), /0 \/ 192/);
     assert.ok(await p.isHidden("#present"));
+    await tools(p);
     await p.fill("#words", "三四 三四 五六出血");
     assert.ok(await p.isHidden("#present"));
     await p.click("#preview .solid");
+    await screen(p, "show");
     await p.click("#present");
     assert.equal(await p.locator("#pTooth option").count(), 1);
     assert.match(await p.innerText("#pReading"), /11 號牙 · 外側遠心/);
@@ -45,6 +48,7 @@ try {
     assert.match(await p.innerText("#pReading"), /近心/);
     await p.click("#returnChart");
     assert.equal(await p.innerText("#target strong"), "12");
+    await tools(p);
     await p.fill("#words", "232323");
     assert.ok(await p.isHidden("#present"));
     assert.deepEqual(errors, []);

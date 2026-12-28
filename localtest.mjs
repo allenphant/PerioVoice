@@ -1,4 +1,5 @@
 import { chromium } from "playwright-core";
+import { tools } from "./screen.mjs";
 import assert from "node:assert/strict";
 const b = await chromium.launch({
   executablePath: "/usr/bin/chromium",
@@ -23,6 +24,7 @@ try {
       await p.context().setOffline(true);
       await p.reload();
     }
+    await tools(p);
     if (!offline) await p.selectOption("#asr", "local");
     else assert.equal(await p.inputValue("#asr"), "local");
     await p.click("#mic");

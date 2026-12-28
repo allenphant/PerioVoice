@@ -17,6 +17,9 @@ export function capture(stream, owned = false) {
       marks: new Map(),
       start: performance.now(),
       end: 0,
+      // Time that was left out, and since when the recorder rests.
+      skipped: 0,
+      restedAt: null,
     };
     recorder.ondataavailable = (e) => {
       if (e.data.size) chunks.push(e.data);
@@ -53,13 +56,42 @@ export function capture(stream, owned = false) {
 }
 export function timestamp(keys) {
   if (!active) return;
-  let t = (performance.now() - active.start) / 1000;
+  let t =
+    ((active.restedAt ?? performance.now()) - active.start - active.skipped) /
+    1000;
   for (const k of keys) {
     if (!active.marks.has(k))
       active.marks.set(k, { start: active.end, end: t });
     active.marks.get(k).end = t;
   }
   active.end = t;
+}
+// Nothing is recorded while the app speaks or after 暫停.
+export function restCapture(on) {
+  if (!active || on === (active.restedAt !== null)) return;
+  try {
+    if (on) active.recorder.pause();
+    else active.recorder.resume();
+  } catch {
+    return;
+  }
+  if (on) active.restedAt = performance.now();
+  else {
+    active.skipped += performance.now() - active.restedAt;
+    active.restedAt = null;
+  }
+}
+// Forget what was recorded, but go on with the same microphone.
+export function renewCapture() {
+  if (!active) return resetAudio();
+  const { stream, owned, recorder, restedAt } = active;
+  active = null;
+  records.forEach(discard);
+  records = [];
+  list.replaceChildren();
+  if (recorder.state !== "inactive") recorder.stop();
+  capture(stream, owned);
+  if (restedAt !== null) restCapture(true);
 }
 export function stopCapture() {
   if (!active) return;

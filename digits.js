@@ -16,14 +16,71 @@ function uniformPairs() {
     return [...cycle.slice(i), ...cycle.slice(0, i), digit].join(" ");
   });
 }
-export const GRAMMAR = JSON.stringify(uniformPairs());
+// What the model can hear next to the digits, and how the app writes it. The model
+// knows simplified words only. Measured in bench/commands of pull request 7: words
+// split into short syllables, such as 跳 到, take digits away, 上一顆 is mixed up
+// with 下一顆, and 沒有出血 was sometimes heard as 出血.
+const NEXT = "下一顆",
+  COMMANDS = {
+    "下 一颗": NEXT,
+    出血: "出血",
+    返回: "繞回",
+    前往: "跳到",
+    跳过: "跳過",
+    重来: "重來",
+  };
+// Each command follows and precedes every digit once, so no digit is favoured.
+export const GRAMMAR = JSON.stringify([
+  ...uniformPairs(),
+  ...Object.keys(COMMANDS).flatMap((words) =>
+    DIGITS.map((digit) => [digit, words, digit].join(" ")),
+  ),
+]);
+const isDigit = (word) => DIGITS.includes(word);
+
+// The model's words as text for words.js. Half of 下一顆 is enough, because no
+// other command shares a syllable with it. partial means that more may follow,
+// so a last 下 still waits for its other half.
+export function phrase(words, partial = false) {
+  let out = "";
+  words.forEach((word, i) => {
+    if (isDigit(word)) return (out += word);
+    if (word === "一颗" && words[i - 1] === "下") return;
+    if (word === "下" && partial && i === words.length - 1) return;
+    const command = /^(?:下|一颗)$/.test(word) ? NEXT : COMMANDS[word];
+    if (command) out += " " + command + " ";
+  });
+  return out.replace(/  +/g, " ").trim();
+}
+// Someone may press a key instead of saying 下一顆. marks are the moments, in
+// seconds of sound, words have the time they were said, and heardTo is how far the
+// recognizer has come. Returns the words with the marks among them and the marks
+// that lie ahead. Pressing and saying it counts once.
+export function place(words, marks, heardTo, previous = "") {
+  const out = [...words],
+    said = (w) => w === "下" || w === "一颗";
+  for (const at of marks.filter((at) => at <= heardTo)) {
+    // The key may come just before the last sound ends.
+    const next = out.findIndex((w) => (w.start + w.end) / 2 > at),
+      i = next < 0 ? out.length : next,
+      behind = i ? said(out[i - 1].word) : previous.endsWith(NEXT);
+    if (!behind && !said(out[i]?.word))
+      out.splice(i, 0, { word: "一颗", start: at, end: at });
+  }
+  return { words: out, ahead: marks.filter((at) => at > heardTo) };
+}
+// How many digits a text made by phrase() holds. The 一 in 下一顆 is none.
+export const digitCount = (text) =>
+  Array.from(text.replaceAll(NEXT, "")).filter(isDigit).length;
 
 // 一, 二 and 五 have no opening consonant, so a repeat can still fuse into one
-// long digit. Report the positions for a person to check. Never add a digit.
+// long digit. Report which digits, counted without the commands, a person should
+// check. Never add a digit.
 const OPEN = "一二五",
   LONG = 1.4,
   NEAR = 8;
-export function stretched(words) {
+export function stretched(all) {
+  const words = all.filter((w) => isDigit(w.word));
   const time = words.map((w) => w.end - w.start);
   return words.flatMap(({ word }, i) => {
     if (!OPEN.includes(word)) return [];

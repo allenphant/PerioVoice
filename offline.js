@@ -1,6 +1,8 @@
-import { GRAMMAR, stretched } from "./digits.js";
+import { digitCount, GRAMMAR, phrase, place, stretched } from "./digits.js";
 
+const join = (a, b) => [a, b].filter(Boolean).join(" ");
 let model;
+export const loaded = () => !!model;
 export async function prepare() {
   if (model) return;
   if (!window.Vosk)
@@ -11,24 +13,47 @@ export async function prepare() {
       script.onerror = reject;
       document.head.append(script);
     });
+  let limit;
   model = await Promise.race([
     window.Vosk.createModel(
       new URL("./local/cn022.tar.gz", location.href).href,
       -1,
     ),
-    new Promise((_, reject) => setTimeout(reject, 120000)),
-  ]);
+    new Promise((_, reject) => (limit = setTimeout(reject, 120000))),
+  ]).finally(() => clearTimeout(limit));
 }
-// update(text, suspects): suspects are indexes in text where a repeated digit
-// may have been heard only once.
-export async function listen(update, done, capture) {
+// update(text, suspects): suspects tell which digits of text, counted from 0 and
+// without the commands, may be a repeated digit that was heard only once. A space
+// marks a pause.
+// done(note) runs once, also when the microphone or the recognizer gives up.
+export async function listen(
+  update,
+  done,
+  capture,
+  { silence = 8000, grace = 1500 } = {},
+) {
   const ctx = new AudioContext();
-  let stream, source, node, recognizer, timer;
+  let stream, source, node, recognizer, timer, watchdog;
   let stopped = false,
     ended = false,
     finalText = "",
     suspects = [],
-    pending = 0;
+    pending = 0,
+    held = false,
+    emptied = null,
+    marks = [],
+    // Seconds of sound sent to the recognizer, when that was, and the end of each
+    // block that it has not answered yet.
+    sent = 0,
+    sentAt = 0,
+    blocks = [],
+    heardTo = 0;
+  function send(length) {
+    pending++;
+    sent += length / ctx.sampleRate;
+    sentAt = performance.now();
+    blocks.push(sent);
+  }
   function disconnect() {
     if (node) {
       node.onaudioprocess = null;
@@ -38,13 +63,31 @@ export async function listen(update, done, capture) {
     stream?.getTracks().forEach((t) => t.stop());
     ctx.close().catch(() => {});
   }
+  // The recognizer answers every block of sound, silent ones included. No answer
+  // means that the sound or the recognizer has stopped.
+  function alive() {
+    clearTimeout(watchdog);
+    if (!stopped && !held)
+      watchdog = setTimeout(
+        () => finish("離線語音沒有回應，已停止聆聽"),
+        silence,
+      );
+  }
+  // Calls and other apps can take the microphone. Allow a short interruption.
+  function lost(still, message) {
+    setTimeout(() => {
+      if (!stopped && !ended && still()) finish(message);
+    }, grace);
+  }
   function finish(error) {
     if (ended) return;
     ended = true;
     clearTimeout(timer);
+    clearTimeout(watchdog);
     if (ctx.state !== "closed") disconnect();
     recognizer?.remove();
     done(error);
+    emptied?.();
   }
   try {
     await ctx.resume();
@@ -55,20 +98,37 @@ export async function listen(update, done, capture) {
         echoCancellation: true,
       },
     });
+    for (const track of stream.getTracks()) {
+      track.onended = () => {
+        if (!stopped) finish("麥克風斷線了");
+      };
+      track.onmute = () => lost(() => track.muted, "麥克風被其他程式占用了");
+    }
+    ctx.onstatechange = () =>
+      lost(() => ctx.state !== "running", "裝置暫停了收音");
     capture?.(stream);
     recognizer = new model.KaldiRecognizer(ctx.sampleRate, GRAMMAR);
     recognizer.setWords(true);
     function result(text, words) {
       if (ended) return;
       pending--;
-      const value = text.replace(/\s/g, "");
-      if (words)
-        suspects = suspects.concat(
-          stretched(words).map((i) => finalText.length + i),
-        );
-      update(finalText + value, suspects);
-      if (words) finalText += value;
+      heardTo = blocks.shift() ?? Infinity;
+      alive();
+      let heard = text.split(/\s+/).filter(Boolean);
+      if (words) {
+        const placed = place(words, marks, heardTo, finalText);
+        heard = placed.words.map((w) => w.word);
+        marks = placed.ahead;
+      }
+      const all = join(finalText, phrase(heard, !words));
+      if (words) {
+        const before = digitCount(finalText);
+        suspects = suspects.concat(stretched(words).map((i) => before + i));
+        finalText = all;
+      }
+      update(all, suspects);
       if (stopped && pending === 0) finish();
+      else if (held && pending === 0) emptied?.();
     }
     recognizer.on("partialresult", (m) => result(m.result.partial));
     recognizer.on("result", (m) =>
@@ -117,7 +177,8 @@ export async function listen(update, done, capture) {
             recognizer.retrieveFinalResult();
             return;
           }
-          pending++;
+          if (held) return;
+          send(data.length);
           recognizer.acceptWaveformFloat(data, ctx.sampleRate);
         };
       } catch {
@@ -129,18 +190,51 @@ export async function listen(update, done, capture) {
     if (!node) {
       node = ctx.createScriptProcessor(4096, 1, 1);
       node.onaudioprocess = (e) => {
-        if (!stopped) {
-          pending++;
+        if (!stopped && !held) {
+          send(e.inputBuffer.length);
           recognizer.acceptWaveform(e.inputBuffer);
         }
       };
     }
     source.connect(node);
     node.connect(ctx.destination);
+    alive();
     return {
+      // The same as saying 下一顆 now. It shows once the words before it are
+      // settled, because only then their times are known.
+      mark() {
+        if (!stopped && !held)
+          marks.push(sent + (sentAt ? (performance.now() - sentAt) / 1000 : 0));
+      },
+      // The microphone stays open, but nothing it hears goes any further.
+      hold() {
+        if (stopped || ended || held) return Promise.resolve();
+        held = true;
+        clearTimeout(watchdog);
+        pending++;
+        blocks.push(sent);
+        return new Promise((resolve) => {
+          const limit = setTimeout(resolve, grace);
+          emptied = () => {
+            clearTimeout(limit);
+            resolve();
+          };
+          recognizer.retrieveFinalResult();
+        });
+      },
+      release() {
+        if (stopped || ended || !held) return;
+        held = false;
+        emptied = null;
+        finalText = "";
+        suspects = [];
+        marks = [];
+        alive();
+      },
       stop() {
         if (stopped) return;
         stopped = true;
+        clearTimeout(watchdog);
         pending++;
         if (node.port) node.port.postMessage("flush");
         else {
@@ -191,10 +285,10 @@ export async function recognizeClip(url) {
       }
       r.on("partialresult", next);
       r.on("result", (m) => {
-        suspects.push(
-          ...stretched(m.result.result || []).map((i) => raw.length + i),
-        );
-        raw += m.result.text.replace(/\s/g, "");
+        const words = m.result.result || [],
+          before = digitCount(raw);
+        suspects.push(...stretched(words).map((i) => before + i));
+        raw = join(raw, phrase(words.map((w) => w.word)));
         next();
       });
       r.on("error", () => {

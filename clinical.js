@@ -1,3 +1,6 @@
+import { sideName, siteName, sitesAcross, teethAcross } from "./names.js";
+import { odd } from "./limits.js";
+import { marks as gradeMarks } from "./scales.js";
 // Chart order follows the patient's right-to-left arch, independent of dictation order.
 export function clinical(host, select, refresh) {
   let side = 0,
@@ -6,7 +9,7 @@ export function clinical(host, select, refresh) {
     low = 4,
     high = 6;
   host.innerHTML = `<div class="cTop"><strong id="cName"></strong>
- <div class="cSides"><button>外側</button><button>內側</button></div>
+ <div class="cSides"><button></button><button></button></div>
  <div class="sp"></div><button id="cFold">收合</button></div>
  <div id="cBody"><div class="cFrame"><div class="cLabels"><b>FDI</b><b>BOP</b><b>PD</b><b>AL</b><small></small></div><div class="cScroll"><div class="cRow"></div></div></div>
  <div class="cLegend"><span>PD</span><label>橘 ≥ <select aria-label="PD 橘色門檻"></select></label><label>紅 ≥ <select aria-label="PD 紅色門檻"></select></label><span>mm</span><span class="cBlue">━ AL</span><span><em>●</em> 出血 · − 無 · ○ 未記</span></div></div>`;
@@ -54,18 +57,20 @@ export function clinical(host, select, refresh) {
   };
   function paint(follow) {
     const { s, n, current, draft } = state;
-    const reversed = s.q === 1 || s.q === 4;
-    const teeth = reversed ? [...s.teeth].reverse() : s.teeth;
+    const teeth = teethAcross(s),
+      order = sitesAcross(s.q, side);
     get("#cName").textContent = "Q" + s.q + " 判讀" + (draft ? " · 草稿" : "");
-    sides.forEach((b, i) => b.setAttribute("aria-pressed", i === side));
+    sides.forEach((b, i) => {
+      b.textContent = sideName(i);
+      b.setAttribute("aria-pressed", i === side);
+    });
     fold.textContent = collapsed ? "展開" : "收合";
     fold.setAttribute("aria-expanded", !collapsed);
     get("#cBody").hidden = collapsed;
     if (collapsed) return;
     const groups = teeth.map((t) => {
-      const a = [...(side ? t.measurements.lingual : t.measurements.buccal)];
-      if (Boolean(side) !== reversed) a.reverse();
-      return a;
+      const a = side ? t.measurements.lingual : t.measurements.buccal;
+      return order.map((p) => a[p]);
     });
     const max = groups.flat().some((a) => a.al > 10) ? 20 : 10;
     get(".cLabels small").innerHTML = "0<br>" + max;
@@ -88,7 +93,7 @@ export function clinical(host, select, refresh) {
                   !current.wait &&
                   current.t.tooth === t.tooth &&
                   current.j === side &&
-                  current.p === (Boolean(side) !== reversed ? 2 - p : p);
+                  current.p === order[p];
                 const color = bop
                   ? v
                     ? "positive"
@@ -109,7 +114,13 @@ export function clinical(host, select, refresh) {
                   : v == null
                     ? "未測"
                     : v + " mm";
-                return `<i title="${t.tooth} ${side ? "內" : "外"}側${["近心", "正中", "遠心"][reversed ? 2 - p : p]} ${kind.toUpperCase()} ${label}" class="${color} ${next ? "cNext" : ""} ${v == null ? "cBlank" : ""}">${bop ? (v ? "●" : v === false ? "−" : "○") : (v ?? "–")}</i>`;
+                const doubt = bop
+                  ? ""
+                  : odd(
+                      side ? t.measurements.lingual : t.measurements.buccal,
+                      order[p],
+                    );
+                return `<i title="${t.tooth} ${sideName(side)}${siteName(side, order[p])} ${kind.toUpperCase()} ${label}${doubt && "，請再確認：" + doubt}" class="${color} ${next ? "cNext" : ""} ${v == null ? "cBlank" : ""} ${doubt && "odd"}">${bop ? (v ? "●" : v === false ? "−" : "○") : (v ?? "–")}</i>`;
               })
               .join("") +
             "</span>";
@@ -124,12 +135,7 @@ export function clinical(host, select, refresh) {
             pen = true;
             dots += '<circle cx="' + x + '" cy="' + y + '" r="2.6"/>';
           });
-          const notes = [
-            t.mobility ? "M" + t.mobility : "",
-            t.furcation ? "FI" + t.furcation : "",
-          ]
-            .filter(Boolean)
-            .join(" ");
+          const notes = gradeMarks(t).join(" ");
           return `<button class="cTooth ${t.tooth === n ? "cActive" : ""} ${t.is_missing ? "cAbsent" : ""}" data-tooth="${t.tooth}"><strong>${t.tooth} <small>${notes}</small></strong>${t.is_missing ? "<span>缺牙</span>" : row("bop") + row("pd") + row("al")}</button>`;
         })
         .join("") +

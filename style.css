@@ -9,9 +9,9 @@ body {
     14px/1.5 system-ui,
     "Microsoft JhengHei",
     sans-serif;
-  --teal: #00877f;
+  --teal: #007a73;
   --line: #dee7ec;
-  --muted: #657c8f;
+  --muted: #4f6577;
 }
 header {
   background: white;
@@ -57,11 +57,11 @@ nav {
   font-weight: 600;
   padding: 3px 8px;
   border-radius: 6px;
-  font-size: 12px;
+  font-size: 13px;
 }
 .demo {
   letter-spacing: 1px;
-  font-size: 10px;
+  font-size: 13px;
 }
 .sp {
   flex: 1;
@@ -103,6 +103,7 @@ button:disabled {
 #mic:hover,
 #send:hover {
   background: #00746e;
+  color: white;
 }
 i,
 svg.lucide {
@@ -154,11 +155,6 @@ footer {
   background: var(--teal);
   border-radius: 5px;
 }
-.panels {
-  display: grid;
-  grid-template-columns: 1.47fr 1fr;
-  gap: 20px;
-}
 article,
 dialog {
   background: white;
@@ -183,7 +179,7 @@ dialog {
   border: 0;
   padding: 6px 13px;
   background: transparent;
-  color: #607589;
+  color: #4f6577;
 }
 #quadrants .chosen {
   background: white;
@@ -252,7 +248,7 @@ canvas {
 }
 .legend {
   padding: 15px 22px;
-  font-size: 12px;
+  font-size: 13px;
   color: #587082;
   gap: 18px;
   border-top: 1px solid var(--line);
@@ -283,15 +279,15 @@ canvas {
   color: #096e68;
 }
 #target strong {
-  font-size: 32px;
-  line-height: 1.15;
+  font-size: 56px;
+  line-height: 1;
 }
 #target small {
-  color: #488781;
-  font-size: 12px;
+  color: #2f6963;
+  font-size: 13px;
 }
 #target button {
-  font-size: 12px;
+  font-size: 13px;
   padding: 6px 10px;
   border-color: #c6e6e3;
 }
@@ -308,7 +304,7 @@ canvas {
   background: #8ddbd2;
   border-radius: 4px;
 }
-.wave:last-child {
+#mic + .wave {
   transform: scaleX(-1);
 }
 #mic {
@@ -326,6 +322,11 @@ canvas {
 .live #mic {
   background: #d45766;
 }
+#nextFace {
+  min-width: 88px;
+  min-height: 52px;
+  font-weight: 700;
+}
 .live .wave div {
   animation: pulse 0.6s infinite alternate;
 }
@@ -339,7 +340,7 @@ canvas {
   text-align: center;
 }
 .privacy {
-  font-size: 12px;
+  font-size: 13px;
   margin: 5px 0 20px;
 }
 .manual {
@@ -367,7 +368,7 @@ input {
   gap: 6px;
 }
 #quick button {
-  font-size: 12px;
+  font-size: 13px;
   padding: 5px 9px;
   background: #f6f9fb;
   color: #547085;
@@ -397,6 +398,34 @@ input {
 }
 #preview .row {
   margin-top: 10px;
+}
+#preview:has(.ask) {
+  max-height: none;
+}
+.ask {
+  display: grid;
+  gap: 8px;
+}
+.ask button {
+  min-height: 44px;
+}
+.askSites {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.askSites button {
+  padding: 6px 4px;
+}
+.askSites button[aria-pressed="true"] {
+  background: var(--teal);
+  color: white;
+}
+.swap {
+  min-height: 44px;
+  margin: 4px 0 8px;
+  border: 2px solid #c26a27;
+  background: #fff6e9;
 }
 .warn {
   color: #a14a17;
@@ -429,7 +458,7 @@ tr:first-child th {
 }
 td {
   padding: 0;
-  color: #71889a;
+  color: #4f6577;
 }
 .current {
   background: #e4f7f4;
@@ -446,7 +475,7 @@ td button {
   background: #eefbf9;
 }
 .red {
-  color: #d54b59;
+  color: #c23345;
 }
 .filled {
   color: #16364a;
@@ -486,12 +515,6 @@ dialog p {
   flex-wrap: wrap;
 }
 @media (max-width: 930px) {
-  .panels {
-    grid-template-columns: 1fr;
-  }
-  .right {
-    grid-row: 1;
-  }
   #stage {
     min-height: 375px;
   }
@@ -501,7 +524,7 @@ dialog p {
   .bar {
     padding: 0 12px;
   }
-  .chart .bar small:last-child,
+  .chart .bar small:not(#qname),
   .legend small,
   .demo {
     display: none;
@@ -517,7 +540,7 @@ dialog p {
   }
   nav button {
     padding: 7px;
-    font-size: 12px;
+    font-size: 13px;
   }
   nav {
     gap: 5px;
@@ -529,25 +552,22 @@ dialog p {
     gap: 2px;
   }
   .number {
-    font-size: 12px;
-    width: 23px;
-    height: 23px;
+    font-size: 13px;
+    width: 26px;
+    height: 26px;
   }
   .tools {
     right: 3px;
     bottom: 0;
   }
   #arch {
-    font-size: 10px;
+    font-size: 13px;
     top: 4px;
     left: 4px;
   }
 }
 [hidden] {
   display: none !important;
-}
-.panels {
-  align-items: start;
 }
 #stage {
   flex: none;
@@ -598,7 +618,7 @@ dialog p {
   border-radius: 4px;
 }
 #scale {
-  font-size: 12px;
+  font-size: 13px;
   color: #ceebf6;
   background: #102d40;
   text-align: center;
@@ -623,9 +643,6 @@ dialog p {
   padding: 3px;
 }
 @media (max-width: 930px) {
-  .right {
-    grid-row: auto;
-  }
   #stage {
     height: clamp(280px, 84vw, 390px);
     min-height: 0;
@@ -633,11 +650,11 @@ dialog p {
   #wire {
     right: 4px;
     top: 4px;
-    font-size: 12px;
+    font-size: 13px;
     padding: 5px 8px;
   }
   #scale {
-    font-size: 11px;
+    font-size: 13px;
   }
   .title {
     padding: 9px 0;
@@ -656,14 +673,11 @@ dialog p {
     gap: 4px;
   }
   #quadrants button {
-    font-size: 12px;
+    font-size: 13px;
     padding: 6px 5px;
   }
   .legend {
     padding: 7px 12px;
-  }
-  .panels {
-    gap: 10px;
   }
   #target {
     margin: 8px 12px 0;
@@ -680,7 +694,7 @@ dialog p {
   }
   .privacy {
     margin: 4px 0 8px;
-    font-size: 11px;
+    font-size: 13px;
   }
   .manual {
     margin: 0 10px;
@@ -706,7 +720,7 @@ dialog p {
     display: none;
   }
   #quadrants button {
-    font-size: 11px;
+    font-size: 13px;
   }
   .bar {
     padding: 0 6px;
@@ -714,14 +728,14 @@ dialog p {
 }
 #asr {
   width: auto;
-  font-size: 12px;
+  font-size: 13px;
   color: #176966;
   background: #effaf8;
   max-width: 140px;
 }
 @media (max-width: 460px) {
   #status {
-    font-size: 11px;
+    font-size: 13px;
   }
   .right .bar {
     gap: 4px;
@@ -762,26 +776,26 @@ dialog p {
   color: white;
   border-radius: 6px;
   padding: 3px 7px;
-  font-size: 11px;
+  font-size: 13px;
 }
 #layers {
-  font-size: 12px;
+  font-size: 13px;
   flex-wrap: wrap;
 }
 #layers input {
   vertical-align: middle;
-  accent-color: #00877f;
+  accent-color: #007a73;
 }
 @media (max-width: 600px) {
   #stage {
     height: clamp(250px, 75vw, 345px);
   }
   #layers label {
-    font-size: 11px;
+    font-size: 13px;
   }
   #views button,
   #views #wire {
-    font-size: 12px;
+    font-size: 13px;
   }
 }
 #stream {
@@ -791,7 +805,7 @@ dialog p {
   border-radius: 10px;
 }
 #stream small {
-  font-size: 12px;
+  font-size: 13px;
 }
 #suspect {
   color: #996025;
@@ -814,7 +828,7 @@ dialog p {
   color: #006e68;
 }
 #faces button:last-child {
-  border-color: #00877f;
+  border-color: #007a73;
 }
 #fix,
 audio {
@@ -830,7 +844,7 @@ audio {
 #replays button {
   display: inline-block;
   padding: 3px 7px;
-  font-size: 12px;
+  font-size: 13px;
   margin-left: 6px;
 }
 #simulate {
@@ -842,23 +856,6 @@ audio {
 }
 #views button {
   touch-action: manipulation;
-}
-@media (max-width: 930px) {
-  body:has(#voice.live) header,
-  body:has(#voice.live) .title,
-  body:has(#voice.live) #quick,
-  body:has(#voice.live) #simulate {
-    display: none;
-  }
-  #stream {
-    margin: 5px 8px 0;
-  }
-  #voice {
-    margin: 12px auto 6px;
-  }
-  #replays small {
-    font-size: 11px;
-  }
 }
 .profile {
   text-align: center;
@@ -896,7 +893,7 @@ audio {
 }
 #views button,
 #views #wire {
-  min-height: 40px;
+  min-height: 44px;
   white-space: nowrap;
 }
 #stage.expanded #scene,
@@ -925,7 +922,7 @@ audio {
 }
 .panHeader span,
 .readings small {
-  font-size: 12px;
+  font-size: 13px;
   color: #9ab7c8;
 }
 .panMouth {
@@ -1047,7 +1044,7 @@ audio {
   align-items: center;
   text-align: center;
   margin-top: 4px;
-  font-size: 14px;
+  font-size: 17px;
 }
 .siteRow span {
   background: #203e53;
@@ -1089,18 +1086,18 @@ audio {
     padding: 9px 6px;
   }
   .panTooth {
-    font-size: 11px;
+    font-size: 12px;
   }
   .panRow {
     gap: 0;
   }
   .panHeader {
-    font-size: 12px;
+    font-size: 13px;
     padding: 0 5px;
   }
   .panHeader span,
   .readings small {
-    font-size: 11px;
+    font-size: 13px;
   }
   #magnify {
     gap: 8px;
@@ -1111,7 +1108,7 @@ audio {
     height: 104px;
   }
   .siteRow {
-    font-size: 12px;
+    font-size: 16px;
     gap: 2px;
   }
 }
@@ -1127,7 +1124,7 @@ audio {
     padding: 6px;
   }
   #scene .number:not(.active) {
-    font-size: 11px;
+    font-size: 13px;
     text-shadow: 0 1px 2px #142e4399;
   }
   #stage:not(.xray) #scene .number {
@@ -1171,7 +1168,7 @@ audio {
   margin: 0;
 }
 #patient small {
-  font-size: 12px;
+  font-size: 13px;
 }
 .phead small {
   color: #087b73;
@@ -1283,14 +1280,14 @@ audio {
   padding: 14px 24px;
   background: #f6f9fa;
   color: #546c7d;
-  font-size: 12px;
+  font-size: 13px;
 }
 @media (max-width: 760px) {
   .title {
     flex-wrap: wrap;
   }
   #present {
-    font-size: 12px;
+    font-size: 13px;
     margin-left: 0;
     padding: 7px 9px;
   }
@@ -1314,7 +1311,7 @@ audio {
     padding: 7px 9px;
   }
   #patient .pTools small {
-    font-size: 11px;
+    font-size: 13px;
   }
   #pSites {
     margin: 8px 0 12px;
@@ -1378,7 +1375,7 @@ audio {
 }
 @media (max-width: 600px) {
   #testLink {
-    font-size: 12px;
+    font-size: 13px;
     padding: 7px 6px;
   }
   nav {
@@ -1404,7 +1401,7 @@ audio {
   #progress {
     width: auto;
     min-width: 100px;
-    font-size: 12px;
+    font-size: 13px;
   }
   #progress b {
     float: none;
@@ -1415,7 +1412,6 @@ audio {
   }
 }
 #clinical {
-  order: 5;
   background: #fff;
   color: #203c50;
   padding: 12px 16px 14px;
@@ -1436,7 +1432,7 @@ audio {
   margin: 0;
 }
 .cTop button {
-  font-size: 12px;
+  font-size: 13px;
   padding: 5px 9px;
   border: none;
 }
@@ -1468,7 +1464,7 @@ audio {
 .cLabels,
 .cRow button.cTooth {
   display: grid;
-  grid-template-rows: 26px 20px 24px 22px 40px;
+  grid-template-rows: 28px 22px 26px 24px 40px;
   align-items: stretch;
   gap: 0;
   font-size: 14px;
@@ -1478,7 +1474,7 @@ audio {
   background: #f2f6f9;
   text-align: center;
   color: #476071;
-  font-size: 11px;
+  font-size: 13px;
 }
 .cLabels b,
 .cTooth strong,
@@ -1490,7 +1486,7 @@ audio {
 .cLabels small {
   line-height: 29px;
   margin-top: -9px;
-  font-size: 10px;
+  font-size: 13px;
   color: #2067a8;
 }
 .cScroll {
@@ -1522,7 +1518,7 @@ audio {
 }
 .cTooth small {
   color: #884308;
-  font-size: 10px;
+  font-size: 13px;
 }
 .cRow button.cActive,
 .cRow button.cTooth:hover {
@@ -1548,10 +1544,10 @@ audio {
   font-variant-numeric: tabular-nums;
 }
 .cValues:first-of-type {
-  font-size: 10px;
+  font-size: 13px;
 }
 .cValues:last-of-type {
-  font-size: 12px;
+  font-size: 13px;
 }
 .cNext {
   background: #b9eee7;
@@ -1560,7 +1556,7 @@ audio {
   color: #1c66b3;
 }
 .cValues .cBlank {
-  color: #91a4b0;
+  color: #5b7080;
   font-weight: 400;
 }
 .cValues .critical,
@@ -1568,8 +1564,8 @@ audio {
   color: #bf263c;
 }
 .cValues .positive {
-  color: #e32944;
-  font-size: 12px;
+  color: #cf1f3a;
+  font-size: 13px;
 }
 .cValues .elevated,
 .cLegend label:first-of-type {
@@ -1578,8 +1574,8 @@ audio {
 .cRow .cAbsent span {
   grid-row: 2/6;
   background: #f6f8fa;
-  color: #8295a0;
-  font-size: 12px;
+  color: #5b7080;
+  font-size: 13px;
 }
 .cRow svg {
   width: 100%;
@@ -1592,12 +1588,12 @@ audio {
   gap: 6px;
   flex-wrap: wrap;
   color: #4a6375;
-  font-size: 12px;
+  font-size: 13px;
   margin-top: 9px;
 }
 .cLegend label {
   gap: 2px;
-  font-size: 12px;
+  font-size: 13px;
 }
 .cLegend select {
   color: inherit;
@@ -1605,7 +1601,7 @@ audio {
   border: 1px solid #dee7ec;
   padding: 3px;
   border-radius: 6px;
-  font-size: 12px;
+  font-size: 13px;
 }
 .cLegend span:last-child {
   margin-left: auto;
@@ -1621,14 +1617,11 @@ audio {
     min-width: 33px;
   }
   .cLegend {
-    font-size: 11px;
+    font-size: 13px;
     gap: 4px;
   }
   .cLegend span:last-child {
     margin: 0;
-  }
-  body:has(#voice.live) #clinical {
-    display: none;
   }
 }
 .cRow button.cTooth {
@@ -1637,7 +1630,7 @@ audio {
 }
 .cLegend em {
   font-style: normal;
-  color: #e32944;
+  color: #cf1f3a;
 }
 .cLabels small {
   line-height: 30px;
@@ -1673,15 +1666,12 @@ audio {
   gap: 10px;
   margin: -8px 0 12px;
   color: #516e7e;
-  font-size: 12px;
+  font-size: 13px;
 }
 #recordBar button {
   font-size: 13px;
   color: #096d66;
   padding: 6px 10px;
-}
-#toVoice {
-  display: none;
 }
 .summaryBox {
   padding: 12px 15px;
@@ -1747,21 +1737,12 @@ button:focus-visible {
   #recordBar {
     margin: 0 0 9px;
     gap: 6px;
-    font-size: 11px;
+    font-size: 13px;
   }
   #recordBar button {
-    font-size: 12px;
+    font-size: 13px;
     padding: 7px;
     min-height: 35px;
-  }
-  #toVoice {
-    display: flex;
-  }
-  body:has(#voice.live) #recordBar {
-    display: none;
-  }
-  .right {
-    scroll-margin-top: 12px;
   }
   #modal {
     padding: 16px;
@@ -1775,45 +1756,6 @@ button:focus-visible {
   }
 }
 @media (max-width: 930px) {
-  body:has(#voice.live)
-    .left
-    :is(.bar, #views, #scale, .legend, #clinical, #layers),
-  body:has(#voice.live)
-    .right
-    :is(.bottom, .manual, #preview, #replays, #info) {
-    display: none !important;
-  }
-  body:has(#voice.live) #stage:not(.expanded) {
-    height: clamp(150px, 30dvh, 265px);
-    min-height: 0;
-  }
-  body:has(#voice.live) .panHeader {
-    display: none;
-  }
-  body:has(#voice.live) #pan .panTooth .toothPic {
-    height: clamp(27px, 6dvh, 54px);
-  }
-  body:has(#voice.live) #pan .panTooth {
-    padding: 1px 0;
-  }
-  body:has(#voice.live) #pan {
-    gap: 5px;
-    padding: 6px;
-  }
-  body:has(#voice.live) #mic {
-    height: 64px;
-    width: 64px;
-  }
-  body:has(#voice.live) .chart,
-  body:has(#voice.live) footer {
-    display: none;
-  }
-  body:has(#voice.live) #stream {
-    min-height: 86px;
-  }
-  .right .manual #words {
-    min-width: 0;
-  }
   .chart #grid {
     max-height: 65dvh;
   }
@@ -1834,6 +1776,16 @@ button:focus-visible {
     left: 0;
     z-index: 1;
   }
+  /* 動搖度 and 根叉 keep their names beside the grades while the table scrolls. */
+  #grid th[colspan="2"] {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background: #f7f9fb;
+  }
+  #grid tr:first-child th[colspan="2"] {
+    z-index: 2;
+  }
   #grid tr:has(th[rowspan]) th:nth-child(2),
   #grid tr:has(td button[data-edit]) th:first-child {
     position: sticky;
@@ -1843,15 +1795,6 @@ button:focus-visible {
   #grid th[rowspan] {
     min-width: 38px;
     max-width: 38px;
-  }
-}
-@media (max-height: 650px) and (max-width: 930px) {
-  body:has(#voice.live) .panMouth,
-  body:has(#voice.live) .right .bar {
-    display: none;
-  }
-  body:has(#voice.live) .left:has(#stage:not(.expanded)) {
-    display: none;
   }
 }
 #voice.live #mic:after {
@@ -1867,5 +1810,775 @@ button:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   .live .wave div {
     animation: none;
+  }
+}
+#reading {
+  margin: 9px 14px 0;
+  padding: 6px 8px 8px 12px;
+  background: #fff8e6;
+  border: 1px solid #f0dba8;
+  border-radius: 10px;
+}
+#reading small {
+  color: #6d5520;
+}
+#reading button,
+#readingOn {
+  font-size: 13px;
+  min-height: 44px;
+  padding: 4px 10px;
+}
+#readingText {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px 28px;
+  margin: 2px 0 0;
+  color: #193449;
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: 5px;
+}
+#readingText span {
+  white-space: nowrap;
+}
+#broken {
+  display: grid;
+  gap: 4px;
+  margin: 12px 14px 0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: #b3261e;
+  color: white;
+  font-size: 18px;
+}
+#broken[hidden] {
+  display: none;
+}
+#handsfree,
+#way {
+  align-self: center;
+  margin: 0 0 12px;
+  min-height: 44px;
+  font-size: 14px;
+}
+#rest {
+  min-height: 44px;
+}
+#unchecked .row {
+  margin: 8px 0;
+}
+#unchecked button {
+  min-height: 44px;
+}
+#tones {
+  display: grid;
+  gap: 6px;
+}
+#tones button {
+  min-height: 44px;
+  text-align: left;
+}
+#readingOn {
+  align-self: center;
+  margin: 0 0 12px;
+  border: 0;
+  background: #f1f8f8;
+  color: #00736b;
+}
+/* Mobility and furcation grades */
+.gradeField {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 10px;
+  font-weight: 600;
+}
+.gradeField select {
+  width: 100%;
+  font-weight: 400;
+}
+#modal ul {
+  margin: 4px 0 14px;
+  padding-left: 20px;
+}
+#grid th small {
+  display: block;
+  font-size: 13px;
+  font-weight: 400;
+}
+#grid .unsure {
+  color: #8f3f0a;
+  background: #ffedd6;
+  font-weight: 700;
+}
+/* Deep pockets, with the limits of the chart above */
+#grid button.elevated {
+  background: #fff1df;
+  color: #9a4c00;
+  font-weight: 700;
+}
+#grid button.critical {
+  background: #fde8eb;
+  color: #b01f35;
+  font-weight: 700;
+}
+/* Uncommon values, for a second look. Orange and red mean depth, so this is
+   violet everywhere. */
+#grid button.odd,
+.cValues .odd,
+.got .odd,
+#faces button.odd {
+  outline: 2px dashed #7443b8;
+  outline-offset: -2px;
+}
+#grid button.odd:not(.elevated, .critical) {
+  background: #f3edfb;
+  color: #54308a;
+  font-weight: 700;
+}
+#deepList {
+  margin: 10px 4px 0;
+  font-size: 16px;
+  font-weight: 650;
+}
+/* The face just heard */
+.got {
+  text-align: center;
+  color: #0b4a46;
+}
+.got > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px 14px;
+}
+.got b {
+  font-size: 40px;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+  padding: 0 3px;
+  border-bottom: 3px solid transparent;
+}
+/* The latest value of a face that is not finished yet */
+.got .now {
+  border-color: var(--teal);
+}
+.got .maybe {
+  color: #8f3f0a;
+}
+.got i {
+  font-size: 22px;
+  font-style: normal;
+  vertical-align: middle;
+}
+/* Touch targets of at least 44px, for gloved hands. The mouth overview is the
+   exception: sixteen teeth share one row, and the table below does the same job. */
+button,
+select,
+#testLink,
+dialog input {
+  min-height: 44px;
+}
+.number,
+.panTooth {
+  min-height: 0;
+}
+.tools button,
+#send {
+  min-width: 44px;
+}
+#testLink {
+  display: flex;
+  align-items: center;
+}
+#layers label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 6px;
+}
+#layers input {
+  width: 20px;
+  height: 20px;
+}
+#grid table {
+  min-width: 1200px;
+  font-size: 15px;
+}
+#grid td button {
+  min-height: 44px;
+  font-variant-numeric: tabular-nums;
+}
+#grid td .filled,
+#grid td .red {
+  font-size: 18px;
+}
+#faces button {
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+}
+#faces b {
+  display: inline;
+  font-size: 15px;
+}
+#faces small {
+  margin-left: 8px;
+}
+#faces span {
+  display: block;
+}
+.chart .bar {
+  flex-wrap: wrap;
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+@media (max-width: 930px) {
+  #views button,
+  #views #wire,
+  #recordBar button,
+  #reading button,
+  #readingOn,
+  .bottom button,
+  #grid td button {
+    min-height: 44px;
+  }
+}
+.aside {
+  color: var(--muted);
+}
+.toothSigns {
+  color: #ffc6a5;
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 1.15;
+}
+@media (max-width: 650px) {
+  .toothSigns {
+    font-size: 12px;
+    letter-spacing: -0.5px;
+  }
+}
+@media (min-width: 350px) {
+  .left .bar h2 {
+    white-space: nowrap;
+  }
+}
+#setAside {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chart .bar small#restDone {
+  display: block;
+}
+.chart .bar small#restDone:empty {
+  display: none;
+}
+#way {
+  max-width: 100%;
+  white-space: normal;
+}
+dialog .way {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  min-height: 44px;
+  padding: 8px 0;
+}
+dialog .way input {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  margin-top: 2px;
+}
+dialog .way small {
+  display: block;
+}
+/* The list of ways is longer than a phone screen. Keep its button in view. */
+#useWay {
+  position: sticky;
+  bottom: 0;
+  width: 100%;
+  box-shadow: 0 0 0 10px white;
+}
+/* The record bar and the dialogs about a whole record. */
+#saved {
+  margin: 6px 4px 0;
+  color: #516e7e;
+  font-size: 13px;
+}
+#recordBar .danger {
+  color: #aa3033;
+}
+.examFields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-top: 12px;
+}
+.examFields label,
+dialog .keep,
+.pick label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+}
+.examFields input[type="date"],
+.examFields select {
+  width: auto;
+  min-width: 130px;
+  font-size: 16px;
+}
+.examFields .tick {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+.examFields .tick input {
+  width: 20px;
+}
+.examFields small {
+  flex-basis: 100%;
+}
+.examFields small:empty {
+  display: none;
+}
+dialog .keep {
+  margin-top: 14px;
+}
+dialog .keep select {
+  width: auto;
+  font-size: 16px;
+}
+.savedRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+.savedRow span {
+  flex: 1 1 200px;
+}
+.savedRow button {
+  margin-top: 0;
+}
+.pick {
+  margin-top: 12px;
+}
+.pick select,
+.pick input {
+  width: 100%;
+  font-size: 15px;
+}
+.pick input {
+  margin-top: 6px;
+}
+.exams {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  margin: 14px 0 10px;
+  font-size: 13px;
+}
+.exams b {
+  display: block;
+  font-size: 15px;
+}
+#modal h3 {
+  margin: 14px 0 4px;
+  font-size: 15px;
+}
+#modal ul {
+  margin: 4px 0;
+  padding-left: 20px;
+  line-height: 1.8;
+}
+#log details {
+  border-top: 1px solid var(--line);
+  padding: 4px 0;
+  font-size: 14px;
+}
+#log summary {
+  min-height: 44px;
+  align-content: center;
+  cursor: pointer;
+}
+#log .fixed {
+  font-weight: 700;
+}
+@media (max-width: 930px) {
+  #saved .wide {
+    display: none;
+  }
+}
+
+/* A tick box is as large as a tick box, and its whole line can be pressed. */
+dialog label:has(> [type="checkbox"]) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+}
+dialog [type="checkbox"] {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  min-height: 0;
+  margin: 0;
+}
+
+/* ---- Three screens: 報數, 核對, 說明 ---- */
+body[data-mode="read"] [data-for]:not([data-for="read"]),
+body[data-mode="check"] [data-for]:not([data-for="check"]),
+body[data-mode="show"] [data-for]:not([data-for="show"]) {
+  display: none !important;
+}
+main {
+  padding-top: 12px;
+}
+#modes {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  padding: 4px;
+  background: #e3ebf0;
+  border-radius: 12px;
+}
+#modes button {
+  border: 0;
+  background: transparent;
+  font-size: 16px;
+  font-weight: 650;
+}
+#modes [aria-pressed="true"] {
+  background: white;
+  color: var(--teal);
+  box-shadow: 0 1px 5px #17364a20;
+}
+#quadrants {
+  margin: 8px 0;
+  background: transparent;
+  padding: 0;
+  gap: 4px;
+}
+#quadrants button {
+  flex: 1;
+  padding: 6px 4px;
+  background: #eff4f7;
+  font-size: 14px;
+}
+body[data-mode="read"] .title {
+  display: none;
+}
+#clinical {
+  border: 1px solid var(--line);
+  border-radius: 17px;
+}
+#recordBar {
+  margin: 0 0 8px;
+}
+#records {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+#records button {
+  flex: 1;
+}
+.chart {
+  margin-top: 12px;
+}
+
+/* 報數 fills the screen. The tooth and the microphone keep their places and only
+   the part between them scrolls, however much there is to show. */
+body[data-mode="read"]:not(:has(.right[hidden])) {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+}
+body[data-mode="read"]:not(:has(.right[hidden])) main {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 8px;
+}
+body[data-mode="read"]:not(:has(.right[hidden])) footer {
+  display: none;
+}
+.right {
+  flex: 1;
+  /* A very low window scrolls instead of squeezing everything. */
+  min-height: 300px;
+  width: 100%;
+  max-width: 820px;
+  margin: 0 auto;
+}
+#target,
+#base {
+  flex: none;
+}
+#target {
+  margin: 10px 14px 0;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+#target strong {
+  font-size: 76px;
+  letter-spacing: -2px;
+}
+#target > div:not([class]) {
+  flex: 1;
+  min-width: 0;
+}
+/* The side, as large as a glance needs it */
+#target > div:not([class]) b {
+  display: block;
+  font-size: 30px;
+  line-height: 1.15;
+}
+#target > div:not([class]) span {
+  display: block;
+  font-size: 16px;
+  font-weight: 650;
+  /* 近心 stays in one piece. */
+  word-break: keep-all;
+}
+#target .full {
+  font-size: 20px;
+}
+/* What was just read, on a line of its own */
+#target .got {
+  order: 2;
+  flex: 1 0 100%;
+  padding-top: 4px;
+  border-top: 1px solid #ceeeea;
+}
+#target .got > small {
+  font-size: 15px;
+}
+#target .sp {
+  display: none;
+}
+/* A wide window has room beside the tooth, and little below it. */
+@media (min-width: 931px) {
+  #target .got {
+    order: 0;
+    flex: none;
+    padding-top: 0;
+    border-top: 0;
+  }
+}
+#between {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-bottom: 8px;
+}
+#base {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--line);
+  background: white;
+}
+#base #voice {
+  margin: 8px 0 10px;
+}
+#base .privacy {
+  margin: 0;
+}
+#speak {
+  font-size: 16px;
+}
+#hold {
+  min-width: 88px;
+  min-height: 52px;
+  font-size: 16px;
+  font-weight: 700;
+}
+#hold:not([hidden]) ~ .wave {
+  display: none;
+}
+#stream,
+#reading,
+#broken,
+#talk,
+#whole {
+  margin: 8px 14px 0;
+}
+#whole summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  color: #00736b;
+  cursor: pointer;
+}
+#whole p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+#nextHint {
+  display: block;
+  margin-top: 4px;
+}
+#nextHint[hidden] {
+  display: none;
+}
+#preview:not(:empty) {
+  max-height: none;
+  overflow: visible;
+  margin: 8px 14px 0;
+}
+/* The buttons that write or cancel stay just above the microphone. */
+#preview > .row {
+  bottom: -8px;
+  margin: 10px -12px -12px;
+  padding: 8px 12px;
+  border-radius: 0 0 10px 10px;
+  box-shadow: 0 -6px 8px #f3f8fa;
+}
+#preview > .row button {
+  min-height: 48px;
+}
+#talk {
+  padding: 12px 14px;
+  border: 2px solid var(--teal);
+  border-radius: 12px;
+  background: #effaf8;
+  color: #0b4a46;
+}
+#talk b {
+  font-size: 20px;
+  line-height: 1.5;
+}
+#talk .row {
+  margin-top: 8px;
+  flex-wrap: wrap;
+}
+#talk button {
+  flex: 1;
+  min-height: 52px;
+  font-size: 16px;
+}
+#talk button:first-child {
+  background: var(--teal);
+  color: white;
+  border: 0;
+}
+#more {
+  margin: 12px 14px 0;
+}
+#more summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  color: #00736b;
+  cursor: pointer;
+}
+#more summary:before {
+  content: "＋";
+  margin-right: 6px;
+}
+#more[open] summary:before {
+  content: "－";
+}
+#more > button,
+#more > label {
+  width: 100%;
+  margin: 0 0 8px;
+}
+#more #asr {
+  flex: 1;
+  max-width: none;
+  font-size: 15px;
+}
+#more .manual,
+#more #quick {
+  margin: 0 0 8px;
+}
+#more .bottom {
+  padding: 0;
+  border: 0;
+  flex-wrap: wrap;
+}
+/* While listening there is nothing on this screen but what was heard. */
+body:has(#voice.live)
+  :is(#preview, #whole, #more, #info, #replays, #base .privacy) {
+  display: none;
+}
+@media (max-width: 930px) {
+  #base .wave {
+    display: none;
+  }
+  /* A draft that waits for an answer needs the room, and the quadrant can not
+     change meanwhile. */
+  body[data-mode="read"]:has(#preview:not(:empty))
+    :is(header, #quadrants, .privacy, #target > button) {
+    display: none;
+  }
+  body[data-mode="read"]:has(#voice.live)
+    :is(header, #modes, #saved, #quadrants) {
+    display: none;
+  }
+  body:has(#voice.live) main {
+    padding-top: 6px;
+  }
+  main {
+    padding-top: 8px;
+  }
+  #target {
+    margin: 8px 8px 0;
+    padding: 8px 12px;
+  }
+  #target strong {
+    font-size: 72px;
+  }
+  #target .got b {
+    font-size: 38px;
+  }
+  #stream,
+  #reading,
+  #broken,
+  #talk,
+  #preview:not(:empty),
+  #whole,
+  #more {
+    margin-left: 8px;
+    margin-right: 8px;
+  }
+  #base #mic {
+    width: 64px;
+    height: 64px;
+  }
+}
+/* A phone held sideways: the tooth and the microphone on the left. */
+@media (max-height: 480px) and (min-width: 560px) {
+  .right {
+    min-height: 0;
+    display: grid;
+    grid-template: 1fr auto / minmax(230px, 42%) 1fr;
+    max-width: none;
+  }
+  #target {
+    align-content: start;
+    overflow: auto;
+  }
+  #between {
+    grid-area: 1 / 2 / 3 / 3;
+  }
+  #base {
+    grid-area: 2 / 1;
+    border-top: 0;
   }
 }

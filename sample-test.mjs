@@ -1,4 +1,5 @@
 import { chromium } from "playwright-core";
+import { tools } from "./screen.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 const b = await chromium.launch({
@@ -13,7 +14,7 @@ try {
   p.on("pageerror", (e) => console.log("ERROR", e));
   p.setDefaultTimeout(15000);
   await p.goto("http://localhost:3000/");
-  await p.waitForSelector('[data-view="pano"][aria-pressed="true"]');
+  await tools(p);
   await p.fill("#words", "三四");
   const [s] = await Promise.all([
     p.waitForEvent("popup"),
