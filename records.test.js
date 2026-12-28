@@ -115,6 +115,13 @@ test("a stored chart comes back with the place and the order it was said in", ()
   // 重來 steps back through the order, so it must clear the same face.
   assert.deepEqual(parse(back[0], "重來").s, parse(all[0], "重來").s);
 });
+test("faces that stay in doubt are still in doubt after a restart", () => {
+  const all = mouth();
+  all[0] = parse(all[0], "343434 ".repeat(7) + "一八缺牙").s;
+  const [back] = unpack(JSON.parse(JSON.stringify(pack(all))));
+  assert.deepEqual(back, all[0]);
+  assert.equal(parse(back, "繞回 333333 下一顆").s.loose.length, 7);
+});
 test("a whole-mouth route comes back too", () => {
   const all = arrange(setReport(mouth(), "pd"), "arch");
   all[0] = parse(all[0], "323 退縮121 下一顆 434").s;

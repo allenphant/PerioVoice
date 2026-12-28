@@ -1,7 +1,14 @@
 // Keeps the chart on this device while someone works, and shows what belongs to a
 // whole record: its examination, its changes, other records and comparisons.
 // main.js owns the chart. This file is told through sync() after every change.
-import { arrange, cursor, looseOf, setLoose } from "./chart.js";
+import {
+  arrange,
+  cursor,
+  lateOf,
+  looseOf,
+  setLate,
+  setLoose,
+} from "./chart.js";
 import {
   fileName,
   fullFile,
@@ -62,6 +69,7 @@ export const pack = (all) => ({
     at: s.at,
     h: s.h,
     loose: looseOf(s),
+    late: lateOf(s),
     straddled: !!s.straddled,
     unchecked: !!s.unchecked,
   })),
@@ -85,6 +93,7 @@ export function unpack({ data, route, sections = [] }) {
     )
       s.h = kept.h.map(({ n, j, p }) => ({ n, j, p }));
     setLoose(s, kept.loose ?? []);
+    setLate(s, kept.late ?? []);
     if (kept.straddled) s.straddled = true;
     if (kept.unchecked) s.unchecked = true;
   });
@@ -550,13 +559,10 @@ export function shelf(app) {
           const gone = document.createElement("button");
           gone.className = "danger";
           gone.textContent = "刪除";
-          gone.onclick = () => {
-            if (gone.textContent !== "刪除") {
-              store.drop(other);
-              return row.remove();
-            }
-            gone.textContent = "確定刪除？";
-          };
+          twice(gone, "確定刪除？", () => {
+            store.drop(other);
+            row.remove();
+          });
           row.append(gone);
           return row;
         }),
@@ -780,7 +786,8 @@ export function shelf(app) {
     };
     list();
   }
-  // Runs only on a second press. One that follows at once is a double tap.
+  // Runs only on a second press. One that follows at once is a double tap. The focus
+  // leaves the button, or a pedal would press it again. Tab still brings it back.
   function twice(button, sure, run) {
     const label = button.textContent;
     let since = null;
@@ -790,6 +797,7 @@ export function shelf(app) {
         since = performance.now();
         button.dataset.sure = "";
         button.textContent = sure;
+        $("close")?.focus({ preventScroll: true });
       } else if (performance.now() - since > DOUBLE) run();
     };
     button.undo = () => {

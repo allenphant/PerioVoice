@@ -25,6 +25,8 @@ import {
   fi,
   goTo,
   init,
+  isSkipped,
+  lateOf,
   legs,
   loss,
   looseOf,
@@ -34,6 +36,7 @@ import {
   route,
   setEntrance,
   setGrade,
+  setLate,
   setLoose,
   setReport,
   setSite,
@@ -118,7 +121,7 @@ export function parse(state, raw) {
     aside = [],
     broken = [],
     maybeTooth = [],
-    // Teeth called missing only when they were all that a side still lacked.
+    // Faces that nothing confirms any more, see keepDoubt().
     late = [];
   // Words that were already carried out ahead of their turn, by their offset.
   const done = new Map();
@@ -418,9 +421,11 @@ export function parse(state, raw) {
     });
   };
   // The count fits here. That says nothing about an earlier part of the route,
-  // which may have been left with faces in doubt, see declareMissing().
+  // and nothing about faces that stay in doubt, see keepDoubt().
   const settleHere = () => {
-    const here = looseFaces().map((f) => faceKey(f.n, f.j));
+    const here = looseFaces()
+      .map((f) => faceKey(f.n, f.j))
+      .filter((k) => !lateOf(s).includes(k));
     setLoose(
       s,
       looseOf(s).filter((k) => !here.includes(k)),
@@ -428,9 +433,16 @@ export function parse(state, raw) {
     settledHere = true;
     straddle(false);
   };
-  // Teeth that turn out to be missing when a side has no other gap left could also
-  // hide a lost face: then every value is one tooth off. So nothing confirms the
-  // faces of this side any more, unless 下一顆 did.
+  // When only the last tooth or two of a side are open, a lost face looks just the
+  // same: every value behind it sits one tooth off, and 18 is what seems unread.
+  // Calling that tooth missing, reading it by name or leaving it out fills the gap,
+  // so from then on no count can show the loss. Only 下一顆 before that does.
+  const keepDoubt = () => {
+    const list = looseFaces();
+    setLate(s, [...lateOf(s), ...list.map((f) => faceKey(f.n, f.j))]);
+    for (const f of list)
+      if (!late.some((a) => a.n === f.n && a.j === f.j)) late.push(f);
+  };
   const declareMissing = (teeth) => {
     const c = cursor(s),
       reading = c && !c.wait;
@@ -439,14 +451,7 @@ export function parse(state, raw) {
       log.push(n + " 缺牙");
     }
     const now = cursor(s);
-    if (
-      reading &&
-      (!now || (now.wait && !now.gaps.length)) &&
-      looseFaces().length
-    ) {
-      s.late = true;
-      late.push(...teeth);
-    }
+    if (reading && (!now || (now.wait && !now.gaps.length))) keepDoubt();
   };
   // Teeth named in front of a command, and how many of the first ones could also
   // be the depths read just before it.
@@ -657,6 +662,19 @@ export function parse(state, raw) {
     for (const t of missing) t.is_missing = true;
     return list;
   };
+  // Faces up to here that still lack a value and were not left out on purpose.
+  const openFaces = () => {
+    const c = cursor(s);
+    return c?.wait
+      ? c.gaps
+      : legs(s)
+          .slice(0, s.leg + 1)
+          .flatMap((leg) => leg.faces)
+          .filter(
+            (f) =>
+              face(f.t, f.j).some((a) => a.pd === null) && !isSkipped(f.t, f.j),
+          );
+  };
   // One or two teeth at the very end of this part without any value. A wisdom tooth
   // that is not there is easily forgotten until then.
   const forgotten = (list) => {
@@ -676,6 +694,8 @@ export function parse(state, raw) {
       ? list.map((f) => f.t.tooth)
       : [];
   };
+  const atTail = (t, j) =>
+    forgotten(openFaces()).includes(t.tooth) && stepOf(t.tooth, j) >= 0;
   // Where reading goes on once these teeth are gone.
   const goesOn = (gone) => {
     const next = legs(s)[s.leg + 1].faces.find(
@@ -711,20 +731,7 @@ export function parse(state, raw) {
     const c = cursor(s);
     check(c, "這裡已經量完");
     check(s.h.length, "請先完成外側三個位點");
-    const open = () => {
-      const c = cursor(s);
-      return c?.wait
-        ? c.gaps
-        : legs(s)
-            .slice(0, s.leg + 1)
-            .flatMap((leg) => leg.faces)
-            .filter(
-              (f) =>
-                face(f.t, f.j).some((a) => a.pd === null) &&
-                !f.t.skipped?.includes(f.j ? "lingual" : "buccal"),
-            );
-    };
-    let list = open(),
+    let list = openFaces(),
       gone = forgotten(list);
     const from = at + m[0].length;
     for (let said, p = from; gone.length; p = said.at + said.length) {
@@ -732,7 +739,7 @@ export function parse(state, raw) {
       if (!said) break;
       declareMissing(said.teeth);
       done.set(said.at, said.length);
-      list = open();
+      list = openFaces();
       gone = forgotten(list);
     }
     if (gone.length) {
@@ -777,10 +784,10 @@ export function parse(state, raw) {
             names +
             " 缺牙」，或點下面。" +
             (doubted &&
-              name(looseFaces()[0].n, looseFaces()[0].j) +
-                "起沒說過「下一顆」，如果 " +
-                names +
-                " 還在，就是前面漏報了。")
+              names +
+                " 還在的話，先看 " +
+                looseFaces().at(-1).n +
+                " 的數字對不對，不對就是前面漏了一面。")
           : where +
             " 還沒報完，還不能換邊。" +
             (doubted && doubted + " 沒有對齊，前面可能漏報了一面。"),
@@ -838,12 +845,7 @@ export function parse(state, raw) {
         (next.jaw === word.slice(1) && next.jaw !== all[s.leg].jaw),
       "接下來是" + next.name + "，請確認要去的地方",
     );
-    if (s.late) {
-      // Those faces stay in doubt, see declareMissing().
-      delete s.late;
-      settledHere = true;
-      straddle(false);
-    } else settleHere();
+    settleHere();
     goTo(s, s.leg + 1);
     moved = true;
     const to = cursor(s);
@@ -1387,6 +1389,7 @@ export function parse(state, raw) {
             });
           if (go(jump)) continue;
         }
+        if (atTail(t, j)) keepDoubt();
         setSkipped(t, j, true);
         log.push(name(t.tooth, j) + " 留白");
         // Leaving out the tooth whose turn it is shows that the count fits.
@@ -1405,6 +1408,7 @@ export function parse(state, raw) {
             ["略過「跳到 " + n + "」", ""],
           ]);
         else {
+          if (atTail(t, j)) keepDoubt();
           setSkipped(t, j, false);
           settleHere();
           goTo(s, leg, n);
@@ -1824,7 +1828,7 @@ export function parse(state, raw) {
       asks,
       aside,
       broken,
-      late,
+      late: late.filter((f) => lateOf(s).includes(faceKey(f.n, f.j))),
       // Depths that may have been a tooth, with the command that reads them so.
       maybeTooth: maybeTooth.filter((a) =>
         spans.some((b) => b.n === a.n && b.j === a.j && b.offset === a.offset),

@@ -535,3 +535,42 @@ test("faces stay in doubt when the last tooth was called missing late", () => {
     "從這一面重報",
   );
 });
+
+test("filling the last gap by hand hides no lost face", () => {
+  const seven = [11, 12, 13, 14, 15, 16, 17].map((n) => n + "-0"),
+    outer = (s) => seven.filter((k) => s.loose?.includes(k)),
+    // 14 was not heard, so the values of 15 to 18 sit one tooth further in front.
+    heard = [2, 3, 4, 6, 7, 8, 9]
+      .map((d) => (d + "9").repeat(3) + " ")
+      .join(""),
+    [, back, blank] = stop(init(1), heard + "繞回").asks[0].choices,
+    eight = "999999 ",
+    inner = "繞回 333333 下一顆";
+  assert.match(back.label, /回去報 18/);
+  assert.match(blank.label, /留白/);
+  for (const text of [
+    back.text + eight + inner,
+    back.text + eight + "下一顆 " + inner,
+    heard + "跳到一八 " + eight + inner,
+    heard + "繞回 跳到一八 " + eight + inner,
+    heard + "18外側跳過 " + inner,
+    blank.text + " 333333 下一顆",
+  ]) {
+    const { s, late } = parse(init(1), text);
+    assert.deepEqual(outer(s), seven, text);
+    assert.equal(late.length, 7, text);
+  }
+  // Said face by face, nothing can be lost.
+  const checked = "343434 下一顆 ".repeat(7);
+  for (const text of ["跳到一八 " + eight, "18外側跳過 "]) {
+    const { s, late } = parse(init(1), checked + text + inner);
+    assert.deepEqual([outer(s), late], [[], []], text);
+  }
+  // Reading a face again settles it, and only that one.
+  const again = run(run(init(1), back.text + eight), "14號外側重報 555555");
+  assert.ok(!again.late.includes("14-0") && again.late.includes("13-0"));
+  // Another route keeps the marks too.
+  const [mouth] = arrange([again, ...[2, 3, 4].map(init)], "arch");
+  assert.equal(outer(mouth).length, 7);
+  assert.deepEqual([...mouth.late].sort(), [...again.late].sort());
+});

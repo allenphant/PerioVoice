@@ -1044,11 +1044,15 @@ function review() {
   // at hand further down.
   const more = draft ? besides(draft) : [];
   if (more.length) line("另外記了：" + more.join("、"));
-  if (draft?.late.length)
-    line(
-      draft.late.join("、") +
-        " 是報完才說缺牙。這一側沒說過「下一顆」，請看一下牙號對不對。",
+  if (draft?.late.length) {
+    const [first, last] = [draft.late[0], draft.late.at(-1)].map(
+      (a) => a.n + " " + side[a.j],
     );
+    line(
+      (first === last ? first : first + "到 " + last) +
+        "沒說過「下一顆」，可能漏了一面，請看一下牙號對不對。",
+    );
+  }
   $("whole").hidden = !draft?.log.length;
   $("whole").lastElementChild.textContent = draft?.log.join("　") ?? "";
   let row = document.createElement("div");

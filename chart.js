@@ -8,7 +8,8 @@
 //              skipped, the sides someone chose to leave empty.
 // A section    the teeth one walk covers: a quadrant, or the whole mouth. loose
 //              names the faces read since the count was last known to fit. When it
-//              stops fitting, any of them can be wrong. Kept with the values.
+//              stops fitting, any of them can be wrong. Kept with the values. late
+//              names those of them that nothing will confirm any more.
 import { defaults } from "./scales.js";
 import { legsOf } from "./routes.js";
 export const sides = ["buccal", "lingual"],
@@ -172,6 +173,16 @@ export const looseOf = (s) => s.loose ?? [];
 export function setLoose(s, list) {
   if (list.length) s.loose = [...new Set(list)];
   else delete s.loose;
+  setLate(s, lateOf(s));
+}
+// The loose faces that no later count can confirm: the last tooth of their side was
+// settled by hand, so a lost face would not show any more. Reading them again does.
+export const lateOf = (s) => s.late ?? [];
+export function setLate(s, list) {
+  const loose = looseOf(s),
+    kept = [...new Set(list)].filter((k) => loose.includes(k));
+  if (kept.length) s.late = kept;
+  else delete s.late;
 }
 export function setSkipped(t, j, on) {
   const list = sides.filter((k, i) => (i === j ? on : isSkipped(t, i)));
@@ -293,6 +304,7 @@ export function arrange(states, key, places = []) {
         .flatMap(looseOf)
         .filter((k) => list.some((t) => k.startsWith(t.tooth + "-"))),
     );
+    setLate(s, states.flatMap(lateOf));
     return resume(s, places[i]);
   });
 }
