@@ -30,6 +30,19 @@
     { "id": "復原", "group": "取消", "spoken": "复原", "words": "复原" },
     { "id": "重來", "group": "重來", "asked": true, "spoken": "崇来", "words": "重来" },
     { "id": "重新", "group": "重來", "spoken": "崇新", "words": "重新" },
-    { "id": "刪除", "group": "重來", "spoken": "删除", "words": "删除" }
+    { "id": "刪除", "group": "重來", "spoken": "删除", "words": "删除" },
+    { "id": "暫停", "group": "暫停", "asked": true, "spoken": "暂停", "words": "暂停" },
+    { "id": "停止", "group": "暫停", "spoken": "停止", "words": "停止" },
+    { "id": "休息", "group": "暫停", "spoken": "休息", "words": "休息" },
+    { "id": "恢復", "group": "繼續", "spoken": "恢复", "words": "恢复" },
+    { "id": "開始", "group": "繼續", "spoken": "开始", "words": "开始" },
+    { "id": "確認", "group": "確認", "asked": true, "spoken": "确认", "words": "确认" },
+    { "id": "確定", "group": "確認", "spoken": "确定", "words": "确定" },
+    { "id": "寫入", "group": "確認", "spoken": "写入", "words": "写入" },
+    { "id": "儲存", "group": "確認", "spoken": "储存", "words": "储存" },
+    { "id": "存檔", "group": "確認", "spoken": "存档", "words": "存档" },
+    { "id": "放棄", "group": "取消", "spoken": "放弃", "words": "放弃" },
+    { "id": "作廢", "group": "取消", "spoken": "作废", "words": "作废" },
+    { "id": "清空", "group": "取消", "spoken": "清空", "words": "清空" }
   ]
 }

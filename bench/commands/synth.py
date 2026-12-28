@@ -5,7 +5,10 @@ python3 bench/commands/synth.py VOICES OUT SET   (needs ffmpeg, sherpa-onnx, num
 VOICES holds the unpacked sherpa-onnx tts-models releases kokoro-multi-lang-v1_1,
 vits-icefall-zh-aishell3 and matcha-icefall-zh-baker, plus vocos-22khz-univ.onnx.
 SET is words (every candidate between digits), digits (digits only), teeth (six
-digits then 下一顆, tooth after tooth) or mixed (the recommended words together).
+digits then 下一顆, tooth after tooth), mixed (the recommended words together),
+single (each command said alone), talk (sentences
+to a patient or assistant with none of the commands) or session (all ten commands
+where they belong).
 """
 import json, multiprocessing, pathlib, random, subprocess, sys
 
@@ -98,6 +101,41 @@ def mixed(folder):
     return jobs
 
 
+def single(folder):
+    jobs, rng = [], random.Random(5)
+    known = json.loads((HERE / 'commands.json').read_text())['commands']
+    chosen = [c for c in known if c['group'] in ('暫停', '繼續', '確認', '取消') or c['id'] == '繼續']
+    chosen += [c for c in known if c['id'] in ('下一顆', '出血', '返回', '前往', '跳過', '重來')]
+    for n, c in enumerate(chosen):
+        voices = [('kokoro', s) for s in rng.sample(KOKORO, 20)] + [('aishell', s) for s in rng.sample(AISHELL, 40)] + [('matcha', 0)] * 3
+        for i, (voice, sid) in enumerate(voices):
+            jobs.append(job(folder, f'{n:02}-{voice}-{i}', voice, sid, [.9, 1, 1.15][i % 3], 'none', [c['id']]))
+    return jobs
+
+
+def talk(folder):
+    lines = (HERE / 'talk.txt').read_text().split()
+    jobs, rng = [], random.Random(6)
+    for i, line in enumerate(lines):
+        for voice, sid in [('kokoro', s) for s in rng.sample(KOKORO, 2)] + [('aishell', s) for s in rng.sample(AISHELL, 4)] + [('matcha', 0)]:
+            j = job(folder, f'{i:02}-{voice}-{sid}', voice, sid, rng.choice([1, 1.15, 1.3]), 'none', [])
+            jobs.append({**j, 'said': line})
+    return jobs
+
+
+def session(folder):
+    jobs, rng = [], random.Random(7)
+    voices = [('kokoro', s) for s in KOKORO][::3] + [('aishell', s) for s in rng.sample(AISHELL, 60)] + [('matcha', 0)] * 6
+    for i, (voice, sid) in enumerate(voices):
+        parts = []
+        for _ in range(3):
+            parts += [pairs(3, rng)] + rng.choice([['出血'], []]) + ['下一顆']
+            parts += rng.choice([['暫停', '繼續'], ['暫停', '繼續'], ['取消'], ['重來'], ['跳過'], ['返回']])
+        parts += [pairs(3, rng), '確認']
+        jobs.append(job(folder, f'{i:03}-{voice}', voice, sid, rng.choice([.9, 1, 1.15, 1.3]), rng.choice(['none', 'short']), parts))
+    return jobs
+
+
 engines = {}
 
 
@@ -137,7 +175,7 @@ if __name__ == '__main__':
     kind = sys.argv[3]
     folder = pathlib.Path(sys.argv[2]) / kind
     folder.mkdir(parents=True, exist_ok=True)
-    jobs = dict(words=words, digits=digits, teeth=teeth, mixed=mixed)[kind](folder)
+    jobs = dict(words=words, digits=digits, teeth=teeth, mixed=mixed, single=single, talk=talk, session=session)[kind](folder)
     # Slow voices first, so the four workers finish together.
     with multiprocessing.Pool(4) as pool:
         pool.map(speak, sorted(jobs, key=lambda j: j['voice'] != 'kokoro'), chunksize=1)

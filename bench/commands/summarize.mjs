@@ -13,7 +13,8 @@ for (const arg of process.argv.slice(3)) {
     const run = (total[name] ||= {});
     for (const row of [
       `${r.kind} ${clear} total`,
-      name.startsWith("words") && `${r.command} ${clear}`,
+      (name.startsWith("words") || name.startsWith("alone")) &&
+        `${r.command} ${clear}`,
     ]) {
       if (!row) continue;
       const t = (run[row] ||= { clips: 0, others: {} });

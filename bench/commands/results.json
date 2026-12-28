@@ -174,5 +174,401 @@
   "PR #1 piper clips: 下一顆": {
     "digits earlier clips total": {"clips":30,"others":{},"spoken":0,"heard":0,"asDigits":0,"asOther":0,"silent":0,"digits":1440,"dropped":21,"extra":2,"wrong":0,"digitAsCommand":0,"falseCommand":0},
     "embed earlier clips total": {"clips":30,"others":{},"spoken":0,"heard":0,"asDigits":0,"asOther":0,"silent":0,"digits":1440,"dropped":22,"extra":2,"wrong":0,"digitAsCommand":0,"falseCommand":0}
+  },
+  "words: four extra words, six in the grammar": {
+    "embed clear total": {"clips":32,"others":{"出血":19,"?下":12},"spoken":96,"heard":0,"asDigits":59,"asOther":31,"silent":6,"digits":512,"dropped":7,"extra":11,"wrong":25,"digitAsCommand":0,"falseCommand":0},
+    "繼續 clear": {"clips":8,"others":{"出血":10},"spoken":24,"heard":0,"asDigits":14,"asOther":10,"silent":0,"digits":128,"dropped":1,"extra":5,"wrong":2,"digitAsCommand":0,"falseCommand":0},
+    "embed 8k total": {"clips":100,"others":{"?下":20,"前往":18,"出血":28},"spoken":300,"heard":0,"asDigits":216,"asOther":66,"silent":18,"digits":1600,"dropped":19,"extra":56,"wrong":199,"digitAsCommand":11,"falseCommand":3},
+    "繼續 8k": {"clips":25,"others":{},"spoken":75,"heard":0,"asDigits":71,"asOther":0,"silent":4,"digits":400,"dropped":1,"extra":16,"wrong":56,"digitAsCommand":1,"falseCommand":0},
+    "取消 clear": {"clips":8,"others":{"?下":12},"spoken":24,"heard":0,"asDigits":12,"asOther":12,"silent":0,"digits":128,"dropped":2,"extra":3,"wrong":4,"digitAsCommand":0,"falseCommand":0},
+    "取消 8k": {"clips":25,"others":{"?下":14,"前往":3},"spoken":75,"heard":0,"asDigits":54,"asOther":17,"silent":4,"digits":400,"dropped":6,"extra":10,"wrong":42,"digitAsCommand":7,"falseCommand":1},
+    "暫停 clear": {"clips":8,"others":{},"spoken":24,"heard":0,"asDigits":20,"asOther":0,"silent":4,"digits":128,"dropped":0,"extra":2,"wrong":14,"digitAsCommand":0,"falseCommand":0},
+    "暫停 8k": {"clips":25,"others":{"?下":4,"前往":9},"spoken":75,"heard":0,"asDigits":57,"asOther":13,"silent":5,"digits":400,"dropped":4,"extra":20,"wrong":53,"digitAsCommand":2,"falseCommand":2},
+    "確認 clear": {"clips":8,"others":{"出血":9},"spoken":24,"heard":0,"asDigits":13,"asOther":9,"silent":2,"digits":128,"dropped":4,"extra":1,"wrong":5,"digitAsCommand":0,"falseCommand":0},
+    "確認 8k": {"clips":25,"others":{"出血":28,"?下":2,"前往":6},"spoken":75,"heard":0,"asDigits":34,"asOther":36,"silent":5,"digits":400,"dropped":8,"extra":10,"wrong":48,"digitAsCommand":1,"falseCommand":0}
+  },
+  "words: ten": {
+    "embed clear total": {"clips":80,"others":{},"spoken":240,"heard":240,"asDigits":0,"asOther":0,"silent":0,"digits":1280,"dropped":58,"extra":17,"wrong":7,"digitAsCommand":0,"falseCommand":0},
+    "下一顆 clear": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":3,"extra":0,"wrong":1,"digitAsCommand":0,"falseCommand":0},
+    "embed 8k total": {"clips":250,"others":{"?一颗":3,"暫停":2,"?下":4,"繼續":1,"確認":4,"重來":1,"前往":1},"spoken":750,"heard":691,"asDigits":40,"asOther":16,"silent":3,"digits":4000,"dropped":163,"extra":54,"wrong":385,"digitAsCommand":23,"falseCommand":3},
+    "下一顆 8k": {"clips":25,"others":{"?一颗":3,"暫停":1,"?下":1,"繼續":1},"spoken":75,"heard":68,"asDigits":1,"asOther":6,"silent":0,"digits":400,"dropped":20,"extra":9,"wrong":43,"digitAsCommand":3,"falseCommand":0},
+    "繼續 clear": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":3,"extra":7,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "繼續 8k": {"clips":25,"others":{"確認":1},"spoken":75,"heard":57,"asDigits":17,"asOther":1,"silent":0,"digits":400,"dropped":13,"extra":11,"wrong":46,"digitAsCommand":3,"falseCommand":0},
+    "出血 clear": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":3,"extra":3,"wrong":1,"digitAsCommand":0,"falseCommand":0},
+    "出血 8k": {"clips":25,"others":{"確認":3},"spoken":75,"heard":72,"asDigits":0,"asOther":3,"silent":0,"digits":400,"dropped":17,"extra":6,"wrong":40,"digitAsCommand":1,"falseCommand":1},
+    "返回 clear": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":6,"extra":2,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "返回 8k": {"clips":25,"others":{"暫停":1,"重來":1},"spoken":75,"heard":72,"asDigits":1,"asOther":2,"silent":0,"digits":400,"dropped":20,"extra":1,"wrong":27,"digitAsCommand":3,"falseCommand":0},
+    "前往 clear": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":7,"extra":0,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "前往 8k": {"clips":25,"others":{},"spoken":75,"heard":74,"asDigits":1,"asOther":0,"silent":0,"digits":400,"dropped":22,"extra":4,"wrong":42,"digitAsCommand":3,"falseCommand":1},
+    "跳過 clear": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":3,"extra":1,"wrong":1,"digitAsCommand":0,"falseCommand":0},
+    "跳過 8k": {"clips":25,"others":{},"spoken":75,"heard":71,"asDigits":4,"asOther":0,"silent":0,"digits":400,"dropped":12,"extra":3,"wrong":23,"digitAsCommand":3,"falseCommand":0},
+    "取消 clear": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":5,"extra":1,"wrong":2,"digitAsCommand":0,"falseCommand":0},
+    "取消 8k": {"clips":25,"others":{"?下":2},"spoken":75,"heard":67,"asDigits":5,"asOther":2,"silent":1,"digits":400,"dropped":21,"extra":5,"wrong":37,"digitAsCommand":2,"falseCommand":1},
+    "重來 clear": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":8,"extra":1,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "重來 8k": {"clips":25,"others":{},"spoken":75,"heard":70,"asDigits":3,"asOther":0,"silent":2,"digits":400,"dropped":8,"extra":9,"wrong":38,"digitAsCommand":2,"falseCommand":0},
+    "暫停 clear": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":11,"extra":0,"wrong":2,"digitAsCommand":0,"falseCommand":0},
+    "暫停 8k": {"clips":25,"others":{"?下":1,"前往":1},"spoken":75,"heard":66,"asDigits":7,"asOther":2,"silent":0,"digits":400,"dropped":15,"extra":3,"wrong":45,"digitAsCommand":3,"falseCommand":0},
+    "確認 clear": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":9,"extra":2,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "確認 8k": {"clips":25,"others":{},"spoken":75,"heard":74,"asDigits":1,"asOther":0,"silent":0,"digits":400,"dropped":15,"extra":3,"wrong":44,"digitAsCommand":0,"falseCommand":0}
+  },
+  "words: six, 暫停, 開始, 確認, 取消": {
+    "embed clear total": {"clips":80,"others":{},"spoken":240,"heard":240,"asDigits":0,"asOther":0,"silent":0,"digits":1280,"dropped":56,"extra":10,"wrong":6,"digitAsCommand":0,"falseCommand":0},
+    "下一顆 clear": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":3,"extra":0,"wrong":1,"digitAsCommand":0,"falseCommand":0},
+    "embed 8k total": {"clips":250,"others":{"?一颗":3,"暫停":2,"?下":4,"確認":3,"重來":1,"前往":1},"spoken":750,"heard":709,"asDigits":24,"asOther":14,"silent":3,"digits":4000,"dropped":164,"extra":48,"wrong":368,"digitAsCommand":20,"falseCommand":2},
+    "下一顆 8k": {"clips":25,"others":{"?一颗":3,"暫停":1,"?下":1},"spoken":75,"heard":69,"asDigits":1,"asOther":5,"silent":0,"digits":400,"dropped":18,"extra":9,"wrong":44,"digitAsCommand":2,"falseCommand":0},
+    "出血 clear": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":3,"extra":3,"wrong":1,"digitAsCommand":0,"falseCommand":0},
+    "出血 8k": {"clips":25,"others":{"確認":3},"spoken":75,"heard":72,"asDigits":0,"asOther":3,"silent":0,"digits":400,"dropped":17,"extra":6,"wrong":41,"digitAsCommand":1,"falseCommand":1},
+    "返回 clear": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":6,"extra":2,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "返回 8k": {"clips":25,"others":{"暫停":1,"重來":1},"spoken":75,"heard":72,"asDigits":1,"asOther":2,"silent":0,"digits":400,"dropped":20,"extra":2,"wrong":27,"digitAsCommand":1,"falseCommand":1},
+    "前往 clear": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":7,"extra":0,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "前往 8k": {"clips":25,"others":{},"spoken":75,"heard":74,"asDigits":1,"asOther":0,"silent":0,"digits":400,"dropped":22,"extra":5,"wrong":43,"digitAsCommand":3,"falseCommand":0},
+    "跳過 clear": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":3,"extra":1,"wrong":1,"digitAsCommand":0,"falseCommand":0},
+    "跳過 8k": {"clips":25,"others":{},"spoken":75,"heard":71,"asDigits":4,"asOther":0,"silent":0,"digits":400,"dropped":12,"extra":3,"wrong":23,"digitAsCommand":3,"falseCommand":0},
+    "取消 clear": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":5,"extra":1,"wrong":1,"digitAsCommand":0,"falseCommand":0},
+    "取消 8k": {"clips":25,"others":{"?下":2},"spoken":75,"heard":67,"asDigits":5,"asOther":2,"silent":1,"digits":400,"dropped":21,"extra":7,"wrong":34,"digitAsCommand":3,"falseCommand":0},
+    "重來 clear": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":8,"extra":1,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "重來 8k": {"clips":25,"others":{},"spoken":75,"heard":70,"asDigits":3,"asOther":0,"silent":2,"digits":400,"dropped":8,"extra":7,"wrong":36,"digitAsCommand":2,"falseCommand":0},
+    "暫停 clear": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":11,"extra":0,"wrong":2,"digitAsCommand":0,"falseCommand":0},
+    "暫停 8k": {"clips":25,"others":{"?下":1,"前往":1},"spoken":75,"heard":66,"asDigits":7,"asOther":2,"silent":0,"digits":400,"dropped":15,"extra":3,"wrong":44,"digitAsCommand":4,"falseCommand":0},
+    "開始 clear": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":1,"extra":0,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "開始 8k": {"clips":25,"others":{},"spoken":75,"heard":74,"asDigits":1,"asOther":0,"silent":0,"digits":400,"dropped":16,"extra":3,"wrong":33,"digitAsCommand":0,"falseCommand":0},
+    "確認 clear": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":9,"extra":2,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "確認 8k": {"clips":25,"others":{},"spoken":75,"heard":74,"asDigits":1,"asOther":0,"silent":0,"digits":400,"dropped":15,"extra":3,"wrong":43,"digitAsCommand":1,"falseCommand":0}
+  },
+  "words: ten, [unk]": {
+    "embed clear total": {"clips":80,"others":{},"spoken":240,"heard":240,"asDigits":0,"asOther":0,"silent":0,"digits":1280,"dropped":58,"extra":17,"wrong":7,"digitAsCommand":0,"falseCommand":0},
+    "下一顆 clear": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":3,"extra":0,"wrong":1,"digitAsCommand":0,"falseCommand":0},
+    "embed 8k total": {"clips":250,"others":{"?一颗":2,"暫停":1,"?下":4,"繼續":1,"確認":2,"前往":1},"spoken":750,"heard":675,"asDigits":29,"asOther":11,"silent":35,"digits":4000,"dropped":293,"extra":43,"wrong":355,"digitAsCommand":21,"falseCommand":1},
+    "下一顆 8k": {"clips":25,"others":{"?一颗":2,"暫停":1,"?下":1,"繼續":1},"spoken":75,"heard":67,"asDigits":1,"asOther":5,"silent":2,"digits":400,"dropped":28,"extra":5,"wrong":40,"digitAsCommand":2,"falseCommand":0},
+    "繼續 clear": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":3,"extra":7,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "繼續 8k": {"clips":25,"others":{},"spoken":75,"heard":58,"asDigits":11,"asOther":0,"silent":6,"digits":400,"dropped":35,"extra":5,"wrong":47,"digitAsCommand":3,"falseCommand":0},
+    "出血 clear": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":3,"extra":3,"wrong":1,"digitAsCommand":0,"falseCommand":0},
+    "出血 8k": {"clips":25,"others":{"確認":2},"spoken":75,"heard":72,"asDigits":0,"asOther":2,"silent":1,"digits":400,"dropped":28,"extra":6,"wrong":38,"digitAsCommand":1,"falseCommand":0},
+    "返回 clear": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":6,"extra":2,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "返回 8k": {"clips":25,"others":{},"spoken":75,"heard":68,"asDigits":1,"asOther":0,"silent":6,"digits":400,"dropped":37,"extra":1,"wrong":24,"digitAsCommand":3,"falseCommand":0},
+    "前往 clear": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":7,"extra":0,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "前往 8k": {"clips":25,"others":{},"spoken":75,"heard":72,"asDigits":0,"asOther":0,"silent":3,"digits":400,"dropped":36,"extra":2,"wrong":36,"digitAsCommand":2,"falseCommand":1},
+    "跳過 clear": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":3,"extra":1,"wrong":1,"digitAsCommand":0,"falseCommand":0},
+    "跳過 8k": {"clips":25,"others":{},"spoken":75,"heard":70,"asDigits":2,"asOther":0,"silent":3,"digits":400,"dropped":16,"extra":3,"wrong":24,"digitAsCommand":3,"falseCommand":0},
+    "取消 clear": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":5,"extra":1,"wrong":2,"digitAsCommand":0,"falseCommand":0},
+    "取消 8k": {"clips":25,"others":{"?下":2},"spoken":75,"heard":63,"asDigits":5,"asOther":2,"silent":5,"digits":400,"dropped":43,"extra":6,"wrong":30,"digitAsCommand":2,"falseCommand":0},
+    "重來 clear": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":8,"extra":1,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "重來 8k": {"clips":25,"others":{},"spoken":75,"heard":67,"asDigits":3,"asOther":0,"silent":5,"digits":400,"dropped":27,"extra":9,"wrong":35,"digitAsCommand":2,"falseCommand":0},
+    "暫停 clear": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":11,"extra":0,"wrong":2,"digitAsCommand":0,"falseCommand":0},
+    "暫停 8k": {"clips":25,"others":{"?下":1,"前往":1},"spoken":75,"heard":65,"asDigits":5,"asOther":2,"silent":3,"digits":400,"dropped":19,"extra":3,"wrong":45,"digitAsCommand":3,"falseCommand":0},
+    "確認 clear": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":9,"extra":2,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "確認 8k": {"clips":25,"others":{},"spoken":75,"heard":73,"asDigits":1,"asOther":0,"silent":1,"digits":400,"dropped":24,"extra":3,"wrong":36,"digitAsCommand":0,"falseCommand":0}
+  },
+  "words: eleven, [unk]": {
+    "embed clear total": {"clips":88,"others":{},"spoken":264,"heard":264,"asDigits":0,"asOther":0,"silent":0,"digits":1408,"dropped":59,"extra":18,"wrong":8,"digitAsCommand":0,"falseCommand":0},
+    "下一顆 clear": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":3,"extra":0,"wrong":1,"digitAsCommand":0,"falseCommand":0},
+    "embed 8k total": {"clips":275,"others":{"?一颗":2,"暫停":1,"?下":4,"繼續":1,"確認":4,"前往":1},"spoken":825,"heard":747,"asDigits":28,"asOther":13,"silent":37,"digits":4400,"dropped":322,"extra":45,"wrong":386,"digitAsCommand":24,"falseCommand":2},
+    "下一顆 8k": {"clips":25,"others":{"?一颗":2,"暫停":1,"?下":1,"繼續":1},"spoken":75,"heard":68,"asDigits":0,"asOther":5,"silent":2,"digits":400,"dropped":29,"extra":6,"wrong":40,"digitAsCommand":2,"falseCommand":0},
+    "繼續 clear": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":3,"extra":8,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "繼續 8k": {"clips":25,"others":{"確認":1},"spoken":75,"heard":56,"asDigits":11,"asOther":1,"silent":7,"digits":400,"dropped":35,"extra":4,"wrong":47,"digitAsCommand":3,"falseCommand":0},
+    "出血 clear": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":3,"extra":3,"wrong":1,"digitAsCommand":0,"falseCommand":0},
+    "出血 8k": {"clips":25,"others":{"確認":2},"spoken":75,"heard":72,"asDigits":0,"asOther":2,"silent":1,"digits":400,"dropped":31,"extra":6,"wrong":38,"digitAsCommand":0,"falseCommand":1},
+    "返回 clear": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":6,"extra":2,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "返回 8k": {"clips":25,"others":{},"spoken":75,"heard":68,"asDigits":1,"asOther":0,"silent":6,"digits":400,"dropped":39,"extra":1,"wrong":26,"digitAsCommand":3,"falseCommand":0},
+    "前往 clear": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":7,"extra":0,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "前往 8k": {"clips":25,"others":{},"spoken":75,"heard":72,"asDigits":0,"asOther":0,"silent":3,"digits":400,"dropped":36,"extra":2,"wrong":34,"digitAsCommand":2,"falseCommand":1},
+    "跳過 clear": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":3,"extra":1,"wrong":1,"digitAsCommand":0,"falseCommand":0},
+    "跳過 8k": {"clips":25,"others":{},"spoken":75,"heard":70,"asDigits":2,"asOther":0,"silent":3,"digits":400,"dropped":17,"extra":3,"wrong":24,"digitAsCommand":3,"falseCommand":0},
+    "取消 clear": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":5,"extra":1,"wrong":2,"digitAsCommand":0,"falseCommand":0},
+    "取消 8k": {"clips":25,"others":{"?下":2},"spoken":75,"heard":64,"asDigits":4,"asOther":2,"silent":5,"digits":400,"dropped":43,"extra":7,"wrong":29,"digitAsCommand":2,"falseCommand":0},
+    "重來 clear": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":8,"extra":1,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "重來 8k": {"clips":25,"others":{},"spoken":75,"heard":66,"asDigits":3,"asOther":0,"silent":6,"digits":400,"dropped":26,"extra":8,"wrong":35,"digitAsCommand":2,"falseCommand":0},
+    "暫停 clear": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":11,"extra":0,"wrong":2,"digitAsCommand":0,"falseCommand":0},
+    "暫停 8k": {"clips":25,"others":{"確認":1,"?下":1,"前往":1},"spoken":75,"heard":65,"asDigits":5,"asOther":3,"silent":2,"digits":400,"dropped":18,"extra":3,"wrong":47,"digitAsCommand":4,"falseCommand":0},
+    "開始 clear": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":1,"extra":0,"wrong":1,"digitAsCommand":0,"falseCommand":0},
+    "開始 8k": {"clips":25,"others":{},"spoken":75,"heard":73,"asDigits":1,"asOther":0,"silent":1,"digits":400,"dropped":24,"extra":2,"wrong":29,"digitAsCommand":2,"falseCommand":0},
+    "確認 clear": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":9,"extra":2,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "確認 8k": {"clips":25,"others":{},"spoken":75,"heard":73,"asDigits":1,"asOther":0,"silent":1,"digits":400,"dropped":24,"extra":3,"wrong":37,"digitAsCommand":1,"falseCommand":0}
+  },
+  "alone: four extra words, six in the grammar": {
+    "embed clear total": {"clips":92,"others":{"出血":28,"?下":8,"前往":8},"spoken":92,"heard":0,"asDigits":48,"asOther":44,"silent":0,"digits":0,"dropped":0,"extra":0,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "繼續 clear": {"clips":23,"others":{"出血":14},"spoken":23,"heard":0,"asDigits":9,"asOther":14,"silent":0,"digits":0,"dropped":0,"extra":0,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "embed 8k total": {"clips":160,"others":{"?下":12,"前往":8,"出血":5,"跳過":2},"spoken":160,"heard":0,"asDigits":133,"asOther":27,"silent":0,"digits":0,"dropped":0,"extra":0,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "繼續 8k": {"clips":40,"others":{},"spoken":40,"heard":0,"asDigits":40,"asOther":0,"silent":0,"digits":0,"dropped":0,"extra":0,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "取消 clear": {"clips":23,"others":{"?下":8},"spoken":23,"heard":0,"asDigits":15,"asOther":8,"silent":0,"digits":0,"dropped":0,"extra":0,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "取消 8k": {"clips":40,"others":{"?下":12,"前往":2},"spoken":40,"heard":0,"asDigits":26,"asOther":14,"silent":0,"digits":0,"dropped":0,"extra":0,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "暫停 clear": {"clips":23,"others":{"前往":7},"spoken":23,"heard":0,"asDigits":16,"asOther":7,"silent":0,"digits":0,"dropped":0,"extra":0,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "暫停 8k": {"clips":40,"others":{"前往":6},"spoken":40,"heard":0,"asDigits":34,"asOther":6,"silent":0,"digits":0,"dropped":0,"extra":0,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "確認 clear": {"clips":23,"others":{"出血":14,"前往":1},"spoken":23,"heard":0,"asDigits":8,"asOther":15,"silent":0,"digits":0,"dropped":0,"extra":0,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "確認 8k": {"clips":40,"others":{"出血":5,"跳過":2},"spoken":40,"heard":0,"asDigits":33,"asOther":7,"silent":0,"digits":0,"dropped":0,"extra":0,"wrong":0,"digitAsCommand":0,"falseCommand":0}
+  },
+  "alone: ten": {
+    "embed clear total": {"clips":92,"others":{},"spoken":92,"heard":92,"asDigits":0,"asOther":0,"silent":0,"digits":0,"dropped":0,"extra":50,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "繼續 clear": {"clips":23,"others":{},"spoken":23,"heard":23,"asDigits":0,"asOther":0,"silent":0,"digits":0,"dropped":0,"extra":17,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "embed 8k total": {"clips":160,"others":{"?下":5,"繼續":2,"前往":1,"確認":4},"spoken":160,"heard":99,"asDigits":49,"asOther":12,"silent":0,"digits":0,"dropped":0,"extra":3,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "繼續 8k": {"clips":40,"others":{},"spoken":40,"heard":18,"asDigits":22,"asOther":0,"silent":0,"digits":0,"dropped":0,"extra":1,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "取消 clear": {"clips":23,"others":{},"spoken":23,"heard":23,"asDigits":0,"asOther":0,"silent":0,"digits":0,"dropped":0,"extra":12,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "取消 8k": {"clips":40,"others":{"?下":4,"繼續":1,"前往":1},"spoken":40,"heard":23,"asDigits":11,"asOther":6,"silent":0,"digits":0,"dropped":0,"extra":0,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "暫停 clear": {"clips":23,"others":{},"spoken":23,"heard":23,"asDigits":0,"asOther":0,"silent":0,"digits":0,"dropped":0,"extra":10,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "暫停 8k": {"clips":40,"others":{"?下":1,"確認":4},"spoken":40,"heard":26,"asDigits":9,"asOther":5,"silent":0,"digits":0,"dropped":0,"extra":1,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "確認 clear": {"clips":23,"others":{},"spoken":23,"heard":23,"asDigits":0,"asOther":0,"silent":0,"digits":0,"dropped":0,"extra":11,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "確認 8k": {"clips":40,"others":{"繼續":1},"spoken":40,"heard":32,"asDigits":7,"asOther":1,"silent":0,"digits":0,"dropped":0,"extra":1,"wrong":0,"digitAsCommand":0,"falseCommand":0}
+  },
+  "alone: six, 暫停, 開始, 確認, 取消": {
+    "embed clear total": {"clips":230,"others":{},"spoken":230,"heard":230,"asDigits":0,"asOther":0,"silent":0,"digits":0,"dropped":0,"extra":90,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "取消 clear": {"clips":23,"others":{},"spoken":23,"heard":23,"asDigits":0,"asOther":0,"silent":0,"digits":0,"dropped":0,"extra":12,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "embed 8k total": {"clips":400,"others":{"?下":4,"前往":1,"確認":8,"?一颗":4,"出血":1,"重來":2,"暫停":1,"跳過":1},"spoken":400,"heard":334,"asDigits":43,"asOther":22,"silent":1,"digits":0,"dropped":0,"extra":24,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "取消 8k": {"clips":40,"others":{"?下":4,"前往":1},"spoken":40,"heard":25,"asDigits":10,"asOther":5,"silent":0,"digits":0,"dropped":0,"extra":3,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "暫停 clear": {"clips":23,"others":{},"spoken":23,"heard":23,"asDigits":0,"asOther":0,"silent":0,"digits":0,"dropped":0,"extra":10,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "暫停 8k": {"clips":40,"others":{"確認":4},"spoken":40,"heard":28,"asDigits":8,"asOther":4,"silent":0,"digits":0,"dropped":0,"extra":1,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "開始 clear": {"clips":23,"others":{},"spoken":23,"heard":23,"asDigits":0,"asOther":0,"silent":0,"digits":0,"dropped":0,"extra":8,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "開始 8k": {"clips":40,"others":{},"spoken":40,"heard":39,"asDigits":1,"asOther":0,"silent":0,"digits":0,"dropped":0,"extra":2,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "確認 clear": {"clips":23,"others":{},"spoken":23,"heard":23,"asDigits":0,"asOther":0,"silent":0,"digits":0,"dropped":0,"extra":12,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "確認 8k": {"clips":40,"others":{},"spoken":40,"heard":32,"asDigits":8,"asOther":0,"silent":0,"digits":0,"dropped":0,"extra":1,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "下一顆 clear": {"clips":23,"others":{},"spoken":23,"heard":23,"asDigits":0,"asOther":0,"silent":0,"digits":0,"dropped":0,"extra":6,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "下一顆 8k": {"clips":40,"others":{"?一颗":4},"spoken":40,"heard":35,"asDigits":1,"asOther":4,"silent":0,"digits":0,"dropped":0,"extra":0,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "出血 clear": {"clips":23,"others":{},"spoken":23,"heard":23,"asDigits":0,"asOther":0,"silent":0,"digits":0,"dropped":0,"extra":7,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "出血 8k": {"clips":40,"others":{},"spoken":40,"heard":37,"asDigits":3,"asOther":0,"silent":0,"digits":0,"dropped":0,"extra":5,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "返回 clear": {"clips":23,"others":{},"spoken":23,"heard":23,"asDigits":0,"asOther":0,"silent":0,"digits":0,"dropped":0,"extra":10,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "返回 8k": {"clips":40,"others":{"確認":3,"出血":1,"重來":2,"暫停":1},"spoken":40,"heard":28,"asDigits":4,"asOther":7,"silent":1,"digits":0,"dropped":0,"extra":5,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "前往 clear": {"clips":23,"others":{},"spoken":23,"heard":23,"asDigits":0,"asOther":0,"silent":0,"digits":0,"dropped":0,"extra":8,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "前往 8k": {"clips":40,"others":{"確認":1,"跳過":1},"spoken":40,"heard":33,"asDigits":5,"asOther":2,"silent":0,"digits":0,"dropped":0,"extra":0,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "跳過 clear": {"clips":23,"others":{},"spoken":23,"heard":23,"asDigits":0,"asOther":0,"silent":0,"digits":0,"dropped":0,"extra":9,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "跳過 8k": {"clips":40,"others":{},"spoken":40,"heard":40,"asDigits":0,"asOther":0,"silent":0,"digits":0,"dropped":0,"extra":0,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "重來 clear": {"clips":23,"others":{},"spoken":23,"heard":23,"asDigits":0,"asOther":0,"silent":0,"digits":0,"dropped":0,"extra":8,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "重來 8k": {"clips":40,"others":{},"spoken":40,"heard":37,"asDigits":3,"asOther":0,"silent":0,"digits":0,"dropped":0,"extra":7,"wrong":0,"digitAsCommand":0,"falseCommand":0}
+  },
+  "alone: eleven, [unk]": {
+    "embed clear total": {"clips":253,"others":{},"spoken":253,"heard":252,"asDigits":0,"asOther":0,"silent":1,"digits":0,"dropped":0,"extra":106,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "繼續 clear": {"clips":23,"others":{},"spoken":23,"heard":22,"asDigits":0,"asOther":0,"silent":1,"digits":0,"dropped":0,"extra":16,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "embed 8k total": {"clips":440,"others":{"?下":4,"繼續":3,"前往":1,"確認":5,"?一颗":3,"重來":1,"跳過":1},"spoken":440,"heard":336,"asDigits":58,"asOther":18,"silent":28,"digits":0,"dropped":0,"extra":21,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "繼續 8k": {"clips":40,"others":{},"spoken":40,"heard":17,"asDigits":21,"asOther":0,"silent":2,"digits":0,"dropped":0,"extra":1,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "取消 clear": {"clips":23,"others":{},"spoken":23,"heard":23,"asDigits":0,"asOther":0,"silent":0,"digits":0,"dropped":0,"extra":12,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "取消 8k": {"clips":40,"others":{"?下":4,"繼續":2},"spoken":40,"heard":21,"asDigits":11,"asOther":6,"silent":2,"digits":0,"dropped":0,"extra":0,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "暫停 clear": {"clips":23,"others":{},"spoken":23,"heard":23,"asDigits":0,"asOther":0,"silent":0,"digits":0,"dropped":0,"extra":10,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "暫停 8k": {"clips":40,"others":{"前往":1,"確認":3},"spoken":40,"heard":27,"asDigits":7,"asOther":4,"silent":2,"digits":0,"dropped":0,"extra":1,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "開始 clear": {"clips":23,"others":{},"spoken":23,"heard":23,"asDigits":0,"asOther":0,"silent":0,"digits":0,"dropped":0,"extra":8,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "開始 8k": {"clips":40,"others":{},"spoken":40,"heard":39,"asDigits":1,"asOther":0,"silent":0,"digits":0,"dropped":0,"extra":2,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "確認 clear": {"clips":23,"others":{},"spoken":23,"heard":23,"asDigits":0,"asOther":0,"silent":0,"digits":0,"dropped":0,"extra":11,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "確認 8k": {"clips":40,"others":{"繼續":1},"spoken":40,"heard":31,"asDigits":4,"asOther":1,"silent":4,"digits":0,"dropped":0,"extra":0,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "下一顆 clear": {"clips":23,"others":{},"spoken":23,"heard":23,"asDigits":0,"asOther":0,"silent":0,"digits":0,"dropped":0,"extra":6,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "下一顆 8k": {"clips":40,"others":{"?一颗":3},"spoken":40,"heard":36,"asDigits":0,"asOther":3,"silent":1,"digits":0,"dropped":0,"extra":0,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "出血 clear": {"clips":23,"others":{},"spoken":23,"heard":23,"asDigits":0,"asOther":0,"silent":0,"digits":0,"dropped":0,"extra":7,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "出血 8k": {"clips":40,"others":{},"spoken":40,"heard":37,"asDigits":3,"asOther":0,"silent":0,"digits":0,"dropped":0,"extra":4,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "返回 clear": {"clips":23,"others":{},"spoken":23,"heard":23,"asDigits":0,"asOther":0,"silent":0,"digits":0,"dropped":0,"extra":10,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "返回 8k": {"clips":40,"others":{"確認":1,"重來":1},"spoken":40,"heard":23,"asDigits":5,"asOther":2,"silent":10,"digits":0,"dropped":0,"extra":6,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "前往 clear": {"clips":23,"others":{},"spoken":23,"heard":23,"asDigits":0,"asOther":0,"silent":0,"digits":0,"dropped":0,"extra":9,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "前往 8k": {"clips":40,"others":{"確認":1,"跳過":1},"spoken":40,"heard":32,"asDigits":3,"asOther":2,"silent":3,"digits":0,"dropped":0,"extra":0,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "跳過 clear": {"clips":23,"others":{},"spoken":23,"heard":23,"asDigits":0,"asOther":0,"silent":0,"digits":0,"dropped":0,"extra":9,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "跳過 8k": {"clips":40,"others":{},"spoken":40,"heard":38,"asDigits":0,"asOther":0,"silent":2,"digits":0,"dropped":0,"extra":0,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "重來 clear": {"clips":23,"others":{},"spoken":23,"heard":23,"asDigits":0,"asOther":0,"silent":0,"digits":0,"dropped":0,"extra":8,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "重來 8k": {"clips":40,"others":{},"spoken":40,"heard":35,"asDigits":3,"asOther":0,"silent":2,"digits":0,"dropped":0,"extra":7,"wrong":0,"digitAsCommand":0,"falseCommand":0}
+  },
+  "digits: six, [unk]": {
+    "embed clear total": {"clips":34,"others":{},"spoken":0,"heard":0,"asDigits":0,"asOther":0,"silent":0,"digits":1224,"dropped":41,"extra":0,"wrong":5,"digitAsCommand":0,"falseCommand":0},
+    "embed 8k total": {"clips":87,"others":{},"spoken":0,"heard":0,"asDigits":0,"asOther":0,"silent":0,"digits":3132,"dropped":416,"extra":20,"wrong":272,"digitAsCommand":8,"falseCommand":0}
+  },
+  "digits: ten": {
+    "embed clear total": {"clips":34,"others":{},"spoken":0,"heard":0,"asDigits":0,"asOther":0,"silent":0,"digits":1224,"dropped":41,"extra":0,"wrong":5,"digitAsCommand":1,"falseCommand":0},
+    "embed 8k total": {"clips":87,"others":{},"spoken":0,"heard":0,"asDigits":0,"asOther":0,"silent":0,"digits":3132,"dropped":167,"extra":25,"wrong":346,"digitAsCommand":33,"falseCommand":1}
+  },
+  "digits: six, 暫停, 開始, 確認, 取消": {
+    "embed clear total": {"clips":34,"others":{},"spoken":0,"heard":0,"asDigits":0,"asOther":0,"silent":0,"digits":1224,"dropped":41,"extra":0,"wrong":5,"digitAsCommand":0,"falseCommand":0},
+    "embed 8k total": {"clips":87,"others":{},"spoken":0,"heard":0,"asDigits":0,"asOther":0,"silent":0,"digits":3132,"dropped":167,"extra":26,"wrong":350,"digitAsCommand":32,"falseCommand":0}
+  },
+  "digits: eleven": {
+    "embed clear total": {"clips":34,"others":{},"spoken":0,"heard":0,"asDigits":0,"asOther":0,"silent":0,"digits":1224,"dropped":41,"extra":0,"wrong":5,"digitAsCommand":1,"falseCommand":0},
+    "embed 8k total": {"clips":87,"others":{},"spoken":0,"heard":0,"asDigits":0,"asOther":0,"silent":0,"digits":3132,"dropped":172,"extra":25,"wrong":343,"digitAsCommand":34,"falseCommand":1}
+  },
+  "digits: eleven, [unk]": {
+    "embed clear total": {"clips":34,"others":{},"spoken":0,"heard":0,"asDigits":0,"asOther":0,"silent":0,"digits":1224,"dropped":41,"extra":0,"wrong":5,"digitAsCommand":1,"falseCommand":0},
+    "embed 8k total": {"clips":87,"others":{},"spoken":0,"heard":0,"asDigits":0,"asOther":0,"silent":0,"digits":3132,"dropped":443,"extra":16,"wrong":270,"digitAsCommand":17,"falseCommand":1}
+  },
+  "talk: six": {
+    "embed clear total": {"clips":126,"others":{},"spoken":0,"heard":0,"asDigits":0,"asOther":0,"silent":0,"digits":0,"dropped":0,"extra":599,"wrong":0,"digitAsCommand":0,"falseCommand":141},
+    "embed 8k total": {"clips":168,"others":{},"spoken":0,"heard":0,"asDigits":0,"asOther":0,"silent":0,"digits":0,"dropped":0,"extra":845,"wrong":0,"digitAsCommand":0,"falseCommand":150}
+  },
+  "talk: six, [unk]": {
+    "embed clear total": {"clips":126,"others":{},"spoken":0,"heard":0,"asDigits":0,"asOther":0,"silent":0,"digits":0,"dropped":0,"extra":71,"wrong":0,"digitAsCommand":0,"falseCommand":18},
+    "embed 8k total": {"clips":168,"others":{},"spoken":0,"heard":0,"asDigits":0,"asOther":0,"silent":0,"digits":0,"dropped":0,"extra":162,"wrong":0,"digitAsCommand":0,"falseCommand":19}
+  },
+  "talk: ten": {
+    "embed clear total": {"clips":126,"others":{},"spoken":0,"heard":0,"asDigits":0,"asOther":0,"silent":0,"digits":0,"dropped":0,"extra":566,"wrong":0,"digitAsCommand":0,"falseCommand":170},
+    "embed 8k total": {"clips":168,"others":{},"spoken":0,"heard":0,"asDigits":0,"asOther":0,"silent":0,"digits":0,"dropped":0,"extra":773,"wrong":0,"digitAsCommand":0,"falseCommand":194}
+  },
+  "talk: ten, [unk]": {
+    "embed clear total": {"clips":126,"others":{},"spoken":0,"heard":0,"asDigits":0,"asOther":0,"silent":0,"digits":0,"dropped":0,"extra":75,"wrong":0,"digitAsCommand":0,"falseCommand":22},
+    "embed 8k total": {"clips":168,"others":{},"spoken":0,"heard":0,"asDigits":0,"asOther":0,"silent":0,"digits":0,"dropped":0,"extra":172,"wrong":0,"digitAsCommand":0,"falseCommand":30}
+  },
+  "talk: eleven": {
+    "embed clear total": {"clips":126,"others":{},"spoken":0,"heard":0,"asDigits":0,"asOther":0,"silent":0,"digits":0,"dropped":0,"extra":553,"wrong":0,"digitAsCommand":0,"falseCommand":182},
+    "embed 8k total": {"clips":168,"others":{},"spoken":0,"heard":0,"asDigits":0,"asOther":0,"silent":0,"digits":0,"dropped":0,"extra":770,"wrong":0,"digitAsCommand":0,"falseCommand":198}
+  },
+  "talk: eleven, [unk]": {
+    "embed clear total": {"clips":126,"others":{},"spoken":0,"heard":0,"asDigits":0,"asOther":0,"silent":0,"digits":0,"dropped":0,"extra":73,"wrong":0,"digitAsCommand":0,"falseCommand":22},
+    "embed 8k total": {"clips":168,"others":{},"spoken":0,"heard":0,"asDigits":0,"asOther":0,"silent":0,"digits":0,"dropped":0,"extra":167,"wrong":0,"digitAsCommand":0,"falseCommand":34}
+  },
+  "session: ten": {
+    "embed clear total": {"clips":40,"others":{},"spoken":377,"heard":373,"asDigits":4,"asOther":0,"silent":0,"digits":960,"dropped":52,"extra":9,"wrong":5,"digitAsCommand":0,"falseCommand":0},
+    "embed 8k total": {"clips":60,"others":{"確認":1,"?下":3,"出血":1,"?一颗":3,"暫停":1,"繼續":1},"spoken":566,"heard":540,"asDigits":15,"asOther":10,"silent":1,"digits":1440,"dropped":70,"extra":11,"wrong":115,"digitAsCommand":6,"falseCommand":0}
+  },
+  "session: eleven, [unk]": {
+    "embed clear total": {"clips":40,"others":{},"spoken":377,"heard":373,"asDigits":4,"asOther":0,"silent":0,"digits":960,"dropped":54,"extra":8,"wrong":5,"digitAsCommand":0,"falseCommand":0},
+    "embed 8k total": {"clips":60,"others":{"?一颗":5,"?下":1,"繼續":1},"spoken":566,"heard":523,"asDigits":8,"asOther":7,"silent":28,"digits":1440,"dropped":140,"extra":4,"wrong":107,"digitAsCommand":4,"falseCommand":0}
+  },
+  "digits: six and 確認": {
+    "embed clear total": {"clips":34,"others":{},"spoken":0,"heard":0,"asDigits":0,"asOther":0,"silent":0,"digits":1224,"dropped":41,"extra":0,"wrong":4,"digitAsCommand":0,"falseCommand":0},
+    "embed 8k total": {"clips":87,"others":{},"spoken":0,"heard":0,"asDigits":0,"asOther":0,"silent":0,"digits":3132,"dropped":157,"extra":31,"wrong":350,"digitAsCommand":14,"falseCommand":0}
+  },
+  "words: six and 確認": {
+    "embed clear total": {"clips":48,"others":{},"spoken":144,"heard":144,"asDigits":0,"asOther":0,"silent":0,"digits":768,"dropped":30,"extra":7,"wrong":3,"digitAsCommand":0,"falseCommand":0},
+    "下一顆 clear": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":3,"extra":0,"wrong":1,"digitAsCommand":0,"falseCommand":0},
+    "embed 8k total": {"clips":150,"others":{"?一颗":2,"重來":2,"?下":1,"確認":3},"spoken":450,"heard":430,"asDigits":10,"asOther":8,"silent":2,"digits":2400,"dropped":96,"extra":38,"wrong":216,"digitAsCommand":11,"falseCommand":1},
+    "下一顆 8k": {"clips":25,"others":{"?一颗":2,"重來":1,"?下":1},"spoken":75,"heard":70,"asDigits":1,"asOther":4,"silent":0,"digits":400,"dropped":19,"extra":10,"wrong":44,"digitAsCommand":2,"falseCommand":0},
+    "出血 clear": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":3,"extra":3,"wrong":1,"digitAsCommand":0,"falseCommand":0},
+    "出血 8k": {"clips":25,"others":{"確認":3},"spoken":75,"heard":72,"asDigits":0,"asOther":3,"silent":0,"digits":400,"dropped":17,"extra":8,"wrong":40,"digitAsCommand":0,"falseCommand":1},
+    "返回 clear": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":6,"extra":2,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "返回 8k": {"clips":25,"others":{"重來":1},"spoken":75,"heard":73,"asDigits":1,"asOther":1,"silent":0,"digits":400,"dropped":20,"extra":2,"wrong":27,"digitAsCommand":1,"falseCommand":0},
+    "前往 clear": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":7,"extra":0,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "前往 8k": {"clips":25,"others":{},"spoken":75,"heard":74,"asDigits":1,"asOther":0,"silent":0,"digits":400,"dropped":21,"extra":6,"wrong":42,"digitAsCommand":4,"falseCommand":0},
+    "跳過 clear": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":3,"extra":1,"wrong":1,"digitAsCommand":0,"falseCommand":0},
+    "跳過 8k": {"clips":25,"others":{},"spoken":75,"heard":71,"asDigits":4,"asOther":0,"silent":0,"digits":400,"dropped":11,"extra":3,"wrong":24,"digitAsCommand":2,"falseCommand":0},
+    "重來 clear": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":8,"extra":1,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "重來 8k": {"clips":25,"others":{},"spoken":75,"heard":70,"asDigits":3,"asOther":0,"silent":2,"digits":400,"dropped":8,"extra":9,"wrong":39,"digitAsCommand":2,"falseCommand":0}
+  },
+  "digits: six and 取消": {
+    "embed clear total": {"clips":34,"others":{},"spoken":0,"heard":0,"asDigits":0,"asOther":0,"silent":0,"digits":1224,"dropped":41,"extra":0,"wrong":5,"digitAsCommand":0,"falseCommand":0},
+    "embed 8k total": {"clips":87,"others":{},"spoken":0,"heard":0,"asDigits":0,"asOther":0,"silent":0,"digits":3132,"dropped":153,"extra":28,"wrong":355,"digitAsCommand":14,"falseCommand":0}
+  },
+  "words: six and 取消": {
+    "embed clear total": {"clips":48,"others":{},"spoken":144,"heard":144,"asDigits":0,"asOther":0,"silent":0,"digits":768,"dropped":30,"extra":7,"wrong":3,"digitAsCommand":0,"falseCommand":0},
+    "下一顆 clear": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":3,"extra":0,"wrong":1,"digitAsCommand":0,"falseCommand":0},
+    "embed 8k total": {"clips":150,"others":{"?一颗":2,"重來":2,"?下":1},"spoken":450,"heard":432,"asDigits":11,"asOther":5,"silent":2,"digits":2400,"dropped":96,"extra":36,"wrong":212,"digitAsCommand":10,"falseCommand":1},
+    "下一顆 8k": {"clips":25,"others":{"?一颗":2,"重來":1,"?下":1},"spoken":75,"heard":70,"asDigits":1,"asOther":4,"silent":0,"digits":400,"dropped":19,"extra":10,"wrong":44,"digitAsCommand":2,"falseCommand":0},
+    "出血 clear": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":3,"extra":3,"wrong":1,"digitAsCommand":0,"falseCommand":0},
+    "出血 8k": {"clips":25,"others":{},"spoken":75,"heard":74,"asDigits":1,"asOther":0,"silent":0,"digits":400,"dropped":17,"extra":7,"wrong":41,"digitAsCommand":0,"falseCommand":1},
+    "返回 clear": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":6,"extra":2,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "返回 8k": {"clips":25,"others":{"重來":1},"spoken":75,"heard":73,"asDigits":1,"asOther":1,"silent":0,"digits":400,"dropped":20,"extra":3,"wrong":25,"digitAsCommand":1,"falseCommand":0},
+    "前往 clear": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":7,"extra":0,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "前往 8k": {"clips":25,"others":{},"spoken":75,"heard":74,"asDigits":1,"asOther":0,"silent":0,"digits":400,"dropped":20,"extra":6,"wrong":42,"digitAsCommand":3,"falseCommand":0},
+    "跳過 clear": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":3,"extra":1,"wrong":1,"digitAsCommand":0,"falseCommand":0},
+    "跳過 8k": {"clips":25,"others":{},"spoken":75,"heard":71,"asDigits":4,"asOther":0,"silent":0,"digits":400,"dropped":12,"extra":3,"wrong":23,"digitAsCommand":2,"falseCommand":0},
+    "重來 clear": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":8,"extra":1,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "重來 8k": {"clips":25,"others":{},"spoken":75,"heard":70,"asDigits":3,"asOther":0,"silent":2,"digits":400,"dropped":8,"extra":7,"wrong":37,"digitAsCommand":2,"falseCommand":0}
+  },
+  "digits: six and 暫停": {
+    "embed clear total": {"clips":34,"others":{},"spoken":0,"heard":0,"asDigits":0,"asOther":0,"silent":0,"digits":1224,"dropped":41,"extra":0,"wrong":5,"digitAsCommand":0,"falseCommand":0},
+    "embed 8k total": {"clips":87,"others":{},"spoken":0,"heard":0,"asDigits":0,"asOther":0,"silent":0,"digits":3132,"dropped":162,"extra":27,"wrong":348,"digitAsCommand":28,"falseCommand":0}
+  },
+  "words: six and 暫停": {
+    "embed clear total": {"clips":48,"others":{},"spoken":144,"heard":144,"asDigits":0,"asOther":0,"silent":0,"digits":768,"dropped":30,"extra":7,"wrong":3,"digitAsCommand":0,"falseCommand":0},
+    "下一顆 clear": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":3,"extra":0,"wrong":1,"digitAsCommand":0,"falseCommand":0},
+    "embed 8k total": {"clips":150,"others":{"?一颗":3,"暫停":2,"?下":1,"重來":1},"spoken":450,"heard":430,"asDigits":11,"asOther":7,"silent":2,"digits":2400,"dropped":94,"extra":33,"wrong":214,"digitAsCommand":10,"falseCommand":1},
+    "下一顆 8k": {"clips":25,"others":{"?一颗":3,"暫停":1,"?下":1},"spoken":75,"heard":69,"asDigits":1,"asOther":5,"silent":0,"digits":400,"dropped":17,"extra":9,"wrong":45,"digitAsCommand":2,"falseCommand":0},
+    "出血 clear": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":3,"extra":3,"wrong":1,"digitAsCommand":0,"falseCommand":0},
+    "出血 8k": {"clips":25,"others":{},"spoken":75,"heard":74,"asDigits":1,"asOther":0,"silent":0,"digits":400,"dropped":17,"extra":5,"wrong":41,"digitAsCommand":0,"falseCommand":1},
+    "返回 clear": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":6,"extra":2,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "返回 8k": {"clips":25,"others":{"暫停":1,"重來":1},"spoken":75,"heard":72,"asDigits":1,"asOther":2,"silent":0,"digits":400,"dropped":20,"extra":3,"wrong":25,"digitAsCommand":1,"falseCommand":0},
+    "前往 clear": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":7,"extra":0,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "前往 8k": {"clips":25,"others":{},"spoken":75,"heard":74,"asDigits":1,"asOther":0,"silent":0,"digits":400,"dropped":20,"extra":5,"wrong":42,"digitAsCommand":3,"falseCommand":0},
+    "跳過 clear": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":3,"extra":1,"wrong":1,"digitAsCommand":0,"falseCommand":0},
+    "跳過 8k": {"clips":25,"others":{},"spoken":75,"heard":71,"asDigits":4,"asOther":0,"silent":0,"digits":400,"dropped":12,"extra":2,"wrong":23,"digitAsCommand":3,"falseCommand":0},
+    "重來 clear": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":8,"extra":1,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "重來 8k": {"clips":25,"others":{},"spoken":75,"heard":70,"asDigits":3,"asOther":0,"silent":2,"digits":400,"dropped":8,"extra":9,"wrong":38,"digitAsCommand":1,"falseCommand":0}
+  },
+  "digits: six and 繼續": {
+    "embed clear total": {"clips":34,"others":{},"spoken":0,"heard":0,"asDigits":0,"asOther":0,"silent":0,"digits":1224,"dropped":41,"extra":0,"wrong":5,"digitAsCommand":1,"falseCommand":0},
+    "embed 8k total": {"clips":87,"others":{},"spoken":0,"heard":0,"asDigits":0,"asOther":0,"silent":0,"digits":3132,"dropped":154,"extra":29,"wrong":355,"digitAsCommand":17,"falseCommand":1}
+  },
+  "words: six and 繼續": {
+    "embed clear total": {"clips":48,"others":{},"spoken":144,"heard":144,"asDigits":0,"asOther":0,"silent":0,"digits":768,"dropped":30,"extra":7,"wrong":3,"digitAsCommand":0,"falseCommand":0},
+    "下一顆 clear": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":3,"extra":0,"wrong":1,"digitAsCommand":0,"falseCommand":0},
+    "embed 8k total": {"clips":150,"others":{"?一颗":2,"重來":2,"?下":1,"繼續":1},"spoken":450,"heard":431,"asDigits":11,"asOther":6,"silent":2,"digits":2400,"dropped":96,"extra":34,"wrong":214,"digitAsCommand":13,"falseCommand":2},
+    "下一顆 8k": {"clips":25,"others":{"?一颗":2,"重來":1,"?下":1,"繼續":1},"spoken":75,"heard":69,"asDigits":1,"asOther":5,"silent":0,"digits":400,"dropped":20,"extra":9,"wrong":45,"digitAsCommand":3,"falseCommand":0},
+    "出血 clear": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":3,"extra":3,"wrong":1,"digitAsCommand":0,"falseCommand":0},
+    "出血 8k": {"clips":25,"others":{},"spoken":75,"heard":74,"asDigits":1,"asOther":0,"silent":0,"digits":400,"dropped":17,"extra":7,"wrong":40,"digitAsCommand":0,"falseCommand":1},
+    "返回 clear": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":6,"extra":2,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "返回 8k": {"clips":25,"others":{"重來":1},"spoken":75,"heard":73,"asDigits":1,"asOther":1,"silent":0,"digits":400,"dropped":20,"extra":2,"wrong":28,"digitAsCommand":3,"falseCommand":0},
+    "前往 clear": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":7,"extra":0,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "前往 8k": {"clips":25,"others":{},"spoken":75,"heard":74,"asDigits":1,"asOther":0,"silent":0,"digits":400,"dropped":21,"extra":5,"wrong":42,"digitAsCommand":4,"falseCommand":1},
+    "跳過 clear": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":3,"extra":1,"wrong":1,"digitAsCommand":0,"falseCommand":0},
+    "跳過 8k": {"clips":25,"others":{},"spoken":75,"heard":71,"asDigits":4,"asOther":0,"silent":0,"digits":400,"dropped":10,"extra":3,"wrong":22,"digitAsCommand":2,"falseCommand":0},
+    "重來 clear": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":8,"extra":1,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "重來 8k": {"clips":25,"others":{},"spoken":75,"heard":70,"asDigits":3,"asOther":0,"silent":2,"digits":400,"dropped":8,"extra":8,"wrong":37,"digitAsCommand":1,"falseCommand":0}
+  },
+  "digits: six and 開始": {
+    "embed clear total": {"clips":34,"others":{},"spoken":0,"heard":0,"asDigits":0,"asOther":0,"silent":0,"digits":1224,"dropped":41,"extra":0,"wrong":5,"digitAsCommand":0,"falseCommand":0},
+    "embed 8k total": {"clips":87,"others":{},"spoken":0,"heard":0,"asDigits":0,"asOther":0,"silent":0,"digits":3132,"dropped":159,"extra":31,"wrong":351,"digitAsCommand":14,"falseCommand":0}
+  },
+  "words: six and 開始": {
+    "embed clear total": {"clips":48,"others":{},"spoken":144,"heard":144,"asDigits":0,"asOther":0,"silent":0,"digits":768,"dropped":30,"extra":7,"wrong":3,"digitAsCommand":0,"falseCommand":0},
+    "下一顆 clear": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":3,"extra":0,"wrong":1,"digitAsCommand":0,"falseCommand":0},
+    "embed 8k total": {"clips":150,"others":{"?一颗":2,"重來":2,"?下":1},"spoken":450,"heard":432,"asDigits":11,"asOther":5,"silent":2,"digits":2400,"dropped":98,"extra":36,"wrong":216,"digitAsCommand":8,"falseCommand":2},
+    "下一顆 8k": {"clips":25,"others":{"?一颗":2,"重來":1,"?下":1},"spoken":75,"heard":70,"asDigits":1,"asOther":4,"silent":0,"digits":400,"dropped":19,"extra":9,"wrong":44,"digitAsCommand":2,"falseCommand":0},
+    "出血 clear": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":3,"extra":3,"wrong":1,"digitAsCommand":0,"falseCommand":0},
+    "出血 8k": {"clips":25,"others":{},"spoken":75,"heard":74,"asDigits":1,"asOther":0,"silent":0,"digits":400,"dropped":17,"extra":7,"wrong":41,"digitAsCommand":0,"falseCommand":1},
+    "返回 clear": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":6,"extra":2,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "返回 8k": {"clips":25,"others":{"重來":1},"spoken":75,"heard":73,"asDigits":1,"asOther":1,"silent":0,"digits":400,"dropped":20,"extra":2,"wrong":27,"digitAsCommand":1,"falseCommand":1},
+    "前往 clear": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":7,"extra":0,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "前往 8k": {"clips":25,"others":{},"spoken":75,"heard":74,"asDigits":1,"asOther":0,"silent":0,"digits":400,"dropped":22,"extra":6,"wrong":43,"digitAsCommand":2,"falseCommand":0},
+    "跳過 clear": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":3,"extra":1,"wrong":1,"digitAsCommand":0,"falseCommand":0},
+    "跳過 8k": {"clips":25,"others":{},"spoken":75,"heard":71,"asDigits":4,"asOther":0,"silent":0,"digits":400,"dropped":12,"extra":3,"wrong":23,"digitAsCommand":2,"falseCommand":0},
+    "重來 clear": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":8,"extra":1,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "重來 8k": {"clips":25,"others":{},"spoken":75,"heard":70,"asDigits":3,"asOther":0,"silent":2,"digits":400,"dropped":8,"extra":9,"wrong":38,"digitAsCommand":1,"falseCommand":0}
+  },
+  "words: 停止, with six": {
+    "embed clear total": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":7,"extra":2,"wrong":1,"digitAsCommand":0,"falseCommand":0},
+    "停止 clear": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":7,"extra":2,"wrong":1,"digitAsCommand":0,"falseCommand":0},
+    "embed 8k total": {"clips":25,"others":{"前往":1},"spoken":75,"heard":66,"asDigits":5,"asOther":1,"silent":3,"digits":400,"dropped":16,"extra":7,"wrong":43,"digitAsCommand":2,"falseCommand":0},
+    "停止 8k": {"clips":25,"others":{"前往":1},"spoken":75,"heard":66,"asDigits":5,"asOther":1,"silent":3,"digits":400,"dropped":16,"extra":7,"wrong":43,"digitAsCommand":2,"falseCommand":0}
+  },
+  "words: 休息, with six": {
+    "embed clear total": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":3,"extra":2,"wrong":2,"digitAsCommand":0,"falseCommand":0},
+    "休息 clear": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":3,"extra":2,"wrong":2,"digitAsCommand":0,"falseCommand":0},
+    "embed 8k total": {"clips":25,"others":{"出血":3},"spoken":75,"heard":48,"asDigits":23,"asOther":3,"silent":1,"digits":400,"dropped":16,"extra":10,"wrong":38,"digitAsCommand":1,"falseCommand":2},
+    "休息 8k": {"clips":25,"others":{"出血":3},"spoken":75,"heard":48,"asDigits":23,"asOther":3,"silent":1,"digits":400,"dropped":16,"extra":10,"wrong":38,"digitAsCommand":1,"falseCommand":2}
+  },
+  "words: 恢復, with six": {
+    "embed clear total": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":2,"extra":1,"wrong":1,"digitAsCommand":0,"falseCommand":0},
+    "恢復 clear": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":2,"extra":1,"wrong":1,"digitAsCommand":0,"falseCommand":0},
+    "embed 8k total": {"clips":25,"others":{},"spoken":75,"heard":74,"asDigits":1,"asOther":0,"silent":0,"digits":400,"dropped":21,"extra":2,"wrong":30,"digitAsCommand":2,"falseCommand":1},
+    "恢復 8k": {"clips":25,"others":{},"spoken":75,"heard":74,"asDigits":1,"asOther":0,"silent":0,"digits":400,"dropped":21,"extra":2,"wrong":30,"digitAsCommand":2,"falseCommand":1}
+  },
+  "words: 確定, with six": {
+    "embed clear total": {"clips":8,"others":{},"spoken":24,"heard":23,"asDigits":0,"asOther":0,"silent":1,"digits":128,"dropped":3,"extra":1,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "確定 clear": {"clips":8,"others":{},"spoken":24,"heard":23,"asDigits":0,"asOther":0,"silent":1,"digits":128,"dropped":3,"extra":1,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "embed 8k total": {"clips":25,"others":{"出血":1,"前往":1},"spoken":75,"heard":66,"asDigits":5,"asOther":2,"silent":2,"digits":400,"dropped":18,"extra":3,"wrong":47,"digitAsCommand":1,"falseCommand":0},
+    "確定 8k": {"clips":25,"others":{"出血":1,"前往":1},"spoken":75,"heard":66,"asDigits":5,"asOther":2,"silent":2,"digits":400,"dropped":18,"extra":3,"wrong":47,"digitAsCommand":1,"falseCommand":0}
+  },
+  "words: 寫入, with six": {
+    "embed clear total": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":5,"extra":0,"wrong":0,"digitAsCommand":0,"falseCommand":1},
+    "寫入 clear": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":5,"extra":0,"wrong":0,"digitAsCommand":0,"falseCommand":1},
+    "embed 8k total": {"clips":25,"others":{},"spoken":75,"heard":61,"asDigits":13,"asOther":0,"silent":1,"digits":400,"dropped":13,"extra":4,"wrong":43,"digitAsCommand":0,"falseCommand":0},
+    "寫入 8k": {"clips":25,"others":{},"spoken":75,"heard":61,"asDigits":13,"asOther":0,"silent":1,"digits":400,"dropped":13,"extra":4,"wrong":43,"digitAsCommand":0,"falseCommand":0}
+  },
+  "words: 儲存, with six": {
+    "embed clear total": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":1,"extra":1,"wrong":1,"digitAsCommand":0,"falseCommand":0},
+    "儲存 clear": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":1,"extra":1,"wrong":1,"digitAsCommand":0,"falseCommand":0},
+    "embed 8k total": {"clips":25,"others":{"出血":2},"spoken":75,"heard":66,"asDigits":7,"asOther":2,"silent":0,"digits":400,"dropped":18,"extra":9,"wrong":30,"digitAsCommand":3,"falseCommand":0},
+    "儲存 8k": {"clips":25,"others":{"出血":2},"spoken":75,"heard":66,"asDigits":7,"asOther":2,"silent":0,"digits":400,"dropped":18,"extra":9,"wrong":30,"digitAsCommand":3,"falseCommand":0}
+  },
+  "words: 存檔, with six": {
+    "embed clear total": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":2,"extra":0,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "存檔 clear": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":2,"extra":0,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "embed 8k total": {"clips":25,"others":{},"spoken":75,"heard":65,"asDigits":10,"asOther":0,"silent":0,"digits":400,"dropped":14,"extra":7,"wrong":35,"digitAsCommand":1,"falseCommand":1},
+    "存檔 8k": {"clips":25,"others":{},"spoken":75,"heard":65,"asDigits":10,"asOther":0,"silent":0,"digits":400,"dropped":14,"extra":7,"wrong":35,"digitAsCommand":1,"falseCommand":1}
+  },
+  "words: 放棄, with six": {
+    "embed clear total": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":4,"extra":1,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "放棄 clear": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":4,"extra":1,"wrong":0,"digitAsCommand":0,"falseCommand":0},
+    "embed 8k total": {"clips":25,"others":{},"spoken":75,"heard":65,"asDigits":9,"asOther":0,"silent":1,"digits":400,"dropped":14,"extra":7,"wrong":32,"digitAsCommand":2,"falseCommand":0},
+    "放棄 8k": {"clips":25,"others":{},"spoken":75,"heard":65,"asDigits":9,"asOther":0,"silent":1,"digits":400,"dropped":14,"extra":7,"wrong":32,"digitAsCommand":2,"falseCommand":0}
+  },
+  "words: 作廢, with six": {
+    "embed clear total": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":3,"extra":0,"wrong":1,"digitAsCommand":0,"falseCommand":1},
+    "作廢 clear": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":3,"extra":0,"wrong":1,"digitAsCommand":0,"falseCommand":1},
+    "embed 8k total": {"clips":25,"others":{"出血":5},"spoken":75,"heard":62,"asDigits":8,"asOther":5,"silent":0,"digits":400,"dropped":18,"extra":6,"wrong":32,"digitAsCommand":1,"falseCommand":0},
+    "作廢 8k": {"clips":25,"others":{"出血":5},"spoken":75,"heard":62,"asDigits":8,"asOther":5,"silent":0,"digits":400,"dropped":18,"extra":6,"wrong":32,"digitAsCommand":1,"falseCommand":0}
+  },
+  "words: 清空, with six": {
+    "embed clear total": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":1,"extra":1,"wrong":0,"digitAsCommand":1,"falseCommand":0},
+    "清空 clear": {"clips":8,"others":{},"spoken":24,"heard":24,"asDigits":0,"asOther":0,"silent":0,"digits":128,"dropped":1,"extra":1,"wrong":0,"digitAsCommand":1,"falseCommand":0},
+    "embed 8k total": {"clips":25,"others":{},"spoken":75,"heard":70,"asDigits":4,"asOther":0,"silent":1,"digits":400,"dropped":12,"extra":6,"wrong":46,"digitAsCommand":3,"falseCommand":0},
+    "清空 8k": {"clips":25,"others":{},"spoken":75,"heard":70,"asDigits":4,"asOther":0,"silent":1,"digits":400,"dropped":12,"extra":6,"wrong":46,"digitAsCommand":3,"falseCommand":0}
   }
 }

@@ -2,7 +2,9 @@
 // node bench/commands/run.mjs CLIPS words|digits|teeth [--grammar digits|alone|embed]
 //      [--only 下一顆,出血] [--each] [--every N] [--out file.json]
 // --only lists the commands put in the grammar (default: the clip's own command
-// for words). --each repeats the run with one command at a time.
+// for words). --say lists the clips to use when that differs, to hear what a
+// command turns into while the grammar lacks it. --unk adds [unk]. --each
+// repeats the run with one command at a time.
 import fs from "node:fs";
 import { parseArgs } from "node:util";
 import { DIGITS, GRAMMAR } from "../../digits.js";
@@ -15,8 +17,10 @@ const byId = new Map(commands.map((c) => [c.id, c]));
 
 // alone: the command is one more sentence. embed: it may follow and precede any
 // digit, once per digit so that no digit is favoured.
-export function grammar(kind, ids) {
+// unk adds the model's [unk] word, which can take in speech outside the grammar.
+export function grammar(kind, ids, unk) {
   const list = JSON.parse(GRAMMAR);
+  if (unk) list.push("[unk]");
   for (const id of ids) {
     const { words } = byId.get(id);
     if (kind === "alone") list.push(words);
@@ -30,6 +34,7 @@ export function grammar(kind, ids) {
 export function units(words, ids) {
   const known = ids.map((id) => [id, byId.get(id).words.split(" ")]);
   const out = [];
+  words = words.filter((w) => w !== "[unk]");
   for (let i = 0; i < words.length;) {
     const hit = known
       .filter(([, w]) => w.every((x, k) => x === words[i + k]))
@@ -157,11 +162,16 @@ export async function run(jobs, workers = 4) {
           job = jobs[at];
         const pcm = readWav(job.file);
         const segments = job.mic
-          ? await recognize(model, upsample(pcm), grammar(job.kind, job.ids), {
-              rate: 48000,
-              chunk: 4096,
-            })
-          : await recognize(model, pcm, grammar(job.kind, job.ids));
+          ? await recognize(
+              model,
+              upsample(pcm),
+              grammar(job.kind, job.ids, job.unk),
+              {
+                rate: 48000,
+                chunk: 4096,
+              },
+            )
+          : await recognize(model, pcm, grammar(job.kind, job.ids, job.unk));
         const heard = units(
           segments.flat().map((w) => w.word),
           job.ids,
@@ -183,6 +193,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     options: {
       grammar: { type: "string", default: "alone" },
       only: { type: "string" },
+      say: { type: "string" },
+      unk: { type: "boolean" },
       each: { type: "boolean" },
       every: { type: "string", default: "1" },
       mic: { type: "boolean" },
@@ -205,7 +217,12 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       clips.forEach((clip, i) => {
         if (i % +o.every) return;
         const mine = own(clip);
-        if (group.length && mine && !group.includes(mine)) return;
+        if (
+          (o.say || group.length) &&
+          mine &&
+          !(o.say ? o.say.split(",") : group).includes(mine)
+        )
+          return;
         const list = kind === "digits" ? [] : group.length ? group : [mine];
         jobs.push({
           key: `${kind} ${o.each ? group[0] : o.only || "own"}`,
@@ -216,6 +233,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
           command: mine,
           file: `${root}/${set}/${clip.file}`,
           expected: clip.expected,
+          unk: o.unk,
           ids: list,
           kind,
           mic: o.mic,
