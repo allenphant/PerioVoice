@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { arrange, init, parse, setReport } from "./engine.js";
 import {
   cancelQuestion,
+  forgottenText,
   nextPlace,
   orders,
   readsAgain,
@@ -236,4 +237,12 @@ test("tooth numbers are said digit by digit", () => {
   assert.equal(nextPlace(init(1)), "從一一外側");
   assert.equal(nextPlace(read(side).s), "外側報完了");
   assert.match(cancelQuestion(read(face + face)), /報的 兩 面嗎？再說一次取消/);
+});
+
+test("teeth nobody read are named the way they are said", () => {
+  assert.equal(forgottenText([18]), "一八 還沒報，缺牙請說一八缺牙");
+  assert.equal(
+    forgottenText([17, 18]),
+    "一七、一八 還沒報，缺牙請說一七、一八缺牙",
+  );
 });

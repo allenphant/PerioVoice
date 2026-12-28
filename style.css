@@ -1912,29 +1912,59 @@ button:focus-visible {
   background: #ffedd6;
   font-weight: 700;
 }
-/* Uncommon values, for a second look */
-#grid button.odd,
-.cValues .odd {
-  outline: 2px dashed #b9560a;
-  outline-offset: -2px;
-}
-#grid button.odd {
-  background: #ffedd6;
-  color: #7d3606;
+/* Deep pockets, with the limits of the chart above */
+#grid button.elevated {
+  background: #fff1df;
+  color: #9a4c00;
   font-weight: 700;
 }
-/* The value just heard */
+#grid button.critical {
+  background: #fde8eb;
+  color: #b01f35;
+  font-weight: 700;
+}
+/* Uncommon values, for a second look. Orange and red mean depth, so this is
+   violet everywhere. */
+#grid button.odd,
+.cValues .odd,
+.got .odd,
+#faces button.odd {
+  outline: 2px dashed #7443b8;
+  outline-offset: -2px;
+}
+#grid button.odd:not(.elevated, .critical) {
+  background: #f3edfb;
+  color: #54308a;
+  font-weight: 700;
+}
+#deepList {
+  margin: 10px 4px 0;
+  font-size: 16px;
+  font-weight: 650;
+}
+/* The face just heard */
 .got {
   text-align: center;
   color: #0b4a46;
 }
-.got b {
-  display: block;
-  font-size: 40px;
-  line-height: 1.1;
-  font-variant-numeric: tabular-nums;
+.got > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px 14px;
 }
-.got.odd b {
+.got b {
+  font-size: 40px;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+  padding: 0 3px;
+  border-bottom: 3px solid transparent;
+}
+/* The latest value of a face that is not finished yet */
+.got .now {
+  border-color: var(--teal);
+}
+.got .maybe {
   color: #8f3f0a;
 }
 .got i {
@@ -2302,43 +2332,50 @@ body[data-mode="read"]:not(:has(.right[hidden])) footer {
   gap: 4px 16px;
 }
 #target strong {
-  font-size: 64px;
+  font-size: 76px;
+  letter-spacing: -2px;
 }
 #target > div:not([class]) {
   flex: 1;
   min-width: 0;
 }
-#target div b {
-  font-size: 17px;
+/* The side, as large as a glance needs it */
+#target > div:not([class]) b {
+  display: block;
+  font-size: 30px;
+  line-height: 1.15;
+}
+#target > div:not([class]) span {
+  display: block;
+  font-size: 16px;
+  font-weight: 650;
   /* 近心 stays in one piece. */
   word-break: keep-all;
 }
+#target .full {
+  font-size: 20px;
+}
+/* What was just read, on a line of its own */
 #target .got {
-  order: 1;
-  flex: none;
-}
-#target .got b {
-  font-size: 46px;
-}
-#target:has(.got) > div:not([class]) {
   order: 2;
-  flex-basis: 100%;
+  flex: 1 0 100%;
+  padding-top: 4px;
+  border-top: 1px solid #ceeeea;
 }
-#target > button {
-  order: 3;
+#target .got > small {
+  font-size: 15px;
+}
+#target .sp {
+  display: none;
 }
 /* A wide window has room beside the tooth, and little below it. */
 @media (min-width: 931px) {
-  #target:has(.got) > div:not([class]) {
+  #target .got {
     order: 0;
-    flex-basis: 0;
+    flex: none;
+    padding-top: 0;
+    border-top: 0;
   }
-  #target .sp {
-    display: none;
-  }
-}
-#target:not(:has(.got)) .sp {
-  display: none;
 }
 #between {
   flex: 1;
@@ -2376,8 +2413,27 @@ body[data-mode="read"]:not(:has(.right[hidden])) footer {
 #stream,
 #reading,
 #broken,
-#talk {
+#talk,
+#whole {
   margin: 8px 14px 0;
+}
+#whole summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  color: #00736b;
+  cursor: pointer;
+}
+#whole p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+#nextHint {
+  display: block;
+  margin-top: 4px;
+}
+#nextHint[hidden] {
+  display: none;
 }
 #preview:not(:empty) {
   max-height: none;
@@ -2457,7 +2513,8 @@ body[data-mode="read"]:not(:has(.right[hidden])) footer {
   flex-wrap: wrap;
 }
 /* While listening there is nothing on this screen but what was heard. */
-body:has(#voice.live) :is(#preview, #more, #info, #replays, #base .privacy) {
+body:has(#voice.live)
+  :is(#preview, #whole, #more, #info, #replays, #base .privacy) {
   display: none;
 }
 @media (max-width: 930px) {
@@ -2485,13 +2542,17 @@ body:has(#voice.live) :is(#preview, #more, #info, #replays, #base .privacy) {
     padding: 8px 12px;
   }
   #target strong {
-    font-size: 56px;
+    font-size: 72px;
+  }
+  #target .got b {
+    font-size: 38px;
   }
   #stream,
   #reading,
   #broken,
   #talk,
   #preview:not(:empty),
+  #whole,
   #more {
     margin-left: 8px;
     margin-right: 8px;

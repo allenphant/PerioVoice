@@ -1,4 +1,4 @@
-import { overview, audit, standard, standardLoss } from "./record.js";
+import { audit, deepText, overview, standard, standardLoss } from "./record.js";
 import { clinical } from "./clinical.js";
 import { fullCase, lab } from "./sample.js";
 import { present, example } from "./patient.js";
@@ -21,6 +21,7 @@ import { TONES, isMuted, mute, play, unlock } from "./sound.js";
 import { canSpeak, hush, isQuiet, primeVoice, quiet, speak } from "./voice.js";
 import {
   cancelQuestion,
+  forgottenText,
   nextPlace,
   orders,
   readsAgain,
@@ -28,6 +29,7 @@ import {
   signature,
   spoken,
   summary,
+  toothWords,
   unanswered,
   unsaid,
   wasTold,
@@ -276,6 +278,7 @@ function clear() {
   input.value = "";
   draft = null;
   preview.replaceChildren();
+  $("whole").hidden = true;
   showReading(false);
   render();
 }
@@ -285,10 +288,18 @@ function change(fn) {
   modal.close();
   commit(s);
 }
-function dialog(html) {
-  modal.innerHTML = html + '<button id="close">關閉</button>';
+// deletes says that a button in it removes something for good. Then it opens on
+// 關閉, and the pedal key does nothing in it.
+function dialog(html, { deletes = false } = {}) {
+  modal.innerHTML =
+    html +
+    '<button id="close"' +
+    (deletes ? " autofocus" : "") +
+    ">關閉</button>";
   $("close").onclick = () => modal.close();
+  modal.toggleAttribute("data-deletes", deletes);
   modal.showModal();
+  if (deletes) $("close").focus();
 }
 function detail(t) {
   let n = t.tooth;
@@ -591,6 +602,7 @@ function render() {
       c,
       !!live,
     );
+  $("deepList").textContent = deepText(now);
   if (screen === "show") {
     if (view === "pano" || arch.unavailable)
       paintPan(
@@ -608,41 +620,45 @@ function render() {
     else arch.update(q, shown, n, view, metric, layerState());
   }
   const gaps = c?.gaps ?? [];
+  const hint = !c
+    ? ""
+    : gaps.length
+      ? [...new Set(gaps.map((f) => f.t.tooth + " " + side[f.j]))].join("、") +
+        "。說「跳到 " +
+        gaps[0].t.tooth +
+        "」回去報"
+      : c.wait
+        ? "說「繞回」切換至" + legs(s)[c.leg + 1].name
+        : phase(s) === 0
+          ? "可先宣告缺牙，或直接報數"
+          : // Once numbers arrive, they need the room.
+            live?.spans.length
+            ? ""
+            : c.order.map((p) => pos[c.j ? 2 - p : p]).join(" → ") +
+              (pd ? "　只報 PD" : "　PD / AL") +
+              " · 每面說完接「下一顆」";
   $("target").innerHTML = c
     ? "<strong>" +
       n +
       "</strong><div><b>" +
+      side[c.j] +
+      "</b><span>" +
       (live && !c.wait ? "下一點 · " : "") +
       names[quadrantOf(n) - 1] +
-      " · " +
-      side[c.j] +
       " · " +
       (gaps.length
         ? "還有 " + gaps.length + " 面沒報"
         : c.wait
           ? "等待繞回"
           : pos[c.j ? 2 - c.p : c.p]) +
-      "</b><br><small>" +
-      (gaps.length
-        ? [...new Set(gaps.map((f) => f.t.tooth + " " + side[f.j]))].join(
-            "、",
-          ) +
-          "。說「跳到 " +
-          gaps[0].t.tooth +
-          "」回去報"
-        : c.wait
-          ? "說「繞回」切換至" + legs(s)[c.leg + 1].name
-          : phase(s) === 0
-            ? "可先宣告缺牙，或直接報數"
-            : c.order.map((p) => pos[c.j ? 2 - p : p]).join(" → ") +
-              (pd ? "　只報 PD" : "　PD / AL") +
-              " · 每面說完接「下一顆」") +
-      "</small></div>" +
+      "</span>" +
+      (hint && "<small>" + hint + "</small>") +
+      "</div>" +
       heardLast() +
       '<div class="sp"></div><button id="info">' +
       (phase(s) ? "牙位詳情" : "設定缺牙") +
       "</button>"
-    : "<b>" +
+    : '<b class="full">' +
       (whole() ? "全口" : "本象限") +
       "已完成 · 可補註" +
       (whole() ? "" : "或切換象限") +
@@ -749,6 +765,15 @@ function render() {
                 .map((p) => {
                   const a = face(t, j)[p],
                     doubt = k === "pd" || k === "al" ? odd(face(t, j), p) : "",
+                    // The same limits as in the chart above.
+                    depth =
+                      k !== "pd" || a.pd === null
+                        ? ""
+                        : a.pd >= thresholds[1]
+                          ? " critical"
+                          : a.pd >= thresholds[0]
+                            ? " elevated"
+                            : "",
                     here =
                       c && !c.wait && t.tooth === n && j === c.j && p === c.p;
                   return (
@@ -760,6 +785,7 @@ function render() {
                       : a[k] != null
                         ? "filled"
                         : "") +
+                    depth +
                     (doubt
                       ? ' odd" title="請再確認：' + doubt
                       : k === "al" && t.is_implant && !pd
@@ -833,27 +859,41 @@ function render() {
       if (!rec) load(input.value + " " + b.textContent);
     };
 }
-// The latest value in the draft, large enough to check from an arm's length.
+// The face that was read last, large enough to check from an arm's length. The
+// values stay in the order they were said.
 function heardLast() {
   const last = live?.spans.at(-1);
   if (!last) return "";
-  const { n, j, p } = last,
+  const { n, j, p: latest } = last,
     t = toothOf(live.s, n),
     values = shownFace(t, j),
-    a = face(t, j)[p],
-    maybe = live.maybeTooth.find((a) => a.n === n && a.j === j && a.p === p);
+    open = values.some((a) => a.pd === null),
+    maybe = live.maybeTooth.find((a) => a.n === n && a.j === j);
   return (
-    '<div class="got' +
-    (odd(values, p) || maybe ? " odd" : "") +
-    '"><small>剛收到 ' +
+    '<div class="got"><small>' +
+    (open ? "正在報 " : "剛報完 ") +
     n +
     " " +
     side[j] +
-    pos[j ? 2 - p : p] +
-    "</small><b>" +
-    pairText(t, a) +
-    (a.bop ? '<i class="red">●</i>' : "") +
-    "</b>" +
+    "</small><div>" +
+    orderOf(live.s, n, j)
+      .map((p) => {
+        const a = face(t, j)[p];
+        return (
+          '<b class="' +
+          (odd(values, p) ? "odd " : "") +
+          (maybe?.p === p ? "maybe " : "") +
+          (open && p === latest ? "now" : "") +
+          '" title="' +
+          pos[j ? 2 - p : p] +
+          '">' +
+          pairText(t, a) +
+          (a.bop ? '<i class="red">●</i>' : "") +
+          "</b>"
+        );
+      })
+      .join(" ") +
+    "</div>" +
     (maybe ? "<small>也可能是 " + maybe.tooth + " 號牙</small>" : "") +
     "</div>"
   );
@@ -867,6 +907,7 @@ function review() {
   $("mic").setAttribute("aria-label", rec ? "停止報數" : "開始語音");
   $("pendingHint")?.remove();
   preview.replaceChildren();
+  $("whole").hidden = true;
   draft = null;
   live = null;
   doubt = false;
@@ -892,26 +933,9 @@ function review() {
   try {
     live = draft = parse(state(), input.value);
     timeReading();
-    line(draft.log.join("　"));
     const unit = unitOf(state()) === 1 ? " 個數字" : " 組";
     if (draft.s.h.length > state().h.length) {
       const c = cursor(draft.s);
-      line(
-        "本批新增 " +
-          (draft.s.h.length - state().h.length) +
-          " 點 · " +
-          (!c
-            ? (whole() ? "全口" : "本象限") + "完成"
-            : c.wait
-              ? c.gaps.length
-                ? "還有 " + c.gaps.length + " 面沒報"
-                : side[c.j] + "完成"
-              : "下一點 " +
-                c.t.tooth +
-                " " +
-                side[c.j] +
-                pos[c.j ? 2 - c.p : c.p]),
-      );
       if (c && !c.wait && c.left < 3)
         line("本面尚差 " + c.left + unit + "，請確認有無漏報。", "warn");
     }
@@ -1016,6 +1040,17 @@ function review() {
       "橘框內有一碼拖得較長，可能是重複的數字少聽到一次。漏碼會讓後面的牙位一起錯開，請先核對。",
       "warn",
     );
+  // Reminders first, and then what the cards below do not show. The whole text is
+  // at hand further down.
+  const more = draft ? besides(draft) : [];
+  if (more.length) line("另外記了：" + more.join("、"));
+  if (draft?.late.length)
+    line(
+      draft.late.join("、") +
+        " 是報完才說缺牙。這一側沒說過「下一顆」，請看一下牙號對不對。",
+    );
+  $("whole").hidden = !draft?.log.length;
+  $("whole").lastElementChild.textContent = draft?.log.join("　") ?? "";
   let row = document.createElement("div");
   row.className = "row";
   preview.append(row);
@@ -1039,7 +1074,16 @@ function review() {
   b.disabled = !!rec;
   b.onclick = clear;
   row.append(b);
-  preview.scrollTop = preview.scrollHeight;
+}
+// What a draft records apart from depths, and bleeding that a card shows.
+function besides({ log, spans }) {
+  const read = new Set(spans.map((a) => a.n + " " + side[a.j]));
+  return log.filter(
+    (text) =>
+      !/^\d\d [外內][近中遠] /.test(text) &&
+      !/^(?:繞回|已對齊|先不繞回|跳到)/.test(text) &&
+      !(/(?:出血|溢膿)$/.test(text) && read.has(text.slice(0, 5))),
+  );
 }
 input.oninput = () => {
   records.from("typed");
@@ -1371,12 +1415,13 @@ function hear(atEnd, quiet = QUIET) {
   );
   if (atEnd) pauses.push(setTimeout(atEnd, quiet));
 }
-// Make sure that the buttons of the draft can be reached.
+// Show the draft from its first reminder or question on. Its buttons stay in view.
 function showDraft() {
   if (!preview.childElementCount) return;
-  requestAnimationFrame(() =>
-    preview.scrollIntoView({ block: live?.asks.length ? "start" : "nearest" }),
-  );
+  requestAnimationFrame(() => {
+    $("between").scrollTop = 0;
+    preview.scrollIntoView({ block: "nearest" });
+  });
 }
 function showBreak(message) {
   const box = $("broken");
@@ -1458,6 +1503,11 @@ const tellAloud = async (text, tone = "side") => {
   return said;
 };
 let sumUp;
+// Offline speech does not know 缺牙.
+const forgottenWords = (teeth, { fewWords }) =>
+  fewWords
+    ? teeth.map(toothWords).join("、") + " 還沒報，缺牙請停下來點一下"
+    : forgottenText(teeth);
 const nap = (ms) => new Promise((done) => setTimeout(done, ms));
 // 確認 gets this long to turn into something else, such as 確認一下.
 const ANSWER = 500,
@@ -1523,6 +1573,7 @@ async function begin() {
     queued = null,
     pauseNext = false,
     remindedAt = -REMIND,
+    forgotAt = -REMIND,
     activeAt = Date.now(),
     forgotten = null,
     idleStop = null,
@@ -1586,6 +1637,8 @@ async function begin() {
         ["確認寫入", () => settle("tap")],
         ["取消", () => settle("cancel")],
       ]);
+    else if (live?.asks[0]?.forgotten && forgotAt > 0)
+      showTalk(live.asks[0].note);
     else showTalk();
   }
   function hearText(text, suspects) {
@@ -1618,10 +1671,11 @@ async function begin() {
       return;
     }
     stillHere();
-    if (offered || asked) showOffer();
+    if (offered || asked || !$("talk").hidden) showOffer();
+    const forgot = live?.asks[0]?.forgotten;
     hear(
-      heard.order ? null : () => settle("side"),
-      wasTold(draft, told) ? QUIET_AGAIN : QUIET,
+      heard.order ? null : () => settle(forgot ? "forgotten" : "side"),
+      forgot ? PAUSES.unsaid : wasTold(draft, told) ? QUIET_AGAIN : QUIET,
     );
   }
   // Someone reads on although 繼續 was not said or not understood.
@@ -1660,13 +1714,18 @@ async function begin() {
     if (over || !session || records.isAsking()) return;
     if (busy) {
       // A button pressed while the app speaks. It stops speaking and does that.
-      if (tapped !== "side" && !closed) {
+      if (!["side", "forgotten"].includes(tapped) && !closed) {
         queued = tapped;
         hush();
       }
       return;
     }
     if (tapped === "side" && !newSide()) return;
+    if (tapped === "forgotten") {
+      // Not again at every word that does not answer it.
+      if (performance.now() - forgotAt < REMIND) return;
+      forgotAt = performance.now();
+    }
     busy = true;
     pauses.forEach(clearTimeout);
     clearTimeout(answer);
@@ -1680,7 +1739,9 @@ async function begin() {
     if (heard.resting && !resting) carry = "暫停";
     else {
       queued =
-        tapped === "side" ? (heard.order ?? tapped) : (tapped ?? heard.order);
+        tapped === "side" || tapped === "forgotten"
+          ? (heard.order ?? tapped)
+          : (tapped ?? heard.order);
       while (queued) {
         const next = queued;
         queued = null;
@@ -1736,8 +1797,16 @@ async function begin() {
       asked = false;
       told = null;
       if (draft) await offer();
-    } else if (newSide()) await offer();
+    } else if (order === "forgotten") await askForgotten();
+    else if (newSide()) await offer();
     return false;
+  }
+  // 繞回 was said, but the last tooth or two have no values.
+  async function askForgotten() {
+    const teeth = live?.asks[0]?.forgotten;
+    if (!teeth) return;
+    say(live.asks[0].note);
+    await tellAloud(forgottenWords(teeth, engine), "count");
   }
   async function offer() {
     const key = signature(draft),
@@ -1880,6 +1949,12 @@ async function begin() {
       records.lastUsed(forgotten);
       return say("超過 " + PAUSE + " 分鐘沒有報數，已停止收音");
     }
+    const forgot = live?.asks[0]?.forgotten;
+    if (!broken && forgot && performance.now() - forgotAt > REMIND)
+      sumUp = setTimeout(
+        () => speak(forgottenWords(forgot, engine), { local: engine.fewWords }),
+        600,
+      );
     // Stopped by hand at the end of a side that has not been summed up yet.
     if (!broken && sideDone(draft) && spokenFor !== signature(draft)) {
       const { text } = summary(state(), draft, area(), marked());
@@ -2006,7 +2081,7 @@ function pedalPress() {
   show("read");
   if (action === "full") return say("全口都量完了");
   say("還有提醒要看，請核對後點確認寫入");
-  preview.scrollIntoView({ block: "center" });
+  showDraft();
 }
 addEventListener("pointerdown", () => (pointer = true), true);
 addEventListener(
@@ -2015,6 +2090,12 @@ addEventListener(
     // After a long pause a key must not go on with the last patient's record.
     if (records.guardKey(e)) return;
     if (e.key === "Tab") pointer = false;
+    if (modal.open && "deletes" in modal.dataset && sameKey(pedal, e)) {
+      e.preventDefault();
+      e.stopPropagation();
+      swallow = true;
+      return;
+    }
     const marking = !!rec?.mark && sameKey(marker, e);
     if (!(marking || sameKey(pedal, e)) || $("patient").open) return;
     const at = document.activeElement;
@@ -2186,7 +2267,7 @@ $("export").onclick = () => {
 };
 $("help").onclick = () =>
   dialog(
-    "<h2>操作指南 · SOP v3.0</h2><p>上面三個分頁：「報數」只留牙位、剛收到的數字和麥克風。「核對」放紀錄表、判讀表和紀錄管理。「說明」放圖和患者展示。引擎、報法、打字和範例在「報數」下面的「更多」。</p><p>用瀏覽器語音時，報完一側停一下，程式會唸摘要，例如「右上外側 8 顆，出血 6 點，兩處要看」。唸的時候麥克風先停，唸完響一聲再繼續收。說「確認」才寫入，然後自動接到內側。要改就直接說，改完只再唸有變動的地方。少見的數值超過兩處，或有沒聽懂的話，用說的確認會標「未核對」，有空再看畫面。說「取消」會再問一次。說「暫停」以後說什麼都不記，說「繼續」再接著報。忘了說「繼續」就報數，會聽到「還在暫停」。暫停時瀏覽器語音仍在聽，麥克風旁的「暫停」按鈕才會真的關掉麥克風。離線語音聽不懂「確認」「暫停」，請用按鍵。</p><p>確認寫入後，按「患者展示」以唯讀方式查看已量測的牙面。每顆牙先顯示探診深度最深的已測點，點其他格即可切換。選「牙根透視」看牙根，點同一按鈕可回正。點雲由牙面等高線上的點組成。「核對」裡的象限判讀表顯示 PD 數字、獨立 BOP 與 AL 藍線。AL 向下遞增，缺測處斷線。可左右滑動並切換內外側，PD 門檻同步調整全口展開的 PD 彩點及判讀表，僅供視覺提示。M、FI 是單牙級別，紀錄表的「分級標準」寫出每一級的意思，也可以換標準。沒檢查的動搖度和根叉是「未記」，0 代表檢查過而且正常，都檢查完可按「分級其餘正常」一次補上。全口展開依 FDI 排列上下顎，報數時放大最近一顆。全站的牙位都像面對患者，左邊是患者的右側。紀錄表的報數順序由綠框的移動表示，畫面不會跟著改排列。只有即時草稿的小卡照報的順序排，方便和聽到的話對照。橘色虛框是少見的數值，請再確認一次，不會擋下寫入。<br/>「試看逐牙報數」模擬逐點即時更新。停止後點草稿上的牙位可回放與重錄，錄音在確認、取消或重整時清除。草稿和紀錄會自動存在這台裝置，關掉再開可以接著做，太久沒用會自動清除，時間在「紀錄管理」可以改。超過 30 分鐘沒用，會先問是不是同一位。「修改紀錄」列出每次改了什麼，「前後比較」對照兩次檢查。回放依辨識回傳時間粗估。若漏碼，請核對重錄取代的碼數，避免後面錯位。</p><p>線框、X 光感、分層可切換 PD／AL，以毫米區間著色，僅為量測分布示意。紅圈表示出血，× 表示缺牙。點牙位核對數值。</p><p>瀏覽器語音可能送至雲端。離線語音首次需連線載入約 50 MB，只聽得懂 0–9 和六個口令：「下一顆」「出血」「重來」「返回」（就是繞回）「前往一六」（就是跳到 16）「跳過」。每面說完請接「下一顆」，數量不對會響低音，說「重來」再把那一面報一次就好。沒有出血不要用說的，可能聽成出血，最後按「其餘未出血」。10 以上數值請手填。若瀏覽器清除快取，需重新連線載入。</p><p>連按「範例演示」和「確認寫入」，逐步體驗缺牙、外側、繞回、內側與補註。每次只處理目前象限。</p><p>先說「一四、一八缺牙」，量到一半才發現也可以說「一二缺牙」。每點先 PD 後 AL，每面三組。每面說完接「下一顆」，數量不對時會停在那一顆，不會往後錯。可分批說「三四 三四 五六」。10–19 請說「十、十一」或打 10/11。阿拉伯數字連寫預設逐碼拆解，務必核對。</p><p>外側由門牙向後，完成後說「繞回」。內側反向回門牙。「重來」或「上一顆」清除最近一面，未滿三點則重填當面。可按復原。「一一外側遠心改四四」只改一點。「跳到一六」先報別顆，「跳過」留白，「從一三重報」清掉 13 之後的同一側再報。表格任何一格都可以直接點來填。空著的牙面會在換邊時列出來。</p><p>「三六植體」標成植體，第二個數字照存但不當成 AL。「一六外側根叉二」記下入口。「一六內側遠心溢膿」和出血分開記。</p><p>「報法」按鈕可以改成全顎路線，或每點只報 PD。只報 PD 時一面三個數字，有退縮再說「退縮一二一」或「正中退縮二」，牙齦蓋過牙冠說「蓋過三三三」，AL 由程式算。沒報邊緣時 AL 留空。</p><p>麥克風也可以用空白鍵或能當鍵盤用的腳踏板控制，按「按鍵與提示音」可換鍵、試聽或關掉提示音。外側報完再按麥克風，會直接從內側開始。象限寫入後會留在原處，再按一下才換到下一個。用按鍵寫入的象限會標「未核對」，可在「紀錄管理」按「已核對」。出血只要點有出血的位點，再按「其餘未出血」補完已量的位點。</p><p>「三四出血」或「一六外側近心出血」。外側也可以說頰側、唇側或 buccal，內側也可以說顎側、舌側、palatal 或 lingual，出血也可以說 BOP，沒出血可以說「未出血」。新的一批先說「出血」，會記在前一批最後一點。報完一面可以說「遠心出血」或「都出血」。「不對」後面接新的數字，等於重報最近一面。閒話會放旁邊，不記錄。若數字剛好是目前象限的牙號，例如 Q1 的「一六出血」，會先問是牙號還是深度。打 1/6出血 則直接記為深度。表格 BOP 點一下記成 ● 出血，再點一下回到 ○ 未記。− 是未出血，之後才流血的話點一下就改成 ●。「其餘未出血」只補已量過的位點，最後一面量完未滿 10 秒會先等滿。點牙齒可改分級。例「一七動搖度二」「一六根叉一」。「三四出血」是剛報的那一點，若也可能是量過的牙號會標橘框。FI 暫開放大臼齒與 14、24。</p><p>Chrome / Edge 語音服務依裝置而異，請勿使用真實病患資料。</p>",
+    "<h2>操作指南 · SOP v3.0</h2><p>上面三個分頁：「報數」只留牙位、剛收到的數字和麥克風。「核對」放紀錄表、判讀表和紀錄管理。「說明」放圖和患者展示。引擎、報法、打字和範例在「報數」下面的「更多」。</p><p>用瀏覽器語音時，報完一側停一下，程式會唸摘要，例如「右上外側 8 顆，出血 6 點，兩處要看」。唸的時候麥克風先停，唸完響一聲再繼續收。說「確認」才寫入，然後自動接到內側。要改就直接說，改完只再唸有變動的地方。少見的數值超過兩處，或有沒聽懂的話，用說的確認會標「未核對」，有空再看畫面。說「取消」會再問一次。說「暫停」以後說什麼都不記，說「繼續」再接著報。忘了說「繼續」就報數，會聽到「還在暫停」。暫停時瀏覽器語音仍在聽，麥克風旁的「暫停」按鈕才會真的關掉麥克風。離線語音聽不懂「確認」「暫停」，請用按鍵。</p><p>確認寫入後，按「患者展示」以唯讀方式查看已量測的牙面，先打開最深的那顆。每顆牙先顯示探診深度最深的已測點，點其他格即可切換。選「牙根透視」看牙根，點同一按鈕可回正。點雲由牙面等高線上的點組成。「核對」裡的象限判讀表顯示 PD 數字、獨立 BOP 與 AL 藍線。AL 向下遞增，缺測處斷線。可左右滑動並切換內外側，PD 門檻同步調整全口展開的 PD 彩點及判讀表，僅供視覺提示。M、FI 是單牙級別，紀錄表的「分級標準」寫出每一級的意思，也可以換標準。沒檢查的動搖度和根叉是「未記」，0 代表檢查過而且正常，都檢查完可按「分級其餘正常」一次補上。全口展開依 FDI 排列上下顎，報數時放大最近一顆。全站的牙位都像面對患者，左邊是患者的右側。紀錄表的報數順序由綠框的移動表示，畫面不會跟著改排列。只有即時草稿的小卡照報的順序排，方便和聽到的話對照。紫色虛框是少見的數值，請再確認一次，不會擋下寫入。PD 的橘字和紅字是深度，門檻和判讀表一樣。<br/>「試看逐牙報數」模擬逐點即時更新。停止後點草稿上的牙位可回放與重錄，錄音在確認、取消或重整時清除。草稿和紀錄會自動存在這台裝置，關掉再開可以接著做，太久沒用會自動清除，時間在「紀錄管理」可以改。超過 30 分鐘沒用，會先問是不是同一位。「修改紀錄」列出每次改了什麼，「前後比較」對照兩次檢查。回放依辨識回傳時間粗估。若漏碼，請核對重錄取代的碼數，避免後面錯位。</p><p>線框、X 光感、分層可切換 PD／AL，以毫米區間著色，僅為量測分布示意。紅圈表示出血，× 表示缺牙。點牙位核對數值。</p><p>瀏覽器語音可能送至雲端。離線語音首次需連線載入約 50 MB，只聽得懂 0–9 和六個口令：「下一顆」「出血」「重來」「返回」（就是繞回）「前往一六」（就是跳到 16）「跳過」。每面說完請接「下一顆」，數量不對會響低音，說「重來」再把那一面報一次就好。沒有出血不要用說的，可能聽成出血，最後按「其餘未出血」。10 以上數值請手填。若瀏覽器清除快取，需重新連線載入。</p><p>連按「範例演示」和「確認寫入」，逐步體驗缺牙、外側、繞回、內側與補註。每次只處理目前象限。</p><p>先說「一四、一八缺牙」，量到一半才發現也可以說「一二缺牙」。每點先 PD 後 AL，每面三組。每面說完接「下一顆」，數量不對時會停在那一顆，不會往後錯。可分批說「三四 三四 五六」。10–19 請說「十、十一」或打 10/11。阿拉伯數字連寫預設逐碼拆解，務必核對。</p><p>外側由門牙向後，完成後說「繞回」。內側反向回門牙。「重來」或「上一顆」清除最近一面，未滿三點則重填當面。可按復原。「一一外側遠心改四四」只改一點。「跳到一六」先報別顆，「跳過」留白，「從一三重報」清掉 13 之後的同一側再報。表格任何一格都可以直接點來填。空著的牙面會在換邊時列出來。智齒缺牙忘了先說就「繞回」時，程式會問，說「一八缺牙」就從 17 內側接著報。</p><p>「三六植體」標成植體，第二個數字照存但不當成 AL。「一六外側根叉二」記下入口。「一六內側遠心溢膿」和出血分開記。</p><p>「報法」按鈕可以改成全顎路線，或每點只報 PD。只報 PD 時一面三個數字，有退縮再說「退縮一二一」或「正中退縮二」，牙齦蓋過牙冠說「蓋過三三三」，AL 由程式算。沒報邊緣時 AL 留空。</p><p>麥克風也可以用空白鍵或能當鍵盤用的腳踏板控制，按「按鍵與提示音」可換鍵、試聽或關掉提示音。外側報完再按麥克風，會直接從內側開始。象限寫入後會留在原處，再按一下才換到下一個。用按鍵寫入的象限會標「未核對」，可在「紀錄管理」按「已核對」。出血只要點有出血的位點，再按「其餘未出血」補完已量的位點。</p><p>「三四出血」或「一六外側近心出血」。外側也可以說頰側、唇側或 buccal，內側也可以說顎側、舌側、palatal 或 lingual，出血也可以說 BOP，沒出血可以說「未出血」。新的一批先說「出血」，會記在前一批最後一點。報完一面可以說「遠心出血」或「都出血」。「不對」後面接新的數字，等於重報最近一面。閒話會放旁邊，不記錄。若數字剛好是目前象限的牙號，例如 Q1 的「一六出血」，會先問是牙號還是深度。打 1/6出血 則直接記為深度。表格 BOP 點一下記成 ● 出血，再點一下回到 ○ 未記。− 是未出血，之後才流血的話點一下就改成 ●。「其餘未出血」只補已量過的位點，最後一面量完未滿 10 秒會先等滿。點牙齒可改分級。例「一七動搖度二」「一六根叉一」。「三四出血」是剛報的那一點，若也可能是量過的牙號會標橘框。FI 暫開放大臼齒與 14、24。</p><p>Chrome / Edge 語音服務依裝置而異，請勿使用真實病患資料。</p>",
   );
 // Whether to show the first question. While someone speaks it waits for its tone,
 // or half a command would make it flash.
@@ -2207,13 +2288,8 @@ function paintStream() {
   const partial = last && !last.done,
     pd = unitOf(live.s) === 1;
   $("streamLabel").textContent =
-    "即時草稿 · " +
-    keys.length +
-    " 面 · " +
-    (rec ? "辨識中" : "點牙位核對") +
-    (live.loose.length > 1 && !sideFull(live.s)
-      ? " · " + live.loose.length + " 面還沒對齊"
-      : "");
+    "即時草稿 · " + keys.length + " 面 · " + (rec ? "辨識中" : "點牙位核對");
+  nextHint(live);
   $("suspect").textContent = live.tail
     ? "核對 " + (last?.n ?? c?.t.tooth ?? "") + " 附近"
     : partial
@@ -2252,7 +2328,7 @@ function paintStream() {
     const maybe = live.maybeTooth.find((a) => a.n === n && a.j === j);
     if (maybe) b.classList.add("revised");
     if (values.some((_, p) => odd(values, p))) {
-      b.classList.add("revised");
+      b.classList.add("odd");
       doubtful = true;
     }
     // Values stay in the order they were read, to compare with what was said.
@@ -2281,8 +2357,16 @@ function paintStream() {
     !flagged.size &&
     !missed.size
   )
-    $("suspect").textContent = "數值少見，請再確認橘框";
+    $("suspect").textContent = "數值少見，請再確認紫框";
   $("faces").scrollLeft = $("faces").scrollWidth;
+}
+// Said once: 下一顆 is not part of the SOP, and nobody has to say it.
+let hinted = null;
+function nextHint({ loose, s }) {
+  if (hinted === null && loose.length > 1 && !sideFull(s)) hinted = loose[1];
+  else if (loose.length > 2) hinted = "";
+  const now = loose.length === 2 && loose[1] === hinted && !sideFull(s);
+  $("nextHint").hidden = !now;
 }
 let heard = new Set(),
   flagged = new Set(),

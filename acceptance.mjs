@@ -82,6 +82,9 @@ try {
   await click("manage");
   await click("resetChart");
   await click("erase");
+  // One press only asks. A second one right behind it is taken for a double tap.
+  await p.waitForTimeout(450);
+  await click("erase");
   await p.reload();
   assert.equal(await p.locator("#resume").count(), 0);
   await cmd("34");

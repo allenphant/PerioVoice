@@ -151,7 +151,12 @@ test("a wrong count starts again behind the last face that was checked", () => {
   const { asks } = stop(init(1), "333333".repeat(7) + " 繞回");
   assert.deepEqual(
     asks[0].choices.map((c) => c.label),
-    ["從 11 外側 重報", "回去報 18 外側", "這幾面留白，換邊"],
+    [
+      "18 缺牙，從 17 內側接著報",
+      "回去報 18 外側",
+      "這幾面留白，換邊",
+      "從 11 外側 重報",
+    ],
   );
   assert.equal(run(init(1), "333333".repeat(8) + " 繞回").loose, undefined);
   // Starting later than that is allowed, but it is pointed out.
@@ -461,4 +466,72 @@ test("far margins are pointed out, blank ones are not", () => {
   assert.equal(odd([{ pd: 3, al: null, margin_mm: null }], 0), "");
   assert.equal(odd([{ pd: 3, al: 9, margin_mm: 6 }], 0), "");
   assert.match(odd([{ pd: 3, al: 10, margin_mm: 7 }], 0), /退縮有 7/);
+});
+
+test("a wisdom tooth called missing only at 繞回 does not cost the side", () => {
+  const face = "343434 ",
+    inner = "333333 ",
+    outer = (n) => face.repeat(n) + "繞回 ",
+    gone = (s, n) => toothOf(s, n).is_missing;
+  // Never assumed: a face lost on the way looks the same.
+  const { asks } = stop(init(1), outer(7));
+  assert.deepEqual(asks[0].forgotten, [18]);
+  assert.ok(!gone(stop(init(1), outer(7)).s, 18));
+  // Tapped, said, said once numbers of the inner side were read, one by one.
+  for (const text of [
+    asks[0].choices[0].text + inner,
+    outer(7) + "一八缺牙 " + inner,
+    outer(7) + inner + "一八缺牙",
+  ]) {
+    const s = run(init(1), text);
+    assert.ok(gone(s, 18), text);
+    assert.deepEqual(values(s, "17.1"), [3, 3, 3], text);
+    assert.deepEqual(values(s, "17.0"), [3, 3, 3], text);
+  }
+  for (const said of ["一七、一八缺牙 ", "一八缺牙 一七缺牙 "]) {
+    const s = run(init(1), outer(6) + said + inner);
+    assert.ok(gone(s, 17) && gone(s, 18), said);
+    assert.deepEqual(values(s, "16.1"), [3, 3, 3], said);
+  }
+  // Only one of two, or another tooth: it still asks.
+  assert.deepEqual(
+    stop(init(1), outer(6) + "一八缺牙").asks[0].forgotten,
+    [17],
+  );
+  assert.deepEqual(
+    stop(init(1), outer(7) + "一七缺牙").asks[0].forgotten,
+    [18],
+  );
+  // Three teeth, or one that was examined, are not simply forgotten.
+  for (const text of [outer(5), face.repeat(7) + "18動搖度二 繞回"])
+    assert.equal(stop(init(1), text).asks[0].forgotten, undefined, text);
+  // The tooth is there after all.
+  const back = run(init(1), outer(7) + "跳到一八 " + face + "繞回 " + inner);
+  assert.deepEqual(values(back, "18.1"), [3, 3, 3]);
+  assert.equal(next(run(init(1), outer(7) + "從一一重報 " + face)), "12.0");
+});
+
+test("faces stay in doubt when the last tooth was called missing late", () => {
+  const face = "343434 ",
+    seven = [11, 12, 13, 14, 15, 16, 17].map((n) => n + "-0"),
+    outer = (s) => (s.loose ?? []).filter((k) => k.endsWith("-0"));
+  const said = run(init(1), face.repeat(7) + "繞回 一八缺牙 333333 下一顆");
+  assert.deepEqual(outer(said), seven);
+  // Also when each part is written on its own.
+  const parts = run(
+    run(init(1), face.repeat(7) + "一八缺牙"),
+    "繞回 333333 下一顆",
+  );
+  assert.deepEqual(outer(parts), seven);
+  // 下一顆, or calling it missing first, shows that nothing was lost.
+  for (const text of [
+    (face + "下一顆 ").repeat(7) + "繞回 一八缺牙",
+    "一八缺牙 " + face.repeat(7) + "繞回",
+  ])
+    assert.deepEqual(outer(run(init(1), text)), [], text);
+  // A wrong count on the inner side starts again there.
+  assert.equal(
+    stop(said, "3333 下一顆").asks[0].choices[0].label,
+    "從這一面重報",
+  );
 });

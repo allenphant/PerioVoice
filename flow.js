@@ -4,6 +4,8 @@ import {
   cursor,
   examined,
   faces,
+  legs,
+  looseOf,
   reportOf,
   route,
   shownFace,
@@ -65,6 +67,15 @@ export function miscount(live) {
       text:
         (c ? sideName(c.j) : "本象限") +
         "已經滿了，又多收到數字。" +
+        // Teeth called missing at the end of the outer side, see engine.js.
+        (looseOf(live.s).some(
+          (k) =>
+            !legs(live.s)[live.s.leg].faces.some(
+              (f) => k === f.t.tooth + "-" + f.j,
+            ),
+        )
+          ? "前一側沒有對齊過，可能漏報了一面。"
+          : "") +
         maybeText(live.maybeTooth),
     };
   if (live.early?.length)
@@ -177,6 +188,8 @@ export function press({
       : doubt || draft.aside.length || draft.maybeTooth.length || rare(draft)
         ? "look"
         : "confirm";
+  // Some questions are asked aloud and can be answered by voice.
+  if (live?.asks?.[0]?.forgotten && !fewWords) return "start";
   return live && !live.asks?.length && /^[0-9]$/.test(live.tail)
     ? "start"
     : "look";

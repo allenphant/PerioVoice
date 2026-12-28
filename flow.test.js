@@ -233,3 +233,27 @@ test("the unchecked mark stays with a quadrant through later commands", () => {
   assert.ok(!isBlank(parse(init(2), "28缺牙").s));
   assert.ok(!isBlank(parse(init(2), "26動搖度一").s));
 });
+
+test("a question the app asks aloud can be answered after a key press", () => {
+  const stopped = (raw) => {
+      try {
+        parse(init(1), raw);
+      } catch (e) {
+        return e.prefix;
+      }
+    },
+    live = stopped("343434".repeat(7) + "繞回"),
+    on = { typed: "x", state: init(1), draft: null, live };
+  assert.equal(press(on), "start");
+  // Offline speech does not know 缺牙, and other questions need the screen.
+  assert.equal(press({ ...on, fewWords: true }), "look");
+  assert.equal(
+    press({ ...on, live: stopped("343434".repeat(5) + "繞回") }),
+    "look",
+  );
+  // One number too many on the inner side may be a face lost on the outer one.
+  const extra = stopped(
+    "343434".repeat(7) + "繞回 一八缺牙" + "333333".repeat(7) + "33",
+  );
+  assert.match(miscount(extra).text, /前一側沒有對齊過/);
+});

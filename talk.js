@@ -310,6 +310,12 @@ export function summary(before, draft, area, look = [], told = null) {
     said,
   };
 }
+// Teeth at the end of a side that nobody read. A person who hears this can answer it
+// without looking.
+export const forgottenText = (teeth) => {
+  const names = teeth.map(toothWords).join("、");
+  return names + " 還沒報，缺牙請說" + names + "缺牙";
+};
 // Reminders that the summary does not name, so hearing it is not enough.
 export const unsaid = (draft) =>
   draft.warn.some((text) => !/缺牙，請確認本組屬於/.test(text)) ||

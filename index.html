@@ -62,6 +62,7 @@
         <div id="target"></div>
         <div id="between">
           <div id="broken" role="alert" hidden></div>
+          <div id="preview" aria-live="polite"></div>
           <section id="talk" role="status" hidden></section>
           <section id="reading" aria-label="照唸練習" hidden>
             <div class="row">
@@ -78,9 +79,15 @@
               <small id="suspect"></small>
             </div>
             <small id="setAside" class="aside" hidden></small>
+            <small id="nextHint" hidden
+              >沒說「下一顆」，漏報時要到換邊才看得出來</small
+            >
             <div id="faces"></div>
           </div>
-          <div id="preview" aria-live="polite"></div>
+          <details id="whole" hidden>
+            <summary>整段文字</summary>
+            <p></p>
+          </details>
           <div id="replays"></div>
           <details id="more">
             <summary>更多：語音引擎、報法、打字、範例</summary>
@@ -140,6 +147,7 @@
         ><button id="wipe" class="danger">清除</button>
       </section>
       <section id="clinical" data-for="check"></section>
+      <p id="deepList" data-for="check"></p>
       <article class="chart" data-for="check">
         <div class="bar">
           <h2><i data-lucide="table-2"></i>牙周紀錄表</h2>

@@ -202,6 +202,15 @@ export function present(all, arch, demo = false) {
     p = idx % 3;
     update();
   };
-  if (demo) $("pTooth").value = "16";
+  // Open on the deepest pocket, for that is what there is to explain.
+  const deepest = (t) =>
+    Math.max(
+      ...[...face(t, 0), ...face(t, 1)]
+        .filter((a) => a.pd != null && a.al != null)
+        .map((a) => a.pd),
+    );
+  $("pTooth").value = String(
+    measured.reduce((best, t) => (deepest(t) > deepest(best) ? t : best)).tooth,
+  );
   $("pTooth").onchange();
 }

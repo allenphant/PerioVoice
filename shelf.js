@@ -26,6 +26,8 @@ import {
 import { audit, overview, readRecord, rows } from "./record.js";
 import { isRoute } from "./routes.js";
 import { PAUSE, keepName, keeps, recordStore } from "./store.js";
+// Two presses this close together, in ms, are one shaky one.
+const DOUBLE = 400;
 
 const $ = (id) => document.getElementById(id),
   tabKey = "perio.tab",
@@ -136,6 +138,7 @@ async function heldIds() {
 //   load(r)    show { all, q, draft }
 //   dialog(html), idle(), importFile(), exportFile(), jump()
 //   refuse()   the low tone, for a key that is not accepted
+
 export function shelf(app) {
   let store = null,
     session = null;
@@ -767,6 +770,7 @@ export function shelf(app) {
           "，刪除 " +
           doomed +
           ' 份</button><button id="keepLonger">不要改</button>',
+        { deletes: true },
       );
       $("shorten").onclick = () => {
         change();
@@ -775,6 +779,24 @@ export function shelf(app) {
       $("keepLonger").onclick = manage;
     };
     list();
+  }
+  // Runs only on a second press. One that follows at once is a double tap.
+  function twice(button, sure, run) {
+    const label = button.textContent;
+    let since = null;
+    button.onclick = () => {
+      if (since === null) {
+        for (const b of $("modal").querySelectorAll("[data-sure]")) b.undo();
+        since = performance.now();
+        button.dataset.sure = "";
+        button.textContent = sure;
+      } else if (performance.now() - since > DOUBLE) run();
+    };
+    button.undo = () => {
+      since = null;
+      delete button.dataset.sure;
+      button.textContent = label;
+    };
   }
   function clearDialog() {
     if (!app.idle()) return;
@@ -786,13 +808,15 @@ export function shelf(app) {
             (others ? "，含另外 " + others + " 份" : "") +
             '</button><p class="auditNote">「全部清除」會清掉這台裝置上的每一份，其他開著的分頁也會清空，正在錄音的分頁除外。按鍵、提示音等設定和離線語音模型會留著。</p>'
           : ""),
+      { deletes: true },
     );
-    $("erase").onclick = blank;
+    // Nothing brings a cleared record back, so one press is not enough.
+    twice($("erase"), "再按一次，清空這一份", blank);
     if (store)
-      $("eraseAll").onclick = () => {
+      twice($("eraseAll"), "再按一次，全部清除", () => {
         store.clear();
         blank();
-      };
+      });
   }
 
   function historyDialog() {
