@@ -16,7 +16,7 @@ import { parseArgs } from "node:util";
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-// ---- One page per process, one clip after the other
+// ---- One page and one clip per process: parts of the site load only once
 
 async function page(site, jsdom) {
   const { JSDOM } = createRequire(join(resolve(jsdom), "x.js"))("jsdom");
@@ -264,30 +264,39 @@ if (process.send) {
       .filter((_, i) => i % +o.every === 0),
     results = [];
   let next = 0;
-  await Promise.all(
-    Array.from(
-      { length: 4 },
-      () =>
-        new Promise((done, fail) => {
-          const child = fork(fileURLToPath(import.meta.url), [site, jsdom]);
-          child.on("error", fail);
-          child.on("message", (m) => {
-            if (!m.ready) {
-              const { at, ...r } = m;
-              if (r.error) console.error(jobs[at].file, r.error);
-              const { file, voice, pause, expected } = jobs[at];
-              results[at] = { file, voice, pause, expected, ...r };
-            }
-            if (next >= jobs.length) return (child.kill(), done());
-            child.send({
-              at: next,
-              file: `${root}/${set}/${jobs[next++].file}`,
-              stop: o.stop,
-            });
+  const one = (at) =>
+    new Promise((done) => {
+      const child = fork(fileURLToPath(import.meta.url), [site, jsdom], {
+        stdio: ["ignore", "ignore", "ignore", "ipc"],
+      });
+      const { file, voice, pause, expected } = jobs[at];
+      let r = { error: "沒有結果" };
+      // A page that hangs must not hold up the rest.
+      const late = setTimeout(() => child.kill(), 180000);
+      child.on("message", (m) => {
+        if (m.ready)
+          return child.send({
+            at,
+            file: `${root}/${set}/${file}`,
+            stop: o.stop,
           });
-        }),
-    ),
+        r = m;
+        child.kill();
+      });
+      child.on("exit", () => {
+        clearTimeout(late);
+        if (r.error) console.error(file, r.error);
+        results[at] = { file, voice, pause, expected, ...r };
+        done();
+      });
+    });
+  await Promise.all(
+    Array.from({ length: 4 }, async () => {
+      while (next < jobs.length) await one(next++);
+    }),
   );
+  const failed = results.filter((r) => r.error).length;
+  if (failed) console.log(`${failed} 段沒有跑成`);
   const total = {};
   for (const r of results) {
     if (r.error) continue;

@@ -19,7 +19,8 @@ const byId = new Map(commands.map((c) => [c.id, c]));
 // digit, once per digit so that no digit is favoured.
 // unk adds the model's [unk] word, which can take in speech outside the grammar.
 export function grammar(kind, ids, unk) {
-  const list = JSON.parse(GRAMMAR);
+  // The digits only. The site's grammar has its own commands in it by now.
+  const list = JSON.parse(GRAMMAR).filter((p) => p.split(" ").every(isDigit));
   if (unk) list.push("[unk]");
   for (const id of ids) {
     const { words } = byId.get(id);
