@@ -1513,6 +1513,8 @@ const forgottenWords = (teeth, { fewWords }) =>
   fewWords
     ? teeth.map(toothWords).join("、") + " 還沒報，缺牙請停下來點一下"
     : forgottenText(teeth);
+// The buttons under a question only show once the microphone is off.
+const whileOpen = (note) => note.replace("，或點下面。", "，或停下來點選。");
 const nap = (ms) => new Promise((done) => setTimeout(done, ms));
 // 確認 gets this long to turn into something else, such as 確認一下.
 const ANSWER = 500,
@@ -1646,7 +1648,7 @@ async function begin() {
         ["取消", () => settle("cancel")],
       ]);
     else if (live?.asks[0]?.forgotten && forgotAt > 0)
-      showTalk(live.asks[0].note);
+      showTalk(whileOpen(live.asks[0].note));
     else showTalk(hint);
   }
   // 確認, 取消, 暫停 or 繼續 offline. Nothing is stored or changed. These words also
@@ -1835,7 +1837,7 @@ async function begin() {
   async function askForgotten() {
     const teeth = live?.asks[0]?.forgotten;
     if (!teeth) return;
-    say(live.asks[0].note);
+    say(whileOpen(live.asks[0].note));
     await tellAloud(forgottenWords(teeth, engine), "count");
   }
   async function offer() {

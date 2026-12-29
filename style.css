@@ -2354,6 +2354,8 @@ body[data-mode="read"]:not(:has(.right[hidden])) footer {
 }
 #target .full {
   font-size: 20px;
+  text-wrap: balance;
+  word-break: keep-all;
 }
 /* What was just read, on a line of its own */
 #target .got {
@@ -2450,6 +2452,11 @@ body[data-mode="read"]:not(:has(.right[hidden])) footer {
 }
 #preview > .row button {
   min-height: 48px;
+}
+/* An answer comes before 取消, which must not cover it on a small phone. */
+#preview:has(.ask) > .row {
+  position: static;
+  box-shadow: none;
 }
 #talk {
   padding: 12px 14px;
