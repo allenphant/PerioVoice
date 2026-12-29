@@ -1576,6 +1576,9 @@ async function begin() {
     resting = false,
     closed = false,
     busy = false,
+    // Stop was pressed. The last words may still come in, but nothing may take the
+    // text over any more, or they would be added to it twice.
+    stopping = false,
     wrote = "",
     // A button pressed while the app was still speaking.
     queued = null,
@@ -1713,7 +1716,7 @@ async function begin() {
     const words = inner ? heard.text.replace(spokenWrap, "") : heard.text;
     load(base + " " + words);
     markMissed(words, suspects, kept);
-    if (busy) return;
+    if (busy || stopping) return;
     if (heard.resting !== resting) setResting(heard.resting);
     if (!heard.order) {
       clearTimeout(answer);
@@ -1772,7 +1775,7 @@ async function begin() {
   // final and the app does not hear itself. tapped names a pressed button, or side
   // when the end of a side has been quiet for a while.
   async function settle(tapped) {
-    if (over || !session || records.isAsking()) return;
+    if (over || stopping || !session || records.isAsking()) return;
     if (busy) {
       // A button pressed while the app speaks. It stops speaking and does that.
       if (!["side", "forgotten"].includes(tapped) && !closed) {
@@ -1826,7 +1829,7 @@ async function begin() {
     $("hold").textContent = "暫停";
     restCapture(false);
     await nap(ECHO);
-    if (over) return;
+    if (over || stopping) return;
     busy = false;
     showOffer();
     if (pauseNext) {
@@ -2103,6 +2106,9 @@ async function begin() {
     rec = {
       stop() {
         button.disabled = true;
+        stopping = true;
+        pauses.forEach(clearTimeout);
+        clearTimeout(answer);
         hush();
         say("正在處理剩餘語音…");
         $("nextFace").hidden = $("hold").hidden = true;

@@ -55,6 +55,11 @@ export async function listen(
     // What was said while the recognizer finished the words before a hold.
     late = null,
     emptied = null,
+    limit,
+    // The text last given to update(), and the part of it that a hold which has
+    // ended already handed over. That part is not given again.
+    shown = "",
+    taken = "",
     marks = [],
     // Seconds of sound sent to the recognizer, when that was, and the end of each
     // block that it has not answered yet.
@@ -70,6 +75,15 @@ export async function listen(
   }
   function keepLate(samples) {
     if (samples && late && late.length < LATE) late.push(samples);
+  }
+  // Counted from the end of text. One may point at the digit that comes next.
+  const suspectsAfter = (text) =>
+    suspects.map((i) => i - digitCount(text)).filter((i) => i >= 0);
+  function replay(missed) {
+    for (const samples of missed) {
+      send(samples.length);
+      recognizer.acceptWaveformFloat(samples, ctx.sampleRate);
+    }
   }
   function disconnect() {
     if (node) {
@@ -148,7 +162,10 @@ export async function listen(
         // It may have belonged to the digits before or behind it.
         if (dropped) suspects.push(digitCount(all) - 1, digitCount(all));
       }
-      update(all, suspects);
+      shown = all;
+      if (taken && all.startsWith(taken))
+        update(all.slice(taken.length).trim(), suspectsAfter(taken));
+      else update(all, suspects);
       // Words that were still on their way when the microphone closed need no hint.
       const found = words && !stopped && !held && guard(words);
       if (found) guarded?.({ ...found, dropped });
@@ -245,11 +262,13 @@ export async function listen(
         pending++;
         blocks.push(sent);
         return new Promise((resolve) => {
-          const limit = setTimeout(resolve, grace);
           emptied = () => {
             clearTimeout(limit);
+            emptied = null;
+            taken = shown;
             resolve();
           };
+          limit = setTimeout(emptied, grace);
           recognizer.retrieveFinalResult();
         });
       },
@@ -259,19 +278,25 @@ export async function listen(
         const missed = (goOn && late) || [];
         late = null;
         emptied = null;
-        finalText = "";
-        suspects = [];
+        suspects = suspectsAfter(finalText);
+        finalText = shown = taken = "";
         marks = [];
         alive();
-        for (const samples of missed) {
-          send(samples.length);
-          recognizer.acceptWaveformFloat(samples, ctx.sampleRate);
-        }
+        replay(missed);
       },
       stop() {
         if (stopped) return;
         stopped = true;
         clearTimeout(watchdog);
+        // Stopped before the hold ended: it ends together with the recording, and
+        // what was said meanwhile still counts. Later the app may have been
+        // speaking, so that sound is dropped, as in release().
+        clearTimeout(limit);
+        if (held && emptied && late) {
+          held = false;
+          replay(late);
+        }
+        late = null;
         pending++;
         if (node.port) node.port.postMessage("flush");
         else {
