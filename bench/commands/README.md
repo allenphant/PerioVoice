@@ -138,7 +138,26 @@
 | 暫停 | **可以用說的，要和 `[unk]` 一起上。** 聽錯的方向比較安全：誤暫停是少記，不是記錯，所以要保留「還在暫停」的低音 |
 | 繼續 | **換成「開始」，要和 `[unk]` 一起上。** 沒有 `[unk]` 時，跟病人講話有一成會冒出「開始」。「繼續」也放進字典，聽到時提醒說「開始」 |
 
-先放四個詞當擋板，馬上能擋掉假的「出血」。`[unk]` 是下一步，因為畫面要先能標出聽不懂的位置。兩件都還沒改到網站。
+先放四個詞當擋板，馬上能擋掉假的「出血」。`[unk]` 是下一步，因為畫面要先能標出聽不懂的位置。
+
+### 第一步做好後，用整個網站再測（2026-12-29）
+
+四個詞已經放進 digits.js。app.mjs 把音檔播進做好的網站，量的是從聲音到草稿的整段路，不只是字典。網頁和麥克風是假的，網站程式、模型和 vosk.js 是真的。舊版是當時的試用網站。
+
+四個詞共說 648 次：單獨說 252 次，夾在數字中 396 次（132 段，每段 3 次）。
+
+| 草稿裡多出來的 | 舊版 | 新版 |
+|---|---:|---:|
+| 「出血」 | 86 | 2 |
+| 其他口令，例如「下一顆」 | 97 | 11 |
+| 單獨說時的假數字（252 次） | 480 | 134 |
+| 寫入紀錄 | 0 | 0 |
+
+- 只看「確認」，162 次裡假的「出血」從 57 次變 0 次。
+- 剩下的 2 次「出血」和 11 個口令都在 8 kHz 的糊聲音裡。134 個假數字有 116 個也是。
+- 純數字 121 段、4356 碼：清楚的聲音錯 47 碼，8 kHz 錯 568 碼，和只測字典時（47、572）差不多。
+- 閒聊 294 句還是會變成 1314 個假數字和 30 次「出血」，這要等 `[unk]`。
+- 舊版沒有用整個網站重測純數字和閒聊，要比較請看上面只測字典的表。
 
 閒聊是 42 句看診時常說的話，每句 7 種聲音，不含任何口令。沒有測「你確認一下」這種夾著口令的話，也沒有測「嗯」「好」這種很短的回應。
 
@@ -156,6 +175,8 @@
 - 漏、多、錯用最短編輯距離計算。沒聽到口令時，旁邊的數字錯在哪裡會有些模糊。
 - 口令是看過 30 個詞的結果才挑的，再用混合說的 99 段新音檔驗證（那批放的是 8 個詞，包含後來拿掉的「沒有出血」和「刪除」）。
 
+- app.mjs 要一個做好的網站（`npm run build` 的 dist）和裝了 jsdom 的資料夾，每段音檔開一個新網頁。
+
 重跑需要 ffmpeg、sherpa-onnx、numpy、soundfile、pypinyin。VOICES 放 [sherpa-onnx tts-models](https://github.com/k2-fsa/sherpa-onnx/releases/tag/tts-models) 的 kokoro-multi-lang-v1_1、vits-icefall-zh-aishell3、matcha-icefall-zh-baker，以及 vocoder-models 的 vocos-22khz-univ.onnx（改名 vocos.onnx）。
 
     python3 bench/commands/synth.py VOICES /tmp/cmd words    # 另有 digits、teeth、mixed、single、talk、session
@@ -166,3 +187,4 @@
     node bench/commands/teeth.mjs /tmp/teeth.json --pieces
     node bench/commands/run.mjs /tmp/cmd words --grammar embed --only 下一顆,出血,返回,前往,跳過,重來 --say 確認
     node bench/commands/run.mjs /tmp/cmd talk --grammar embed --only 下一顆,出血,返回,前往,跳過,重來,暫停,開始,繼續,確認,取消 --unk
+    node bench/commands/app.mjs dist /tmp/jsdom /tmp/cmd single --say 確認,取消,暫停,繼續

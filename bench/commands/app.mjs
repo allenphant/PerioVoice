@@ -217,8 +217,6 @@ async function page(site, jsdom) {
       hint,
       says: log,
       tones,
-      orange: w.document.querySelectorAll("#stream .missed, #stream .flagged")
-        .length,
       written: sections
         .flatMap((t) => Object.values(t.measurements).flat())
         .filter((a) => a.pd !== null || a.bop).length,
