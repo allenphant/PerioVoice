@@ -330,11 +330,25 @@ export function nextPlace(s) {
         (c.wait && !c.gaps.length ? "報完了" : "")
     : "都量完了";
 }
-export const cancelQuestion = (draft) => {
+// byKey: offline speech does not take 取消 or 繼續 for an answer.
+export const cancelQuestion = (draft, byKey = false) => {
   const faces = new Set(draft?.spans.map((a) => a.n + "-" + a.j)).size;
   return (
     "要清掉這次" +
     (faces ? "報的 " + counted(faces) + " 面" : "還沒寫入的內容") +
-    "嗎？再說一次取消就清掉，要留著請說繼續。"
+    (byKey
+      ? "嗎？請按「清掉」或「留著」。"
+      : "嗎？再說一次取消就清掉，要留著請說繼續。")
   );
 };
+// What to do instead of saying one of these words offline. asked: the cancel
+// question is open.
+export const byKeyText = (word, asked = false) =>
+  asked && word !== "暫停"
+    ? "離線要用按的，請按「清掉」或「留著」。"
+    : {
+        確認: "沒有寫入。離線要用按鍵，按一下停止，再按一下寫入。",
+        取消: "沒有取消。離線要用按鍵，按一下停止，再按「取消」。",
+        暫停: "沒有暫停。離線要用按鍵，請按「暫停」。",
+        繼續: "正在聽，直接報就好。",
+      }[word];

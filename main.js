@@ -20,6 +20,7 @@ import { engines } from "./speech.js";
 import { TONES, isMuted, mute, play, unlock } from "./sound.js";
 import { canSpeak, hush, isQuiet, primeVoice, quiet, speak } from "./voice.js";
 import {
+  byKeyText,
   cancelQuestion,
   forgottenText,
   nextPlace,
@@ -1577,6 +1578,9 @@ async function begin() {
     queued = null,
     pauseNext = false,
     remindedAt = -REMIND,
+    // What to press instead of a word that offline speech leaves to a key.
+    hint = "",
+    hinted = new Map(),
     forgotAt = -REMIND,
     activeAt = Date.now(),
     forgotten = null,
@@ -1632,7 +1636,7 @@ async function begin() {
   }
   function showOffer() {
     if (asked)
-      showTalk(cancelQuestion(live), [
+      showTalk(cancelQuestion(live, engine.fewWords), [
         ["清掉", () => settle("cancel")],
         ["留著", () => settle("continue")],
       ]);
@@ -1643,7 +1647,23 @@ async function begin() {
       ]);
     else if (live?.asks[0]?.forgotten && forgotAt > 0)
       showTalk(live.asks[0].note);
-    else showTalk();
+    else showTalk(hint);
+  }
+  // 確認, 取消, 暫停 or 繼續 offline. Nothing is stored or changed. These words also
+  // come out of talk with a patient, so only one that ends a phrase makes a sound,
+  // and the same one not again at once. The voice closes the microphone, so it waits for whole faces.
+  function guarded({ word, last }) {
+    if (over || busy || resting) return;
+    anything = true;
+    stillHere();
+    say(byKeyText(word, asked));
+    if (!last) return;
+    hint = byKeyText(word, asked);
+    showOffer();
+    if (performance.now() - (hinted.get(word) ?? -REMIND) < REMIND) return;
+    hinted.set(word, performance.now());
+    if (miscount(live)) play("count");
+    else settle("guarded");
   }
   function hearText(text, suspects) {
     const whole = [carry, text.trim()].filter(Boolean).join(" "),
@@ -1675,6 +1695,8 @@ async function begin() {
       return;
     }
     stillHere();
+    if (hint) say(listeningText());
+    hint = "";
     if (offered || asked || !$("talk").hidden) showOffer();
     const forgot = live?.asks[0]?.forgotten;
     hear(
@@ -1802,7 +1824,11 @@ async function begin() {
       told = null;
       if (draft) await offer();
     } else if (order === "forgotten") await askForgotten();
-    else if (newSide()) await offer();
+    else if (order === "guarded") {
+      await tellAloud(hint, "count");
+      // This also stopped the clock of the summary.
+      if (!over && !asked && newSide()) await offer();
+    } else if (newSide()) await offer();
     return false;
   }
   // 繞回 was said, but the last tooth or two have no values.
@@ -1839,7 +1865,7 @@ async function begin() {
       asked = true;
       offered = null;
       showOffer();
-      return tellAloud(cancelQuestion(live), "count");
+      return tellAloud(cancelQuestion(live, engine.fewWords), "count");
     }
     asked = false;
     offered = told = null;
@@ -1851,7 +1877,7 @@ async function begin() {
   async function confirm(tapped) {
     // 確認 after 要清掉嗎 could mean either, so ask again.
     if (asked) {
-      await tellAloud(cancelQuestion(live), "count");
+      await tellAloud(cancelQuestion(live, engine.fewWords), "count");
       return false;
     }
     if (!draft) {
@@ -1973,6 +1999,7 @@ async function begin() {
   try {
     session = await engine.start({
       text: hearText,
+      guarded,
       ended: (note) => finish(note),
       broken: (message) => finish(message, true),
       resting: () => resting,
@@ -1995,13 +2022,16 @@ async function begin() {
         play(startTone(inner && !said));
         $("status").textContent = "● 聆聽中";
         say(
-          asked
-            ? "再說一次「取消」就清掉，說「繼續」留著"
-            : offered
+          hint ||
+            (asked
               ? engine.fewWords
-                ? "接內側請說「返回」，或點一下停止"
-                : "說「確認」寫入，要改直接說"
-              : "請繼續報數",
+                ? "請按「清掉」或「留著」"
+                : "再說一次「取消」就清掉，說「繼續」留著"
+              : offered
+                ? engine.fewWords
+                  ? "接內側請說「返回」，或點一下停止"
+                  : "說「確認」寫入，要改直接說"
+                : "請繼續報數"),
         );
       },
       capture,
@@ -2271,7 +2301,7 @@ $("export").onclick = () => {
 };
 $("help").onclick = () =>
   dialog(
-    "<h2>操作指南 · SOP v3.0</h2><p>上面三個分頁：「報數」只留牙位、剛收到的數字和麥克風。「核對」放紀錄表、判讀表和紀錄管理。「說明」放圖和患者展示。引擎、報法、打字和範例在「報數」下面的「更多」。</p><p>用瀏覽器語音時，報完一側停一下，程式會唸摘要，例如「右上外側 8 顆，出血 6 點，兩處要看」。唸的時候麥克風先停，唸完響一聲再繼續收。說「確認」才寫入，然後自動接到內側。要改就直接說，改完只再唸有變動的地方。少見的數值超過兩處，或有沒聽懂的話，用說的確認會標「未核對」，有空再看畫面。說「取消」會再問一次。說「暫停」以後說什麼都不記，說「繼續」再接著報。忘了說「繼續」就報數，會聽到「還在暫停」。暫停時瀏覽器語音仍在聽，麥克風旁的「暫停」按鈕才會真的關掉麥克風。離線語音聽不懂「確認」「暫停」，請用按鍵。</p><p>確認寫入後，按「患者展示」以唯讀方式查看已量測的牙面，先打開最深的那顆。每顆牙先顯示探診深度最深的已測點，點其他格即可切換。選「牙根透視」看牙根，點同一按鈕可回正。點雲由牙面等高線上的點組成。「核對」裡的象限判讀表顯示 PD 數字、獨立 BOP 與 AL 藍線。AL 向下遞增，缺測處斷線。可左右滑動並切換內外側，PD 門檻同步調整全口展開的 PD 彩點及判讀表，僅供視覺提示。M、FI 是單牙級別，紀錄表的「分級標準」寫出每一級的意思，也可以換標準。沒檢查的動搖度和根叉是「未記」，0 代表檢查過而且正常，都檢查完可按「分級其餘正常」一次補上。全口展開依 FDI 排列上下顎，報數時放大最近一顆。全站的牙位都像面對患者，左邊是患者的右側。紀錄表的報數順序由綠框的移動表示，畫面不會跟著改排列。只有即時草稿的小卡照報的順序排，方便和聽到的話對照。紫色虛框是少見的數值，請再確認一次，不會擋下寫入。PD 的橘字和紅字是深度，門檻和判讀表一樣。<br/>「試看逐牙報數」模擬逐點即時更新。停止後點草稿上的牙位可回放與重錄，錄音在確認、取消或重整時清除。草稿和紀錄會自動存在這台裝置，關掉再開可以接著做，太久沒用會自動清除，時間在「紀錄管理」可以改。超過 30 分鐘沒用，會先問是不是同一位。「修改紀錄」列出每次改了什麼，「前後比較」對照兩次檢查。回放依辨識回傳時間粗估。若漏碼，請核對重錄取代的碼數，避免後面錯位。</p><p>線框、X 光感、分層可切換 PD／AL，以毫米區間著色，僅為量測分布示意。紅圈表示出血，× 表示缺牙。點牙位核對數值。</p><p>瀏覽器語音可能送至雲端。離線語音首次需連線載入約 50 MB，只聽得懂 0–9 和六個口令：「下一顆」「出血」「重來」「返回」（就是繞回）「前往一六」（就是跳到 16）「跳過」。每面說完請接「下一顆」，數量不對會響低音，說「重來」再把那一面報一次就好。沒有出血不要用說的，可能聽成出血，最後按「其餘未出血」。10 以上數值請手填。若瀏覽器清除快取，需重新連線載入。</p><p>連按「範例演示」和「確認寫入」，逐步體驗缺牙、外側、繞回、內側與補註。每次只處理目前象限。</p><p>先說「一四、一八缺牙」，量到一半才發現也可以說「一二缺牙」。每點先 PD 後 AL，每面三組。每面說完接「下一顆」，數量不對時會停在那一顆，不會往後錯。可分批說「三四 三四 五六」。10–19 請說「十、十一」或打 10/11。阿拉伯數字連寫預設逐碼拆解，務必核對。</p><p>外側由門牙向後，完成後說「繞回」。內側反向回門牙。「重來」或「上一顆」清除最近一面，未滿三點則重填當面。可按復原。「一一外側遠心改四四」只改一點。「跳到一六」先報別顆，「跳過」留白，「從一三重報」清掉 13 之後的同一側再報。表格任何一格都可以直接點來填。空著的牙面會在換邊時列出來。智齒缺牙忘了先說就「繞回」時，程式會問，說「一八缺牙」就從 17 內側接著報。</p><p>「三六植體」標成植體，第二個數字照存但不當成 AL。「一六外側根叉二」記下入口。「一六內側遠心溢膿」和出血分開記。</p><p>「報法」按鈕可以改成全顎路線，或每點只報 PD。只報 PD 時一面三個數字，有退縮再說「退縮一二一」或「正中退縮二」，牙齦蓋過牙冠說「蓋過三三三」，AL 由程式算。沒報邊緣時 AL 留空。</p><p>麥克風也可以用空白鍵或能當鍵盤用的腳踏板控制，按「按鍵與提示音」可換鍵、試聽或關掉提示音。外側報完再按麥克風，會直接從內側開始。象限寫入後會留在原處，再按一下才換到下一個。用按鍵寫入的象限會標「未核對」，可在「紀錄管理」按「已核對」。出血只要點有出血的位點，再按「其餘未出血」補完已量的位點。</p><p>「三四出血」或「一六外側近心出血」。外側也可以說頰側、唇側或 buccal，內側也可以說顎側、舌側、palatal 或 lingual，出血也可以說 BOP，沒出血可以說「未出血」。新的一批先說「出血」，會記在前一批最後一點。報完一面可以說「遠心出血」或「都出血」。「不對」後面接新的數字，等於重報最近一面。閒話會放旁邊，不記錄。若數字剛好是目前象限的牙號，例如 Q1 的「一六出血」，會先問是牙號還是深度。打 1/6出血 則直接記為深度。表格 BOP 點一下記成 ● 出血，再點一下回到 ○ 未記。− 是未出血，之後才流血的話點一下就改成 ●。「其餘未出血」只補已量過的位點，最後一面量完未滿 10 秒會先等滿。點牙齒可改分級。例「一七動搖度二」「一六根叉一」。「三四出血」是剛報的那一點，若也可能是量過的牙號會標橘框。FI 暫開放大臼齒與 14、24。</p><p>Chrome / Edge 語音服務依裝置而異，請勿使用真實病患資料。</p>",
+    "<h2>操作指南 · SOP v3.0</h2><p>上面三個分頁：「報數」只留牙位、剛收到的數字和麥克風。「核對」放紀錄表、判讀表和紀錄管理。「說明」放圖和患者展示。引擎、報法、打字和範例在「報數」下面的「更多」。</p><p>用瀏覽器語音時，報完一側停一下，程式會唸摘要，例如「右上外側 8 顆，出血 6 點，兩處要看」。唸的時候麥克風先停，唸完響一聲再繼續收。說「確認」才寫入，然後自動接到內側。要改就直接說，改完只再唸有變動的地方。少見的數值超過兩處，或有沒聽懂的話，用說的確認會標「未核對」，有空再看畫面。說「取消」會再問一次。說「暫停」以後說什麼都不記，說「繼續」再接著報。忘了說「繼續」就報數，會聽到「還在暫停」。暫停時瀏覽器語音仍在聽，麥克風旁的「暫停」按鈕才會真的關掉麥克風。離線語音聽到「確認」「取消」「暫停」「繼續」不會照做，只會提醒按哪裡，請用按鍵。</p><p>確認寫入後，按「患者展示」以唯讀方式查看已量測的牙面，先打開最深的那顆。每顆牙先顯示探診深度最深的已測點，點其他格即可切換。選「牙根透視」看牙根，點同一按鈕可回正。點雲由牙面等高線上的點組成。「核對」裡的象限判讀表顯示 PD 數字、獨立 BOP 與 AL 藍線。AL 向下遞增，缺測處斷線。可左右滑動並切換內外側，PD 門檻同步調整全口展開的 PD 彩點及判讀表，僅供視覺提示。M、FI 是單牙級別，紀錄表的「分級標準」寫出每一級的意思，也可以換標準。沒檢查的動搖度和根叉是「未記」，0 代表檢查過而且正常，都檢查完可按「分級其餘正常」一次補上。全口展開依 FDI 排列上下顎，報數時放大最近一顆。全站的牙位都像面對患者，左邊是患者的右側。紀錄表的報數順序由綠框的移動表示，畫面不會跟著改排列。只有即時草稿的小卡照報的順序排，方便和聽到的話對照。紫色虛框是少見的數值，請再確認一次，不會擋下寫入。PD 的橘字和紅字是深度，門檻和判讀表一樣。<br/>「試看逐牙報數」模擬逐點即時更新。停止後點草稿上的牙位可回放與重錄，錄音在確認、取消或重整時清除。草稿和紀錄會自動存在這台裝置，關掉再開可以接著做，太久沒用會自動清除，時間在「紀錄管理」可以改。超過 30 分鐘沒用，會先問是不是同一位。「修改紀錄」列出每次改了什麼，「前後比較」對照兩次檢查。回放依辨識回傳時間粗估。若漏碼，請核對重錄取代的碼數，避免後面錯位。</p><p>線框、X 光感、分層可切換 PD／AL，以毫米區間著色，僅為量測分布示意。紅圈表示出血，× 表示缺牙。點牙位核對數值。</p><p>瀏覽器語音可能送至雲端。離線語音首次需連線載入約 50 MB，只聽得懂 0–9 和六個口令：「下一顆」「出血」「重來」「返回」（就是繞回）「前往一六」（就是跳到 16）「跳過」。每面說完請接「下一顆」，數量不對會響低音，說「重來」再把那一面報一次就好。沒有出血不要用說的，可能聽成出血，最後按「其餘未出血」。10 以上數值請手填。若瀏覽器清除快取，需重新連線載入。</p><p>連按「範例演示」和「確認寫入」，逐步體驗缺牙、外側、繞回、內側與補註。每次只處理目前象限。</p><p>先說「一四、一八缺牙」，量到一半才發現也可以說「一二缺牙」。每點先 PD 後 AL，每面三組。每面說完接「下一顆」，數量不對時會停在那一顆，不會往後錯。可分批說「三四 三四 五六」。10–19 請說「十、十一」或打 10/11。阿拉伯數字連寫預設逐碼拆解，務必核對。</p><p>外側由門牙向後，完成後說「繞回」。內側反向回門牙。「重來」或「上一顆」清除最近一面，未滿三點則重填當面。可按復原。「一一外側遠心改四四」只改一點。「跳到一六」先報別顆，「跳過」留白，「從一三重報」清掉 13 之後的同一側再報。表格任何一格都可以直接點來填。空著的牙面會在換邊時列出來。智齒缺牙忘了先說就「繞回」時，程式會問，說「一八缺牙」就從 17 內側接著報。</p><p>「三六植體」標成植體，第二個數字照存但不當成 AL。「一六外側根叉二」記下入口。「一六內側遠心溢膿」和出血分開記。</p><p>「報法」按鈕可以改成全顎路線，或每點只報 PD。只報 PD 時一面三個數字，有退縮再說「退縮一二一」或「正中退縮二」，牙齦蓋過牙冠說「蓋過三三三」，AL 由程式算。沒報邊緣時 AL 留空。</p><p>麥克風也可以用空白鍵或能當鍵盤用的腳踏板控制，按「按鍵與提示音」可換鍵、試聽或關掉提示音。外側報完再按麥克風，會直接從內側開始。象限寫入後會留在原處，再按一下才換到下一個。用按鍵寫入的象限會標「未核對」，可在「紀錄管理」按「已核對」。出血只要點有出血的位點，再按「其餘未出血」補完已量的位點。</p><p>「三四出血」或「一六外側近心出血」。外側也可以說頰側、唇側或 buccal，內側也可以說顎側、舌側、palatal 或 lingual，出血也可以說 BOP，沒出血可以說「未出血」。新的一批先說「出血」，會記在前一批最後一點。報完一面可以說「遠心出血」或「都出血」。「不對」後面接新的數字，等於重報最近一面。閒話會放旁邊，不記錄。若數字剛好是目前象限的牙號，例如 Q1 的「一六出血」，會先問是牙號還是深度。打 1/6出血 則直接記為深度。表格 BOP 點一下記成 ● 出血，再點一下回到 ○ 未記。− 是未出血，之後才流血的話點一下就改成 ●。「其餘未出血」只補已量過的位點，最後一面量完未滿 10 秒會先等滿。點牙齒可改分級。例「一七動搖度二」「一六根叉一」。「三四出血」是剛報的那一點，若也可能是量過的牙號會標橘框。FI 暫開放大臼齒與 14、24。</p><p>Chrome / Edge 語音服務依裝置而異，請勿使用真實病患資料。</p>",
   );
 // Whether to show the first question. While someone speaks it waits for its tone,
 // or half a command would make it flash.
@@ -2487,6 +2517,11 @@ function correct(n, j) {
       if (ended) return;
       const started = await engine.start({
         text: update,
+        guarded({ word }) {
+          if (!ended)
+            $("issue").textContent =
+              "「" + word + "」離線要用按鍵。報完請按停止，再按「更新草稿」。";
+        },
         ended: finish,
         broken(message) {
           if (!ended) play("alarm");

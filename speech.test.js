@@ -261,11 +261,12 @@ async function local(options) {
   const { listen, prepare } = await import("./offline.js");
   await prepare();
   env.done = [];
+  env.guarded = [];
   env.session = await listen(
     (text, suspects) => Object.assign(env, { text, suspects }),
     (note) => env.done.push(note),
     undefined,
-    options,
+    { guarded: (found) => env.guarded.push(found), ...options },
   );
   env.speak = () => env.node.onaudioprocess({ inputBuffer: { length: 4096 } });
   return env;
@@ -338,6 +339,47 @@ test("offline speech keeps pauses, commands and which digit may be missing", asy
   e.session.stop();
   await wait(0);
   assert.equal(e.text, "三四 下一顆 三四 出血 五三 三四 下一顆");
+});
+test("offline speech reports 確認 and the like without writing them", async () => {
+  const e = await local({});
+  const result = (text) =>
+    globalThis.recognizer.result({
+      result: {
+        text,
+        result: text
+          .split(" ")
+          .map((word, i) => ({ word, start: i, end: i + 0.2 })),
+      },
+    });
+  e.speak();
+  result("三 四 确认");
+  assert.equal(e.text, "三四");
+  assert.deepEqual(e.guarded, [{ word: "確認", last: true }]);
+  e.speak();
+  result("暂停 五 六");
+  assert.equal(e.text, "三四 五六");
+  assert.deepEqual(e.guarded[1], { word: "暫停", last: false });
+  e.speak();
+  globalThis.recognizer.partialresult({ result: { partial: "继续 取消" } });
+  assert.equal(e.text, "三四 五六");
+  assert.equal(e.guarded.length, 2, "only settled words count");
+  // The end of the word was heard as a digit that touches it.
+  e.speak();
+  globalThis.recognizer.result({
+    result: {
+      text: "确认 二",
+      result: [
+        { word: "确认", start: 0, end: 0.6 },
+        { word: "二", start: 0.6, end: 0.8 },
+      ],
+    },
+  });
+  assert.equal(e.text, "三四 五六");
+  assert.deepEqual(e.guarded[2], { word: "確認", last: true });
+  // Nobody waits for an answer after pressing stop.
+  e.session.stop();
+  result("确认");
+  assert.equal(e.guarded.length, 3);
 });
 test("offline speech that is stopped does not report a break", async () => {
   const e = await local({ silence: 20, grace: 5 });

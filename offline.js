@@ -1,4 +1,12 @@
-import { digitCount, GRAMMAR, phrase, place, stretched } from "./digits.js";
+import {
+  digitCount,
+  GRAMMAR,
+  guard,
+  phrase,
+  place,
+  stretched,
+  withoutTail,
+} from "./digits.js";
 
 const join = (a, b) => [a, b].filter(Boolean).join(" ");
 let model;
@@ -25,12 +33,13 @@ export async function prepare() {
 // update(text, suspects): suspects tell which digits of text, counted from 0 and
 // without the commands, may be a repeated digit that was heard only once. A space
 // marks a pause.
+// guarded({ word, last }) reports a word that only a key can carry out offline.
 // done(note) runs once, also when the microphone or the recognizer gives up.
 export async function listen(
   update,
   done,
   capture,
-  { silence = 8000, grace = 1500 } = {},
+  { silence = 8000, grace = 1500, guarded } = {},
 ) {
   const ctx = new AudioContext();
   let stream, source, node, recognizer, timer, watchdog;
@@ -109,8 +118,9 @@ export async function listen(
     capture?.(stream);
     recognizer = new model.KaldiRecognizer(ctx.sampleRate, GRAMMAR);
     recognizer.setWords(true);
-    function result(text, words) {
+    function result(text, settled) {
       if (ended) return;
+      const words = settled && withoutTail(settled);
       pending--;
       heardTo = blocks.shift() ?? Infinity;
       alive();
@@ -127,6 +137,9 @@ export async function listen(
         finalText = all;
       }
       update(all, suspects);
+      // Words that were still on their way when the microphone closed need no hint.
+      const found = words && !stopped && !held && guard(words);
+      if (found) guarded?.(found);
       if (stopped && pending === 0) finish();
       else if (held && pending === 0) emptied?.();
     }

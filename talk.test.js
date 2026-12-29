@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { arrange, init, parse, setReport } from "./engine.js";
 import {
+  byKeyText,
   cancelQuestion,
   forgottenText,
   nextPlace,
@@ -245,4 +246,14 @@ test("teeth nobody read are named the way they are said", () => {
     forgottenText([17, 18]),
     "一七、一八 還沒報，缺牙請說一七、一八缺牙",
   );
+});
+
+test("offline, the words that need a key say which one", () => {
+  for (const word of ["確認", "取消", "暫停"])
+    assert.match(byKeyText(word), /^沒有.+離線要用按鍵/);
+  assert.match(byKeyText("確認", true), /「清掉」或「留著」/);
+  assert.match(byKeyText("繼續", true), /「清掉」或「留著」/);
+  assert.match(byKeyText("暫停", true), /「暫停」/);
+  // Nobody can answer this one by voice offline.
+  assert.doesNotMatch(cancelQuestion(null, true), /再說一次|請說/);
 });

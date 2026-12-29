@@ -14,6 +14,8 @@
 // The engine reports back through on:
 //   text(all, suspects)  everything heard since start(). suspects tell which
 //                        digits, counted from 0, may stand for two
+//   guarded({ word, last })  optional, heard 確認, 取消, 暫停 or 繼續, which this
+//                        engine leaves to a key. last: nothing was said behind it
 //   ended(note)          finished because stop() was called
 //   broken(message)      stopped by itself and will not continue
 //   paused(planned)      stopped by itself, reconnecting. Speech now is lost
@@ -35,6 +37,7 @@ export const offline = {
       on.text,
       (note) => (asked ? on.ended(note) : on.broken(note)),
       on.capture,
+      { guarded: on.guarded },
     );
     return {
       stop() {
