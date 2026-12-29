@@ -1,5 +1,6 @@
 import test, { afterEach } from "node:test";
 import assert from "node:assert/strict";
+import { digitCount } from "./digits.js";
 import { web } from "./speech.js";
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -209,7 +210,7 @@ test("long silence is allowed after 暫停", async () => {
 });
 
 // The offline engine with a fake recognizer, microphone and audio context.
-async function local(options) {
+async function local(options, worklet) {
   const track = { stop() {}, muted: false };
   const env = { track, blocks: 0, answer: true };
   env.ctx = {
@@ -220,6 +221,20 @@ async function local(options) {
     createMediaStreamSource: () => ({ connect() {}, disconnect() {} }),
     createScriptProcessor: () => (env.node = { connect() {}, disconnect() {} }),
   };
+  if (worklet) {
+    env.ctx.audioWorklet = { addModule: async () => {} };
+    globalThis.AudioWorkletNode = function () {
+      const port = {
+        // Sends the block it was filling, then null, as the real one does.
+        postMessage: () =>
+          queueMicrotask(() => {
+            if (env.rest) port.onmessage({ data: env.rest });
+            port.onmessage({ data: null });
+          }),
+      };
+      return (env.node = { port, connect() {}, disconnect() {} });
+    };
+  }
   class KaldiRecognizer {
     constructor() {
       globalThis.recognizer = this;
@@ -263,7 +278,10 @@ async function local(options) {
   env.done = [];
   env.guarded = [];
   env.session = await listen(
-    (text, suspects) => Object.assign(env, { text, suspects }),
+    (text, suspects) => {
+      Object.assign(env, { text, suspects });
+      env.shown?.(text, suspects);
+    },
     (note) => env.done.push(note),
     undefined,
     { guarded: (found) => env.guarded.push(found), ...options },
@@ -448,4 +466,151 @@ test("offline speech that is held hears nothing and starts afresh", async () => 
   await e.session.hold();
   e.track.onended();
   assert.equal(e.done.length, 1);
+});
+
+// Stopping around a hold. The recognizer answers later and only with what it was
+// fed since its last settled words, and the page adds text up the way main.js does.
+async function page(worklet, options) {
+  const e = await local({ trims: () => true, ...options }, worklet),
+    r = globalThis.recognizer;
+  let fed = [],
+    base = "",
+    kept = [];
+  const answer = (f) =>
+    e.slow ? setTimeout(f, e.slow) : queueMicrotask(() => f());
+  const feed = (words) => {
+    fed.push(...words);
+    const partial = fed.join(" ");
+    answer(() => r.partialresult({ result: { partial } }));
+  };
+  r.acceptWaveform = (buffer) => feed(buffer.getChannelData(0));
+  r.acceptWaveformFloat = feed;
+  r.retrieveFinalResult = () => {
+    let at = 0;
+    const result = fed.map((word) => {
+      const start = at;
+      // A digit that touches 確認 may be the end of that word.
+      at += word === "确认" ? 0.2 : 0.5;
+      return { word, start, end: start + 0.2 };
+    });
+    fed = [];
+    const text = result.map((w) => w.word).join(" ");
+    answer(() => r.result({ result: { text, result } }));
+  };
+  e.all = "";
+  e.orange = [];
+  e.shown = (text, suspects) => {
+    e.all = base + text.replace(/\s/g, "");
+    const before = digitCount(base);
+    e.orange = [...new Set([...kept, ...suspects.map((i) => before + i)])]
+      .filter((i) => i < digitCount(e.all))
+      .sort();
+  };
+  // keepText() in main.js
+  e.keep = () => {
+    base = e.all;
+    kept = e.orange;
+  };
+  e.say = (text) => {
+    const words = text.split(" ");
+    if (worklet) e.node.port.onmessage({ data: words });
+    else
+      e.node.onaudioprocess({
+        inputBuffer: { length: 4096, getChannelData: () => words },
+      });
+  };
+  e.stop = async () => {
+    e.session.stop();
+    await wait(5 * (e.slow || 1) + 5);
+    assert.deepEqual(e.done, [undefined]);
+  };
+  return e;
+}
+// 二 may be a digit or the end of 確認, so 四 and the digit after it need a look.
+const DOUBT = "三 四 确认 二";
+
+for (const worklet of [false, true]) {
+  const by = worklet ? " (worklet)" : " (script processor)";
+  test(
+    "stop while the last words are still being recognized" + by,
+    async () => {
+      const e = await page(worklet, { grace: 10 });
+      e.slow = 20;
+      e.say(DOUBT);
+      // As in main.js, which takes the text when the hold ends.
+      e.session.hold(true).then(() => e.done.length || e.keep());
+      e.say("五 六");
+      if (worklet) e.rest = ["七"];
+      await e.stop();
+      assert.equal(e.all, worklet ? "三四五六七" : "三四五六");
+      assert.deepEqual(e.orange, [1, 2]);
+    },
+  );
+  test("stop while the app speaks" + by, async () => {
+    const e = await page(worklet);
+    e.say(DOUBT);
+    await e.session.hold(true);
+    e.keep();
+    // The microphone hears the app.
+    e.say("八");
+    e.rest = ["九"];
+    await e.stop();
+    assert.equal(e.all, "三四");
+    assert.deepEqual(e.orange, [1]);
+    assert.deepEqual(e.suspects, [0], "the next digit still needs a look");
+  });
+  test("stop after the app spoke, before it listens again" + by, async () => {
+    const e = await page(worklet);
+    e.say("一 二");
+    await e.session.hold(true);
+    e.keep();
+    e.session.release();
+    e.say(DOUBT);
+    await e.session.hold();
+    e.keep();
+    e.say("八");
+    await wait(20);
+    await e.stop();
+    assert.equal(e.all, "一二三四");
+    assert.deepEqual(e.orange, [3]);
+    assert.deepEqual(e.suspects, [0]);
+  });
+  test("stop just after it listens again" + by, async () => {
+    const e = await page(worklet);
+    e.say(DOUBT);
+    await e.session.hold();
+    e.keep();
+    e.session.release();
+    e.say("五 六");
+    await e.stop();
+    assert.equal(e.all, "三四五六");
+    assert.deepEqual(e.orange, [1, 2]);
+  });
+  test("stop after the 暫停 button" + by, async () => {
+    const e = await page(worklet, { silence: 10 });
+    e.say("一 二");
+    e.say(DOUBT);
+    await e.session.hold();
+    e.keep();
+    await wait(30);
+    e.say("八");
+    await e.stop();
+    assert.equal(e.all, "一二三四");
+    assert.deepEqual(e.orange, [3]);
+    assert.deepEqual(e.suspects, [0]);
+  });
+}
+test("stop after a hold that did not wait for a slow recognizer", async () => {
+  const e = await page(false, { grace: 10 });
+  e.slow = 40;
+  e.say("三 四");
+  await wait(50);
+  e.say("五");
+  await wait(50);
+  e.say("六");
+  await e.session.hold();
+  e.keep();
+  assert.equal(e.all, "三四五");
+  await e.stop();
+  assert.equal(e.all, "三四五六");
 });
