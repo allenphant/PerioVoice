@@ -2108,6 +2108,7 @@ dialog .way small {
 #saved {
   margin: 6px 4px 0;
   text-wrap: balance;
+  word-break: keep-all;
   color: #516e7e;
   font-size: 13px;
 }
