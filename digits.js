@@ -67,7 +67,9 @@ export function guard(words) {
     : { word: GUARDS[words[at].word], last: at === words.length - 1 };
 }
 // The end of such a word, or a 了 behind it, is often heard as one digit that touches
-// it, as in 確認二. A site has two numbers, so nobody stops after one of them there.
+// it, as in 確認二: 34 of 252 synthetic clips, 33 of them clear voices. A site has two
+// numbers, so few people stop after one of them there. But a real digit touches the
+// word just as often, so whoever uses this has to say which digit it took out.
 export function withoutTail(words) {
   const [word, end] = words.slice(-2);
   return end &&

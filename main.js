@@ -20,6 +20,7 @@ import { engines } from "./speech.js";
 import { TONES, isMuted, mute, play, unlock } from "./sound.js";
 import { canSpeak, hush, isQuiet, primeVoice, quiet, speak } from "./voice.js";
 import {
+  byKeyShort,
   byKeyText,
   cancelQuestion,
   forgottenText,
@@ -1038,7 +1039,7 @@ function review() {
     line("橘框旁有聽不懂的話，可能少了一組，請先核對。", "warn");
   if (!rec && live && missed.size)
     line(
-      "橘框內有一碼拖得較長，可能是重複的數字少聽到一次。漏碼會讓後面的牙位一起錯開，請先核對。",
+      "橘框內可能少了一碼，例如重複的數字只聽到一次。漏碼會讓後面的牙位一起錯開，請先核對。",
       "warn",
     );
   // Reminders first, and then what the cards below do not show. The whole text is
@@ -1582,6 +1583,8 @@ async function begin() {
     remindedAt = -REMIND,
     // What to press instead of a word that offline speech leaves to a key.
     hint = "",
+    hintWord = "",
+    hintLine = "",
     hinted = new Map(),
     forgotAt = -REMIND,
     activeAt = Date.now(),
@@ -1654,13 +1657,18 @@ async function begin() {
   // 確認, 取消, 暫停 or 繼續 offline. Nothing is stored or changed. These words also
   // come out of talk with a patient, so only one that ends a phrase makes a sound,
   // and the same one not again at once. The voice closes the microphone, so it waits for whole faces.
-  function guarded({ word, last }) {
+  function guarded({ word, last, dropped }) {
     if (over || busy || resting) return;
     anything = true;
     stillHere();
-    say(byKeyText(word, asked));
+    hintWord = word;
+    hintLine = byKeyShort(word, asked, dropped);
+    say(hintLine);
     if (!last) return;
-    hint = byKeyText(word, asked);
+    // Nothing that was heard goes away without a word.
+    hint =
+      hintText() +
+      (dropped ? "後面的「" + dropped + "」沒有記，是數字請再報一次。" : "");
     showOffer();
     if (performance.now() - (hinted.get(word) ?? -REMIND) < REMIND) return;
     const once = () => hinted.set(word, performance.now());
@@ -1675,6 +1683,19 @@ async function begin() {
       settle("guarded");
     }, PAUSES.unsaid);
   }
+  // The words have to match what the button or the key will do then.
+  const hintText = () =>
+    byKeyText(
+      hintWord,
+      asked,
+      /^(?:繞回)?$/.test(input.value.trim())
+        ? "none"
+        : !draft?.log.length
+          ? "no"
+          : keyAction(false) === "confirm"
+            ? keyName(pedal)
+            : "button",
+    );
   function hearText(text, suspects) {
     const whole = [carry, text.trim()].filter(Boolean).join(" "),
       // Offline speech repeats its text for every block of silence.
@@ -1705,12 +1726,16 @@ async function begin() {
       return;
     }
     stillHere();
-    if (hint) say(listeningText());
-    hint = "";
+    if (hintLine) say(listeningText());
+    hint = hintLine = "";
     if (offered || asked || !$("talk").hidden) showOffer();
+    awaitQuiet(heard.order);
+  }
+  // When it has been quiet for a while, the app has something to say.
+  function awaitQuiet(order) {
     const forgot = live?.asks[0]?.forgotten;
     hear(
-      heard.order ? null : () => settle(forgot ? "forgotten" : "side"),
+      order ? null : () => settle(forgot ? "forgotten" : "side"),
       forgot ? PAUSES.unsaid : wasTold(draft, told) ? QUIET_AGAIN : QUIET,
     );
   }
@@ -1766,8 +1791,14 @@ async function begin() {
     pauses.forEach(clearTimeout);
     clearTimeout(answer);
     answer = null;
-    await session.hold();
+    // Nobody pressed anything, it only was quiet. The next face may have begun
+    // just now, too late to show before the microphone closes.
+    const unasked =
+        engine.fewWords && ["side", "forgotten", "guarded"].includes(tapped),
+      before = said;
+    await session.hold(unasked);
     if (over) return;
+    if (unasked && said !== before && !queued) return readOn();
     $("status").textContent = "● 麥克風先停";
     restCapture(true);
     const heard = keepText();
@@ -1804,6 +1835,28 @@ async function begin() {
     }
     listen();
   }
+  // Go on listening as if the app had not wanted to speak.
+  function readOn() {
+    keepText();
+    // The words were cut in two here, so an unfinished face needs a look.
+    markOpenFace();
+    hint = hintLine = "";
+    busy = false;
+    showOffer();
+    say(listeningText());
+    if (pauseNext) {
+      pauseNext = false;
+      return close();
+    }
+    session.release(true);
+    awaitQuiet();
+  }
+  function markOpenFace() {
+    const c = live && cursor(live.s);
+    if (c && !c.wait && (c.left < 3 || live.tail))
+      for (const list of [kept, missed]) list.add(c.t.tooth + "-" + c.j);
+    paintStream();
+  }
   const newSide = () => sideDone(draft) && offered?.key !== signature(draft);
   // What was heard so far becomes the text that later words are added to.
   function keepText() {
@@ -1835,7 +1888,7 @@ async function begin() {
       if (draft) await offer();
     } else if (order === "forgotten") await askForgotten();
     else if (order === "guarded") {
-      await tellAloud(hint, "count");
+      await tellAloud(hintText(), "count");
       // This also stopped the clock of the summary.
       if (!over && !asked && newSide()) await offer();
     } else if (newSide()) await offer();
@@ -1919,6 +1972,7 @@ async function begin() {
   }
   // Start over from the chart as it is stored now.
   function goFrom() {
+    hint = hintLine = "";
     inner = turning(state());
     own = "";
     base = inner ? "繞回" : "";
@@ -2010,6 +2064,8 @@ async function begin() {
     session = await engine.start({
       text: hearText,
       guarded,
+      // With one number for a site, people do stop after a single one.
+      trims: () => unitOf(state()) === 2,
       ended: (note) => finish(note),
       broken: (message) => finish(message, true),
       resting: () => resting,
@@ -2022,17 +2078,14 @@ async function begin() {
         $("status").textContent = "● 接回中";
         say("語音停了一下，請等提示音再繼續");
         // Numbers may be lost here, so an unfinished face needs a look.
-        const c = live && cursor(live.s);
-        if (c && !c.wait && (c.left < 3 || live.tail))
-          for (const list of [kept, missed]) list.add(c.t.tooth + "-" + c.j);
-        paintStream();
+        markOpenFace();
       },
       resumed() {
         if (resting) return;
         play(startTone(inner && !said));
         $("status").textContent = "● 聆聽中";
         say(
-          hint ||
+          (hint && hintLine) ||
             (asked
               ? engine.fewWords
                 ? "請按「清掉」或「留著」"
@@ -2103,21 +2156,24 @@ const paintKey = () =>
     (isMuted() ? "關" : "開") +
     "）");
 paintKey();
+// While recording, some reminders only show after the end. They stop the key too.
+const keyAction = (recording) =>
+  press({
+    recording,
+    typed: input.value,
+    state: state(),
+    draft,
+    live,
+    doubt: doubt || !!(flagged.size || missed.size || live?.broken.length),
+    fewWords: engines[mode.value].fewWords,
+    more: nextOpen(all, q),
+  });
 function pedalPress() {
   const now = performance.now();
   // Pedals can bounce, and a second press must not confirm an unseen draft.
   if (now - pressedAt < 400) return;
   pressedAt = now;
-  const action = press({
-    recording: !!rec,
-    typed: input.value,
-    state: state(),
-    draft,
-    live,
-    doubt,
-    fewWords: engines[mode.value].fewWords,
-    more: nextOpen(all, q),
-  });
+  const action = keyAction(!!rec);
   if (action === "stop") return rec.stop();
   if (action === "start") return begin();
   if (action === "confirm") return now - endedAt < 700 || confirmDraft(true);

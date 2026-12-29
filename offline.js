@@ -8,6 +8,8 @@ import {
   withoutTail,
 } from "./digits.js";
 
+// Blocks of sound to keep during a hold, about three seconds.
+const LATE = 40;
 const join = (a, b) => [a, b].filter(Boolean).join(" ");
 let model;
 export const loaded = () => !!model;
@@ -30,16 +32,17 @@ export async function prepare() {
     new Promise((_, reject) => (limit = setTimeout(reject, 120000))),
   ]).finally(() => clearTimeout(limit));
 }
-// update(text, suspects): suspects tell which digits of text, counted from 0 and
-// without the commands, may be a repeated digit that was heard only once. A space
-// marks a pause.
-// guarded({ word, last }) reports a word that only a key can carry out offline.
+// update(text, suspects): suspects tell next to which digits of text, counted from 0
+// and without the commands, one may be missing. A space marks a pause.
+// guarded({ word, last, dropped }) reports a word that only a key can carry out
+// offline. dropped is a digit that seems to be the end of that word. It is left out
+// only while trims() is true.
 // done(note) runs once, also when the microphone or the recognizer gives up.
 export async function listen(
   update,
   done,
   capture,
-  { silence = 8000, grace = 1500, guarded } = {},
+  { silence = 8000, grace = 1500, guarded, trims = () => false } = {},
 ) {
   const ctx = new AudioContext();
   let stream, source, node, recognizer, timer, watchdog;
@@ -49,6 +52,8 @@ export async function listen(
     suspects = [],
     pending = 0,
     held = false,
+    // What was said while the recognizer finished the words before a hold.
+    late = null,
     emptied = null,
     marks = [],
     // Seconds of sound sent to the recognizer, when that was, and the end of each
@@ -62,6 +67,9 @@ export async function listen(
     sent += length / ctx.sampleRate;
     sentAt = performance.now();
     blocks.push(sent);
+  }
+  function keepLate(samples) {
+    if (samples && late && late.length < LATE) late.push(samples);
   }
   function disconnect() {
     if (node) {
@@ -120,7 +128,9 @@ export async function listen(
     recognizer.setWords(true);
     function result(text, settled) {
       if (ended) return;
-      const words = settled && withoutTail(settled);
+      const words = settled && (trims() ? withoutTail(settled) : settled),
+        dropped =
+          settled && words.length < settled.length ? settled.at(-1).word : "";
       pending--;
       heardTo = blocks.shift() ?? Infinity;
       alive();
@@ -135,11 +145,13 @@ export async function listen(
         const before = digitCount(finalText);
         suspects = suspects.concat(stretched(words).map((i) => before + i));
         finalText = all;
+        // It may have belonged to the digits before or behind it.
+        if (dropped) suspects.push(digitCount(all) - 1, digitCount(all));
       }
       update(all, suspects);
       // Words that were still on their way when the microphone closed need no hint.
       const found = words && !stopped && !held && guard(words);
-      if (found) guarded?.(found);
+      if (found) guarded?.({ ...found, dropped });
       if (stopped && pending === 0) finish();
       else if (held && pending === 0) emptied?.();
     }
@@ -190,7 +202,7 @@ export async function listen(
             recognizer.retrieveFinalResult();
             return;
           }
-          if (held) return;
+          if (held) return keepLate(data);
           send(data.length);
           recognizer.acceptWaveformFloat(data, ctx.sampleRate);
         };
@@ -203,10 +215,14 @@ export async function listen(
     if (!node) {
       node = ctx.createScriptProcessor(4096, 1, 1);
       node.onaudioprocess = (e) => {
-        if (!stopped && !held) {
-          send(e.inputBuffer.length);
-          recognizer.acceptWaveform(e.inputBuffer);
+        if (stopped) return;
+        if (held) {
+          // The browser may use the same buffer again.
+          keepLate(e.inputBuffer.getChannelData?.(0).slice());
+          return;
         }
+        send(e.inputBuffer.length);
+        recognizer.acceptWaveform(e.inputBuffer);
       };
     }
     source.connect(node);
@@ -219,10 +235,12 @@ export async function listen(
         if (!stopped && !held)
           marks.push(sent + (sentAt ? (performance.now() - sentAt) / 1000 : 0));
       },
-      // The microphone stays open, but nothing it hears goes any further.
-      hold() {
+      // The microphone stays open, but nothing it hears goes any further. With
+      // goOn it is kept for a moment, for a release() that goes on without a gap.
+      hold(goOn = false) {
         if (stopped || ended || held) return Promise.resolve();
         held = true;
+        late = goOn ? [] : null;
         clearTimeout(watchdog);
         pending++;
         blocks.push(sent);
@@ -235,14 +253,20 @@ export async function listen(
           recognizer.retrieveFinalResult();
         });
       },
-      release() {
+      release(goOn = false) {
         if (stopped || ended || !held) return;
         held = false;
+        const missed = (goOn && late) || [];
+        late = null;
         emptied = null;
         finalText = "";
         suspects = [];
         marks = [];
         alive();
+        for (const samples of missed) {
+          send(samples.length);
+          recognizer.acceptWaveformFloat(samples, ctx.sampleRate);
+        }
       },
       stop() {
         if (stopped) return;

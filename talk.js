@@ -330,6 +330,7 @@ export function nextPlace(s) {
         (c.wait && !c.gaps.length ? "報完了" : "")
     : "都量完了";
 }
+const NOTHING = "沒有還沒寫入的內容。";
 // byKey: offline speech does not take 取消 or 繼續 for an answer.
 export const cancelQuestion = (draft, byKey = false) => {
   const faces = new Set(draft?.spans.map((a) => a.n + "-" + a.j)).size;
@@ -341,14 +342,35 @@ export const cancelQuestion = (draft, byKey = false) => {
       : "嗎？再說一次取消就清掉，要留著請說繼續。")
   );
 };
+// The same as byKeyText in one line, because a second one moves the button above it.
+// No longer than what stands there while the app listens. dropped: see offline.js.
+export const byKeyShort = (word, asked = false, dropped = "") =>
+  dropped
+    ? "「" + dropped + "」沒記，是數字請再報"
+    : asked && word !== "暫停"
+      ? "請按「清掉」或「留著」"
+      : word === "繼續"
+        ? "正在聽，直接報就好"
+        : "沒有" + (word === "確認" ? "寫入" : word) + "，離線要用按鍵";
 // What to do instead of saying one of these words offline. asked: the cancel
-// question is open.
-export const byKeyText = (word, asked = false) =>
+// question is open. store tells what can be written once the microphone is off:
+// "none" when nothing was read, "no" while something has to be sorted out first,
+// "button" when only the button writes, or the name of the key that does it as well.
+export const byKeyText = (word, asked = false, store = "button") =>
   asked && word !== "暫停"
     ? "離線要用按的，請按「清掉」或「留著」。"
     : {
-        確認: "沒有寫入。離線要用按鍵，按一下停止，再按一下寫入。",
-        取消: "沒有取消。離線要用按鍵，按一下停止，再按「取消」。",
+        確認:
+          store === "none"
+            ? NOTHING
+            : store === "no"
+              ? "還不能寫入，前面還沒報完整。離線要用按鍵，按一下停止，看畫面上的提醒。"
+              : "沒有寫入。離線要用按鍵，按一下停止，再按「確認寫入」" +
+                (store === "button" ? "。" : "，或再按一次" + store + "。"),
+        取消:
+          store === "none"
+            ? NOTHING
+            : "沒有取消。離線要用按鍵，按一下停止，再按「取消」。",
         暫停: "沒有暫停。離線要用按鍵，請按「暫停」。",
         繼續: "正在聽，直接報就好。",
       }[word];

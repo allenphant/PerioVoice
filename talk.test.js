@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { arrange, init, parse, setReport } from "./engine.js";
 import {
+  byKeyShort,
   byKeyText,
   cancelQuestion,
   forgottenText,
@@ -251,6 +252,21 @@ test("teeth nobody read are named the way they are said", () => {
 test("offline, the words that need a key say which one", () => {
   for (const word of ["確認", "取消", "暫停"])
     assert.match(byKeyText(word), /^沒有.+離線要用按鍵/);
+  // The key only writes a quadrant that is complete. The button always does.
+  assert.match(byKeyText("確認", false, "button"), /再按「確認寫入」。$/);
+  assert.match(
+    byKeyText("確認", false, "空白鍵"),
+    /「確認寫入」，或再按一次空白鍵/,
+  );
+  assert.match(byKeyText("確認", false, "no"), /^還不能寫入/);
+  for (const word of ["確認", "取消"])
+    assert.equal(byKeyText(word, false, "none"), "沒有還沒寫入的內容。");
+  // One line at the bottom, as long as 離線報數中，再點一次停止 at most.
+  for (const word of ["確認", "取消", "暫停", "繼續"])
+    for (const asked of [false, true])
+      for (const dropped of ["", "三"])
+        assert.ok(byKeyShort(word, asked, dropped).length <= 12);
+  assert.match(byKeyShort("確認", false, "三"), /「三」沒記/);
   assert.match(byKeyText("確認", true), /「清掉」或「留著」/);
   assert.match(byKeyText("繼續", true), /「清掉」或「留著」/);
   assert.match(byKeyText("暫停", true), /「暫停」/);

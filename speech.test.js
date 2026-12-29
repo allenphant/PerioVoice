@@ -341,7 +341,8 @@ test("offline speech keeps pauses, commands and which digit may be missing", asy
   assert.equal(e.text, "三四 下一顆 三四 出血 五三 三四 下一顆");
 });
 test("offline speech reports 確認 and the like without writing them", async () => {
-  const e = await local({});
+  let pairs = true;
+  const e = await local({ trims: () => pairs });
   const result = (text) =>
     globalThis.recognizer.result({
       result: {
@@ -354,32 +355,70 @@ test("offline speech reports 確認 and the like without writing them", async ()
   e.speak();
   result("三 四 确认");
   assert.equal(e.text, "三四");
-  assert.deepEqual(e.guarded, [{ word: "確認", last: true }]);
+  assert.deepEqual(e.guarded, [{ word: "確認", last: true, dropped: "" }]);
   e.speak();
   result("暂停 五 六");
   assert.equal(e.text, "三四 五六");
-  assert.deepEqual(e.guarded[1], { word: "暫停", last: false });
+  assert.deepEqual(e.guarded[1], { word: "暫停", last: false, dropped: "" });
   e.speak();
   globalThis.recognizer.partialresult({ result: { partial: "继续 取消" } });
   assert.equal(e.text, "三四 五六");
   assert.equal(e.guarded.length, 2, "only settled words count");
-  // The end of the word was heard as a digit that touches it.
+  // The end of the word was heard as a digit that touches it. It may be a real one,
+  // so the app is told which, and the digits beside it need a look.
+  const touching = () =>
+    globalThis.recognizer.result({
+      result: {
+        text: "确认 二",
+        result: [
+          { word: "确认", start: 0, end: 0.6 },
+          { word: "二", start: 0.62, end: 0.8 },
+        ],
+      },
+    });
   e.speak();
-  globalThis.recognizer.result({
-    result: {
-      text: "确认 二",
-      result: [
-        { word: "确认", start: 0, end: 0.6 },
-        { word: "二", start: 0.6, end: 0.8 },
-      ],
-    },
-  });
+  touching();
   assert.equal(e.text, "三四 五六");
-  assert.deepEqual(e.guarded[2], { word: "確認", last: true });
+  assert.deepEqual(e.guarded[2], { word: "確認", last: true, dropped: "二" });
+  assert.deepEqual(e.suspects, [3, 4]);
+  // With one number for a site it stays.
+  pairs = false;
+  e.speak();
+  touching();
+  assert.equal(e.text, "三四 五六 二");
+  assert.deepEqual(e.guarded[3], { word: "確認", last: false, dropped: "" });
   // Nobody waits for an answer after pressing stop.
   e.session.stop();
   result("确认");
-  assert.equal(e.guarded.length, 3);
+  assert.equal(e.guarded.length, 4);
+});
+test("a hold that finds new words goes on without a gap", async () => {
+  const e = await local({}),
+    block = (n) => ({
+      inputBuffer: { length: 4096, getChannelData: () => [n] },
+    }),
+    fed = [];
+  globalThis.recognizer.acceptWaveformFloat = (samples) => fed.push(samples[0]);
+  e.speak();
+  // Nobody will go on after this one, so nothing is kept.
+  let quiet = e.session.hold();
+  e.node.onaudioprocess(block(1));
+  await quiet;
+  e.session.release();
+  assert.deepEqual(fed, []);
+  e.speak();
+  quiet = e.session.hold(true);
+  e.node.onaudioprocess(block(2));
+  await quiet;
+  e.node.onaudioprocess(block(3));
+  e.session.release(true);
+  assert.deepEqual(fed, [2, 3]);
+  // After speaking, what the microphone heard meanwhile is dropped.
+  quiet = e.session.hold(true);
+  e.node.onaudioprocess(block(4));
+  await quiet;
+  e.session.release();
+  assert.deepEqual(fed, [2, 3]);
 });
 test("offline speech that is stopped does not report a break", async () => {
   const e = await local({ silence: 20, grace: 5 });

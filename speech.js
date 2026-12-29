@@ -37,7 +37,7 @@ export const offline = {
       on.text,
       (note) => (asked ? on.ended(note) : on.broken(note)),
       on.capture,
-      { guarded: on.guarded },
+      { guarded: on.guarded, trims: on.trims },
     );
     return {
       stop() {
@@ -46,9 +46,9 @@ export const offline = {
       },
       mark: session.mark,
       hold: session.hold,
-      release() {
-        session.release();
-        on.resumed?.();
+      release(goOn) {
+        session.release(goOn);
+        if (!goOn) on.resumed?.();
       },
     };
   },
