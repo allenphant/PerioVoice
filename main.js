@@ -1663,9 +1663,17 @@ async function begin() {
     hint = byKeyText(word, asked);
     showOffer();
     if (performance.now() - (hinted.get(word) ?? -REMIND) < REMIND) return;
-    hinted.set(word, performance.now());
-    if (miscount(live)) play("count");
-    else settle("guarded");
+    const once = () => hinted.set(word, performance.now());
+    if (miscount(live)) {
+      once();
+      return play("count");
+    }
+    // Whoever goes on reading within this time must not lose a face to the voice.
+    // Anything else that is heard takes the reminder back.
+    hear(() => {
+      once();
+      settle("guarded");
+    }, PAUSES.unsaid);
   }
   function hearText(text, suspects) {
     const whole = [carry, text.trim()].filter(Boolean).join(" "),
